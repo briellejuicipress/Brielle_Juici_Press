@@ -1,0 +1,864 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { Navbar } from '@/components/marketing/Navbar';
+import { useCartStore } from '@/hooks/store';
+import {
+  Truck, CreditCard, Banknote, CheckCircle2, ArrowRight, ArrowLeft, Tag, ShoppingBag, Loader2, Lock, Leaf, Sparkles, Smartphone, AlertCircle } from 'lucide-react';
+import { Reveal } from '@/components/motion/Reveal';
+import { COUPONS } from '@/lib/data';
+
+type PricingQuote = {
+  items: Array<{ productId: string; name: string; slug: string; price: number; quantity: number; image: string }>;
+  rawSubtotal: number;
+  discount: number;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  couponCode: string | null;
+  currency: string;
+};
+
+type QuoteError = { error?: string; code?: string };
+
+type CreatedOrder = { id: string; orderNumber: string };
+
+type PaymentChannels = {
+  success: boolean;
+  mode: 'test' | 'live';
+  card: boolean;
+  mobileMoney: boolean;
+  note: string;
+};
+
+type InitializedPayment = {
+  kind: 'redirect' | 'mobile_money';
+  reference: string;
+  orderNumber: string;
+  mode: 'test' | 'live';
+  status: string;
+  authorizationUrl?: string;
+  displayText?: string;
+};
+
+const ACCRA_AREAS = [
+  'East Legon',
+  'Airport Residential',
+  'Cantonments',
+  'Osu / Oxford Street',
+  'Labone',
+  'Ridge / North Ridge',
+  'Dzorwulu',
+  'Spintex Road',
+  'Ashaley Botwe',
+  'Madina / Adenta',
+  'Achimota',
+  'Legon Campus',
+  'Tema (Comm 1-12)',
+  'Dansoman',
+  'Other Greater Accra Area',
+];
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const { items, clearCart } = useCartStore();
+
+  const [step, setStep] = React.useState<1 | 2 | 3>(1);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+
+  // Form Fields
+  const [name, setName] = React.useState('Nana Mensah');
+  const [phone, setPhone] = React.useState('+233 24 567 8901');
+  const [email, setEmail] = React.useState('nana.mensah@gmail.com');
+  const [area, setArea] = React.useState('East Legon');
+  const [address, setAddress] = React.useState('14 Boundary Road, near American House');
+  const [notes, setNotes] = React.useState('Please call when at the gate. Keep chilled.');
+
+  // Payment
+  const [paymentMethod, setPaymentMethod] = React.useState<'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod'>('mtn_momo');
+  const [momoNumber, setMomoNumber] = React.useState('0245678901');
+  const [channels, setChannels] = React.useState<PaymentChannels | null>(null);
+  const [paymentError, setPaymentError] = React.useState<string | null>(null);
+
+  // Coupon
+  const [couponCode, setCouponCode] = React.useState('');
+  const [appliedDiscount, setAppliedDiscount] = React.useState<{ code: string } | null>(null);
+  const [couponError, setCouponError] = React.useState('');
+  const [requestedCouponCode, setRequestedCouponCode] = React.useState<string | null>(null);
+  const [quote, setQuote] = React.useState<PricingQuote | null>(null);
+  const [idempotencyKey] = React.useState(
+    () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+  const [paymentIdempotencyKey] = React.useState(
+    () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `pay-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+
+  const cartKey = JSON.stringify(items.map((item) => ({ productId: item.productId, quantity: item.quantity })));
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const quoteItems = JSON.parse(cartKey) as Array<{ productId: string; quantity: number }>;
+    const timeout = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/pricing/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: quoteItems, couponCode: requestedCouponCode }),
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as PricingQuote & QuoteError;
+        if (controller.signal.aborted) return;
+
+        if (!res.ok) {
+          setAppliedDiscount(null);
+          const hints = requestedCouponCode ? `Try ${COUPONS.map((entry) => entry.code).join(', ')}` : '';
+          setCouponError(data.error ? `${data.error}${hints ? `. ${hints}` : ''}` : 'Unable to calculate pricing.');
+          return;
+        }
+
+        setQuote(data);
+        setCouponError('');
+        setAppliedDiscount(data.couponCode ? { code: data.couponCode } : null);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error(err);
+        if (requestedCouponCode) setCouponError('Unable to validate coupon. Please try again.');
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [cartKey, requestedCouponCode]);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/payments/channels', { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data: PaymentChannels) => {
+        if (!controller.signal.aborted) setChannels(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  const rawSubtotal = quote?.rawSubtotal ?? 0;
+  const discountAmount = quote?.discount ?? 0;
+  const deliveryFee = quote?.deliveryFee ?? 0;
+  const total = quote?.total ?? 0;
+
+  const handleApplyCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponError('');
+    const clean = couponCode.trim().toUpperCase();
+    setRequestedCouponCode(clean || null);
+    if (!clean) setAppliedDiscount(null);
+  };
+
+  const handlePlaceOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsProcessing(true);
+    setPaymentError(null);
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({
+          customer: name,
+          email: email.trim() || undefined,
+          phone,
+          address,
+          area,
+          deliveryInstructions: notes,
+          couponCode: appliedDiscount?.code ?? null,
+          paymentProvider: paymentMethod,
+          items: JSON.parse(cartKey) as Array<{ productId: string; quantity: number }>,
+          idempotencyKey,
+        }),
+      });
+
+      const data = (await res.json()) as { success?: boolean; order?: CreatedOrder; error?: string };
+      if (!res.ok || !data.success || !data.order) {
+        setPaymentError(data.error || 'Failed to place order');
+        setIsProcessing(false);
+        return;
+      }
+
+      const order = data.order;
+      clearCart();
+
+      if (paymentMethod === 'cod') {
+        router.push(`/checkout/confirmation/${order.id}`);
+        return;
+      }
+
+      const initRes = await fetch('/api/payments/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.id,
+          channel: paymentMethod === 'card' ? 'card' : 'mobile_money',
+          mobileProvider: paymentMethod === 'card' ? undefined : paymentMethod,
+          phone: paymentMethod === 'card' ? undefined : momoNumber,
+          idempotencyKey: paymentIdempotencyKey,
+        }),
+      });
+      const initData = (await initRes.json()) as {
+        success?: boolean;
+        payment?: InitializedPayment;
+        error?: string;
+        code?: string;
+      };
+
+      if (!initRes.ok || !initData.success || !initData.payment) {
+        setPaymentError(initData.error || 'Payment could not be started');
+        router.push(`/checkout/confirmation/${order.id}?payment=init_failed`);
+        return;
+      }
+
+      const payment = initData.payment;
+
+      if (payment.kind === 'redirect' && payment.authorizationUrl) {
+        window.location.assign(payment.authorizationUrl);
+        return;
+      }
+
+      setIsProcessing(false);
+      router.replace(
+        `/checkout/confirmation/${order.id}?reference=${encodeURIComponent(payment.reference)}&payment=awaiting_approval`
+      );
+    } catch (err) {
+      console.error(err);
+      setPaymentError('Unable to complete checkout. Please check your orders and try again.');
+      setIsProcessing(false);
+    }
+  };
+
+  if (items.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#050508] text-white flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-neutral-400 mb-4 animate-breathe">
+            <ShoppingBag className="w-8 h-8" />
+          </div>
+          <h2 className="text-2xl font-bold text-white mb-2">Your Cart is Empty</h2>
+          <p className="text-neutral-400 text-sm max-w-sm mb-6">
+            Add cold-pressed juices to your cart before proceeding to checkout.
+          </p>
+          <Link
+            href="/menu"
+            className="shine press px-6 py-3 rounded-full bg-white text-black font-bold text-sm hover:bg-neutral-300 transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.3)]"
+          >
+            Explore Juices Menu
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+      <Navbar />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Header & Step Tracker */}
+        <Reveal className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-white text-xs font-bold tracking-[0.2em] uppercase">
+                SECURE CHECKOUT
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+                Complete Your Order
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-neutral-400 bg-white/5 px-3 py-1.5 rounded-full border border-white/8 self-start sm:self-auto">
+              <Lock className="w-3.5 h-3.5 text-white" />
+              <span>256-bit SSL Encrypted Payment</span>
+            </div>
+          </div>
+
+          {/* Stepper */}
+          <div className="flex items-center gap-3 pt-2">
+            {[
+              { num: 1, label: 'Delivery Details' },
+              { num: 2, label: 'Payment Gateway' },
+              { num: 3, label: 'Review & Confirm' },
+            ].map((s, idx) => (
+              <React.Fragment key={s.num}>
+                <div
+                  onClick={() => s.num < step && setStep(s.num as 1 | 2 | 3)}
+                  className={`flex items-center gap-2 ${s.num < step ? 'cursor-pointer' : ''}`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                      step === s.num
+                        ? 'bg-white text-black shadow-[0_0_12px_rgba(255, 255, 255,0.4)]'
+                        : step > s.num
+                        ? 'bg-neutral-700 text-white'
+                        : 'bg-white/10 text-neutral-400'
+                    }`}
+                  >
+                    {step > s.num ? <CheckCircle2 className="w-4 h-4" /> : s.num}
+                  </div>
+                  <span
+                    className={`text-xs font-semibold hidden md:inline ${
+                      step >= s.num ? 'text-white' : 'text-neutral-500'
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                {idx < 2 && (
+                  <div
+                    className={`h-[1px] flex-1 max-w-[80px] transition-colors ${
+                      step > idx + 1 ? 'bg-white' : 'bg-white/10'
+                    }`}
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        </Reveal>
+
+        {/* 2-Column Grid: Form + Order Summary */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Form Area (7 cols) */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Step 1: Delivery Information */}
+            {step === 1 && (
+              <div className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6 animate-rise">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-white">Accra Delivery Address</h2>
+                    <p className="text-xs text-neutral-400">Where should our cold-chain courier deliver your juices?</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1.5">
+                    <label className="text-neutral-300 font-medium">Recipient Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Nana Mensah"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-neutral-300 font-medium">WhatsApp / Phone Number *</label>
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+233 24 XXX XXXX"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1.5">
+                    <label className="text-neutral-300 font-medium">Delivery Neighborhood *</label>
+                    <select
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl bg-[#0b0b0b] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40"
+                    >
+                      {ACCRA_AREAS.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-neutral-300 font-medium">Email Address (for receipt)</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nana@example.com"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <label className="text-neutral-300 font-medium">Street Address / Landmark *</label>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="House/Plot number, street name, close to landmark"
+                    className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <label className="text-neutral-300 font-medium">Delivery Notes / Cold-Chain Instructions</label>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="e.g. Ring the bell at gate. Leave with security in fridge if not home."
+                    className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!name || !phone || !address) {
+                        alert('Please fill in your name, phone, and delivery address.');
+                        return;
+                      }
+                      setStep(2);
+                    }}
+                    className="shine press inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-neutral-300 text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)]"
+                  >
+                    <span>Proceed to Payment</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Payment Gateway Selection */}
+            {step === 2 && (
+              <div className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6 animate-rise">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Select Payment Method</h2>
+                      <p className="text-xs text-neutral-400">Instant Mobile Money, Card via Paystack, or Cash</p>
+                    </div>
+                  </div>
+
+                  <span className="text-[10px] text-white bg-white/10 border border-white/20 px-2 py-0.5 rounded-full font-bold">
+                    {channels?.mode === 'live' ? 'Paystack Live' : 'Paystack Test Mode'}
+                  </span>
+                </div>
+
+                {/* Payment Option Cards */}
+                <div className="space-y-3">
+                  {/* MTN Mobile Money */}
+                  <label
+                    onClick={() => setPaymentMethod('mtn_momo')}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === 'mtn_momo'
+                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
+                        MTN
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-white">MTN Mobile Money (MoMo)</p>
+                        <p className="text-[11px] text-neutral-400">Instant prompt to your phone for PIN approval</p>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'mtn_momo'}
+                      onChange={() => setPaymentMethod('mtn_momo')}
+                      className="text-white focus:ring-0"
+                    />
+                  </label>
+
+                  {/* Telecel Cash */}
+                  <label
+                    onClick={() => setPaymentMethod('telecel_cash')}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === 'telecel_cash'
+                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
+                        TC
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-white">Telecel Cash (Vodafone)</p>
+                        <p className="text-[11px] text-neutral-400">Enter your Telecel voucher or receive prompt</p>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'telecel_cash'}
+                      onChange={() => setPaymentMethod('telecel_cash')}
+                      className="text-white focus:ring-0"
+                    />
+                  </label>
+
+                  {/* AT Money */}
+                  <label
+                    onClick={() => setPaymentMethod('at_money')}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === 'at_money'
+                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
+                        ATL
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-white">AT Money (AirtelTigo)</p>
+                        <p className="text-[11px] text-neutral-400">Receive an on-screen and USSD approval prompt</p>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'at_money'}
+                      onChange={() => setPaymentMethod('at_money')}
+                      className="text-white focus:ring-0"
+                    />
+                  </label>
+
+                  {/* Debit / Credit Card via Paystack */}
+                  <label
+                    onClick={() => setPaymentMethod('card')}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === 'card'
+                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
+                        <CreditCard className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-white">Debit / Credit Card (Visa & Mastercard)</p>
+                        <p className="text-[11px] text-neutral-400">Secure checkout powered by Paystack Ghana</p>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'card'}
+                      onChange={() => setPaymentMethod('card')}
+                      className="text-white focus:ring-0"
+                    />
+                  </label>
+
+                  {/* Cash on Delivery */}
+                  <label
+                    onClick={() => setPaymentMethod('cod')}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === 'cod'
+                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-neutral-700 text-white flex items-center justify-center font-bold text-xs">
+                        <Banknote className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-white">Cash / POS on Delivery</p>
+                        <p className="text-[11px] text-neutral-400">Pay the rider when your chilled bottles arrive</p>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'cod'}
+                      onChange={() => setPaymentMethod('cod')}
+                      className="text-white focus:ring-0"
+                    />
+                  </label>
+                </div>
+
+                {/* Conditional Fields based on method */}
+                {paymentMethod !== 'card' && paymentMethod !== 'cod' && (
+                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2 text-xs">
+                    <label className="flex items-center gap-2 text-neutral-300 font-medium">
+                      <Smartphone className="w-3.5 h-3.5" />
+                      Mobile Money Number for Prompt
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="tel"
+                        value={momoNumber}
+                        onChange={(e) => setMomoNumber(e.target.value)}
+                        placeholder="024 XXX XXXX"
+                        className="flex-1 h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                      />
+                      <span className="text-[11px] text-neutral-400">GH₵ {total.toFixed(2)} prompt</span>
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === 'card' && (
+                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 text-white font-semibold">
+                      <Lock className="w-3.5 h-3.5" />
+                      Card details are entered on Paystack
+                    </div>
+                    <p className="text-neutral-400 leading-relaxed">
+                      After you confirm, you will be redirected to Paystack&apos;s secure checkout. Never enter card
+                      numbers, CVV or bank PINs here. BRIELLE does not store card details.
+                    </p>
+                  </div>
+                )}
+
+                {paymentError && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200 text-xs">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{paymentError}</span>
+                  </div>
+                )}
+
+                <div className="pt-2 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Delivery</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="shine press inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-neutral-300 text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)]"
+                  >
+                    <span>Review Order</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Review & Place Order */}
+            {step === 3 && (
+              <div className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6 animate-rise">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-white">Review & Confirm Order</h2>
+                    <p className="text-xs text-neutral-400">Double-check your juice selection and delivery address.</p>
+                  </div>
+                </div>
+
+                {/* Summary Snapshot */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="font-bold text-white">Delivery Details</span>
+                      <button onClick={() => setStep(1)} className="text-[11px] text-white hover:underline">
+                        Edit
+                      </button>
+                    </div>
+                    <p className="font-semibold text-white">{name}</p>
+                    <p className="text-neutral-400">{phone}</p>
+                    <p className="text-neutral-300 mt-1">{address}, {area}</p>
+                    {notes && <p className="text-[10px] text-neutral-500 italic mt-1">&ldquo;{notes}&rdquo;</p>}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="font-bold text-white">Payment Selected</span>
+                      <button onClick={() => setStep(2)} className="text-[11px] text-white hover:underline">
+                        Edit
+                      </button>
+                    </div>
+                    <p className="font-semibold text-white">
+                      {paymentMethod === 'mtn_momo'
+                        ? 'MTN Mobile Money'
+                        : paymentMethod === 'telecel_cash'
+                        ? 'Telecel Cash'
+                        : paymentMethod === 'at_money'
+                        ? 'AT Money (AirtelTigo)'
+                        : paymentMethod === 'card'
+                        ? 'Paystack Card'
+                        : 'Cash on Delivery'}
+                    </p>
+                    <p className="text-neutral-400">Total to charge: GH₵ {total.toFixed(2)}</p>
+                    <p className="text-[11px] text-white font-semibold mt-1">
+                      Instant WhatsApp & SMS receipt
+                    </p>
+                  </div>
+                </div>
+
+                {/* Place Order CTA */}
+                <div className="pt-2 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="inline-flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Payment</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={handlePlaceOrder}
+                    className="shine press inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white hover:bg-neutral-300 text-black font-extrabold text-sm transition-all shadow-[0_0_25px_rgba(255, 255, 255,0.4)] disabled:opacity-50"
+                  >
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Confirming with Paystack...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Place Order · GH₵ {total.toFixed(2)}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Order Summary Column (5 cols) */}
+          <Reveal variant="right" delay={120} className="lg:col-span-5 space-y-6">
+            <div className="lift-sm p-6 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5 sticky top-28">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-white text-base">Order Summary</h3>
+                <span className="text-xs text-neutral-400">{items.length} items</span>
+              </div>
+
+              {/* Items List */}
+              <div className="space-y-3 max-h-64 overflow-y-auto pr-1 scrollbar-hide divide-y divide-white/5">
+                {items.map((item) => (
+                  <div key={item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl overflow-hidden bg-black/40 relative flex-shrink-0">
+                        <Image
+                          src={item.product.images[0]?.url || 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=100'}
+                    alt={item.product.name}
+                    fill
+                    sizes="40px"
+                    className="object-cover"
+                        />
+                      </div>
+                      <div>
+                        <p className="font-bold text-white truncate max-w-[140px]">{item.product.name}</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {item.quantity} × GH₵ {item.product.price.toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-bold text-white">
+                      GH₵ {(item.product.price * item.quantity).toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Coupon Input */}
+              <form onSubmit={handleApplyCoupon} className="space-y-1.5 pt-2 border-t border-white/5">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                    <input
+                      type="text"
+                      placeholder="Promo Code (e.g. RESET20)"
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value)}
+                      className="w-full h-9 pl-9 pr-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs uppercase placeholder-neutral-500 focus:outline-none focus:border-white/20 font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {appliedDiscount && (
+                  <p className="text-[11px] text-white flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    <span>Coupon {appliedDiscount.code} applied!</span>
+                  </p>
+                )}
+                {couponError && <p className="text-[11px] text-white">{couponError}</p>}
+              </form>
+
+              {/* Price Breakdown */}
+              <div className="space-y-2 text-xs pt-3 border-t border-white/8">
+                <div className="flex justify-between text-neutral-400">
+                  <span>Subtotal</span>
+                  <span className="text-white">GH₵ {rawSubtotal.toFixed(2)}</span>
+                </div>
+
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-white">
+                    <span>Discount</span>
+                    <span>-GH₵ {discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-neutral-400">
+                  <span>Delivery (Accra)</span>
+                  <span className={deliveryFee === 0 ? 'text-white font-bold' : 'text-white'}>
+                    {deliveryFee === 0 ? 'FREE' : `GH₵ ${deliveryFee.toFixed(2)}`}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-baseline pt-2 border-t border-white/8 font-bold text-base text-white">
+                  <span>Total</span>
+                  <span className="text-white text-xl font-black">
+                    GH₵ {total.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Trust Box */}
+              <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2 text-[11px] text-neutral-400">
+                <div className="flex items-center gap-2 text-white font-semibold">
+                  <Leaf className="w-4 h-4 text-white" />
+                  <span>The BRIELLE Freshness Promise</span>
+                </div>
+                <p>100% cold-pressed raw juice. Never heat pasteurized. Bottled daily and delivered chilled.</p>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </main>
+    </div>
+  );
+}

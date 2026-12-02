@@ -1,0 +1,41 @@
+import { basicRangeArgs, callAnalyticsRpc, callAnalyticsRpcContract } from './client';
+import type { AnalyticsRange, CreateLedgerEntryInput, LedgerAnalytics } from './types';
+
+export async function getAnalyticsLedger(
+  range: AnalyticsRange,
+  limit = 100,
+  offset = 0
+): Promise<LedgerAnalytics> {
+  return callAnalyticsRpcContract<LedgerAnalytics>('analytics_ledger', {
+    ...basicRangeArgs(range),
+    p_limit: limit,
+    p_offset: offset,
+  }, 'ledger');
+}
+
+export async function createLedgerEntry(input: CreateLedgerEntryInput): Promise<string> {
+  const id = await callAnalyticsRpc<unknown>('record_financial_entry', {
+    p_type: input.type,
+    p_category: input.category,
+    p_description: input.description,
+    p_amount: input.amount,
+    p_reference: input.reference ?? null,
+    p_occurred_at: input.occurredAt ?? null,
+    p_actor_id: input.actorId,
+  });
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new Error('record_financial_entry did not return a ledger entry id.');
+  }
+  return id;
+}
+
+export async function deleteLedgerEntry(id: string, actorId: string): Promise<void> {
+  await callAnalyticsRpc<unknown>(
+    'delete_financial_entry',
+    {
+      p_id: id,
+      p_actor_id: actorId,
+    },
+    true
+  );
+}

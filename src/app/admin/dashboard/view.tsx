@@ -1,0 +1,858 @@
+'use client';
+
+import * as React from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import {
+  Leaf, ShoppingCart, Users, DollarSign, Package, TrendingUp, ArrowUpRight, ArrowRight, MoreVertical, AlertCircle, Star, ChevronRight, Plus, Crown, Zap, BarChart2, ShieldCheck } from 'lucide-react';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+} from 'recharts';
+import { CountUp } from '@/components/motion/CountUp';
+import { useAnalyticsData } from '@/hooks/use-analytics-data';
+import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+
+type StatusEntry = { status?: string; name?: string; label?: string; count?: number; value?: number };
+type StatusCollection = StatusEntry[] | Record<string, number | StatusEntry | undefined>;
+
+type Overview = {
+  period?: { label?: string; from?: string; to?: string } | string;
+  kpis?: {
+    totalSales?: number;
+    netSales?: number;
+    orders?: number;
+    averageOrderValue?: number;
+    repeatPurchaseRate?: number;
+    deliverySuccessRate?: number;
+    paymentCollectionRate?: number;
+    grossMargin?: number;
+  };
+  changes?: Record<string, number | string | null | undefined>;
+  revenueSeries?: Array<{ date?: string; revenue?: number; orders?: number }>;
+  categoryRevenue?: Array<{ category?: string; revenue?: number; units?: number }>;
+  topProducts?: Array<{
+    id?: string;
+    name?: string;
+    category?: string;
+    units?: number;
+    revenue?: number;
+    stock?: number;
+    trend?: number;
+    status?: string;
+    imageUrl?: string | null;
+  }>;
+  deliveryStatus?: StatusCollection;
+  paymentStatus?: StatusCollection;
+  orderStatus?: StatusCollection;
+  recentActivity?: Array<{
+    id?: string;
+    type?: string;
+    title?: string;
+    subtitle?: string;
+    amount?: number | null;
+    occurredAt?: string;
+  }>;
+  customerLocations?: Array<{ location?: string; customers?: number }>;
+};
+
+type StoreConfigResponse = { value?: string | null };
+
+type DisplayConfig = {
+  deliveryFee?: number;
+  freeDeliveryThreshold?: number;
+};
+
+function parseDisplayConfig(payload: StoreConfigResponse | null): DisplayConfig {
+  if (!payload?.value) return {};
+  try {
+    const parsed = JSON.parse(payload.value) as Record<string, unknown>;
+    const fee = Number(parsed.deliveryFee);
+    const threshold = Number(parsed.freeDeliveryThreshold);
+    return {
+      deliveryFee: Number.isFinite(fee) ? fee : undefined,
+      freeDeliveryThreshold: Number.isFinite(threshold) ? threshold : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function toNumber(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function statusCount(source: StatusCollection | undefined, keys: string[]): number {
+  if (!source) return 0;
+  const wanted = keys.map((key) => key.toLowerCase());
+  if (Array.isArray(source)) {
+    return source.reduce((sum, entry) => {
+      const label = String(entry?.status ?? entry?.name ?? entry?.label ?? '').toLowerCase();
+      return wanted.some((key) => label.includes(key)) ? sum + toNumber(entry?.count ?? entry?.value) : sum;
+    }, 0);
+  }
+  return Object.entries(source).reduce((sum, [name, value]) => {
+    if (!wanted.some((key) => name.toLowerCase().includes(key))) return sum;
+    if (typeof value === 'number') return sum + toNumber(value);
+    return sum + toNumber(value?.count ?? value?.value);
+  }, 0);
+}
+
+function changeValue(changes: Overview['changes'], keys: string[]): number | null {
+  if (!changes) return null;
+  for (const key of keys) {
+    const raw = changes[key];
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'string' && raw.trim()) {
+      const parsed = Number(raw.replace('%', '').trim());
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return null;
+}
+
+function changeText(value: number | null): string {
+  if (value === null) return '—';
+  return `${value > 0 ? '+' : ''}${Math.round(value)}%`;
+}
+
+export default function AdminDashboardPage() {
+  const [activeOrderTab, setActiveOrderTab] = React.useState('Pending');
+  const [activeAnalyticsTab, setActiveAnalyticsTab] = React.useState('Sales');
+  const [activeSettingsTab, setActiveSettingsTab] = React.useState('General');
+  const [preset, setPreset] = React.useState('7d');
+
+  const { data: overview, error, loading } = useAnalyticsData<Overview>(
+    `/api/admin/analytics/overview?preset=${encodeURIComponent(preset)}`,
+    [preset]
+  );
+  const { data: configPayload } = useAnalyticsData<StoreConfigResponse>('/api/store?key=bjp%3Aconfig');
+  const displayConfig = React.useMemo(() => parseDisplayConfig(configPayload), [configPayload]);
+
+  const kpis: NonNullable<Overview['kpis']> = overview?.kpis ?? {};
+  const changes = overview?.changes;
+  const revenueSeries = overview?.revenueSeries ?? [];
+  const topProducts = overview?.topProducts ?? [];
+  const locations = overview?.customerLocations ?? [];
+
+  const totalSales = toNumber(kpis.totalSales);
+  const ordersCount = toNumber(kpis.orders);
+  const unitsSold = topProducts.reduce((sum, product) => sum + toNumber(product?.units), 0);
+  const totalCustomers = locations.reduce((sum, location) => sum + toNumber(location?.customers), 0);
+  const conversionRate = toNumber(kpis.paymentCollectionRate);
+
+  const rawRepeatRate = toNumber(kpis.repeatPurchaseRate);
+  const repeatRate = rawRepeatRate > 0 && rawRepeatRate <= 1 ? rawRepeatRate * 100 : rawRepeatRate;
+  const returningPct = Math.min(100, Math.round(repeatRate));
+  const newPct = Math.max(0, 100 - returningPct);
+  const customerPieData = [
+    { name: 'Returning', value: returningPct, color: '#e5e5e5' },
+    { name: 'New', value: newPct, color: '#a3a3a3' },
+  ];
+
+  const activityItems = (overview?.recentActivity ?? []).map((act) => {
+    const type = String(act?.type ?? 'order').toLowerCase();
+    const amount = act?.amount == null ? '' : ` · ${formatCurrency(toNumber(act.amount))}`;
+    return {
+      id: act?.id,
+      type,
+      title: act?.title ?? 'Activity',
+      detail: `${act?.subtitle ?? ''}${amount}`.trim(),
+      amount: act?.amount ?? null,
+      time: act?.occurredAt ? formatDate(act.occurredAt) : '—',
+      color:
+        type === 'order'
+          ? 'green'
+          : type === 'customer'
+          ? 'blue'
+          : type === 'payment'
+          ? 'gray'
+          : type === 'alert'
+          ? 'red'
+          : 'yellow',
+    };
+  });
+
+  const orderTabs = [
+    { name: 'Pending', count: statusCount(overview?.orderStatus, ['pending']) },
+    { name: 'Preparing', count: statusCount(overview?.orderStatus, ['preparing', 'processing']) },
+    { name: 'Out for Delivery', count: statusCount(overview?.orderStatus, ['out for delivery', 'out_for_delivery', 'shipped']) },
+    { name: 'Delivered', count: statusCount(overview?.orderStatus, ['delivered']) },
+  ];
+
+  const orderRows = activityItems
+    .filter((act) => act.type === 'order')
+    .slice(0, 5)
+    .map((act) => ({
+      id: act.id ?? act.title,
+      name: act.detail,
+      items: null as number | null,
+      total: act.amount,
+      status: 'Order',
+      color: 'bg-white/20 text-white',
+    }));
+
+  const inventoryRows = topProducts.slice(0, 5).map((product) => ({
+    id: product.id,
+    name: product.name ?? '—',
+    subtitle: product.category ?? '',
+    image: product.imageUrl ?? null,
+    stock: toNumber(product.stock),
+    status: product.status ?? (toNumber(product.stock) > 0 ? 'In Stock' : 'Out of Stock'),
+  }));
+
+  const analyticsBarData =
+    activeAnalyticsTab === 'Products'
+      ? topProducts.map((product) => ({ label: product.name ?? '', value: toNumber(product.units) }))
+      : activeAnalyticsTab === 'Customers' || activeAnalyticsTab === 'Locations'
+      ? locations.map((location) => ({ label: location.location ?? '', value: toNumber(location.customers) }))
+      : revenueSeries.map((point) => ({ label: point.date ?? '', value: toNumber(point.revenue) }));
+
+  const locationRows = [0, 1, 2].map((index) => {
+    const location = locations[index];
+    const count = toNumber(location?.customers);
+    return {
+      location: location?.location ?? '—',
+      share: location && totalCustomers > 0 ? `${Math.round((count / totalCustomers) * 100)}%` : '—',
+    };
+  });
+
+  const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
+  const loadingLine = loading ? <p className="text-[11px] text-neutral-500">Loading…</p> : null;
+
+  return (
+    <AdminPageShell placeholder="Search anything...">
+        {/* Scrollable Dashboard Body */}
+        <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+          {/* Welcome Banner */}
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+              <Leaf className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                Welcome Back, Admin!
+              </h1>
+              <p className="text-xs sm:text-sm text-neutral-400">
+                Here&apos;s what&apos;s happening with your Brielle Juici Press business today.
+              </p>
+            </div>
+          </div>
+
+          {/* Top Row: 4 Metric Cards + 1 Right Promo Banner (Exact replica of Image 5) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+            {/* 1. Total Orders */}
+            <div className="xl:col-span-1 rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 flex flex-col justify-between hover:border-white/30 transition-all lift-sm animate-rise">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-400">Total Orders</span>
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                  <ShoppingCart className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-2xl font-black text-white tracking-tight"><CountUp value={loading ? 0 : ordersCount} /></p>
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>{loading ? '—' : changeText(changeValue(changes, ['orders']))}</span>
+                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Total Customers */}
+            <div className="xl:col-span-1 rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 flex flex-col justify-between hover:border-white/30 transition-all lift-sm animate-rise">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-400">Total Customers</span>
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                  <Users className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-2xl font-black text-white tracking-tight"><CountUp value={loading ? 0 : totalCustomers} /></p>
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>{loading ? '—' : changeText(changeValue(changes, ['customers', 'totalCustomers']))}</span>
+                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Revenue */}
+            <div className="xl:col-span-1 rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 flex flex-col justify-between hover:border-white/30 transition-all lift-sm animate-rise">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-400">Revenue</span>
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                  <DollarSign className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-2xl font-black text-white tracking-tight"><CountUp value={loading ? 0 : totalSales} format={(value) => formatCurrency(value)} /></p>
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))}</span>
+                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Products Sold */}
+            <div className="xl:col-span-1 rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 flex flex-col justify-between hover:border-white/30 transition-all lift-sm animate-rise">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-400">Products Sold</span>
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                  <Package className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-2xl font-black text-white tracking-tight"><CountUp value={loading ? 0 : unitsSold} /></p>
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>{loading ? '—' : changeText(changeValue(changes, ['units', 'productsSold']))}</span>
+                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 5. Nature's Goodness Promo Banner (Image 5 right side) */}
+            <div className="md:col-span-2 xl:col-span-2 rounded-2xl bg-gradient-to-r from-[#0b0b0b] to-[#0c0c0c] border border-white/20 p-5 flex items-center justify-between overflow-hidden relative shadow-lg">
+              <div className="space-y-2 z-10 max-w-[65%]">
+                <div className="flex items-center gap-1 text-[10px] font-bold text-white tracking-wider">
+                  <Leaf className="w-3 h-3" />
+                  <span>BRIELLE JUICI PRESS</span>
+                </div>
+                <h3 className="text-base sm:text-lg font-extrabold text-white leading-tight">
+                  Nature&apos;s Goodness <br /> in Every Sip
+                </h3>
+                <p className="text-[11px] text-neutral-300">Fresh. Natural. Healthy.</p>
+                <Link
+                  href="/admin/products"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full shine bg-white hover:bg-neutral-300 text-black text-xs font-bold transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)] hover:shadow-[0_0_24px_rgba(255, 255, 255,0.5)] active:scale-95"
+                >
+                  <span>View Products</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {/* Bottles Thumbnail Preview */}
+              <div className="relative w-28 h-28 flex-shrink-0">
+                <Image
+                  src="/images/hero-bottles.png"
+                  alt="Juice Bottles"
+                  fill
+                  sizes="112px"
+                  className="object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Middle Row: Revenue Overview (Area Chart) + Top Products + Recent Activity */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Revenue Overview (6 cols) */}
+            <div className="lg:col-span-5 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Revenue Overview</h3>
+                </div>
+                <select
+                  value={preset}
+                  onChange={(event) => setPreset(event.target.value)}
+                  className="bg-white/5 border border-white/10 rounded-lg text-xs text-neutral-300 px-2.5 py-1 focus:outline-none"
+                >
+                  <option value="7d">Last 7 days</option>
+                  <option value="30d">Last 30 days</option>
+                  <option value="month">This Month</option>
+                </select>
+              </div>
+              {errorLine}
+
+              <div className="flex items-center gap-6 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-white" />
+                  <span className="text-neutral-400">Revenue</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-neutral-500" />
+                  <span className="text-neutral-400">Orders</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                <div className="md:col-span-8 h-48 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={revenueSeries} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#ffffff" stopOpacity={0.4} />
+                          <stop offset="95%" stopColor="#ffffff" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="date" stroke="#6b7280" fontSize={10} tickLine={false} />
+                      <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#121212',
+                          borderColor: '#262626',
+                          borderRadius: '8px',
+                          color: '#fff',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="revenue"
+                        stroke="#ffffff"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#revenueGrad)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="md:col-span-4 space-y-4 pl-2 border-t md:border-t-0 md:border-l border-white/8">
+                  <div>
+                    <p className="text-[11px] text-neutral-400">Total Revenue</p>
+                    <p className="text-lg font-black text-white">{loading ? '—' : formatCurrency(totalSales)}</p>
+                    <p className="text-[10px] font-semibold text-white flex items-center gap-0.5">
+                      <ArrowUpRight className="w-3 h-3" />
+                      <span>{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))} vs. last week</span>
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] text-neutral-400">Total Orders</p>
+                    <p className="text-lg font-black text-white">{loading ? '—' : formatNumber(ordersCount)}</p>
+                    <p className="text-[10px] font-semibold text-white flex items-center gap-0.5">
+                      <ArrowUpRight className="w-3 h-3" />
+                      <span>{loading ? '—' : changeText(changeValue(changes, ['orders']))} vs. last week</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Top Products (4 cols) */}
+            <div className="lg:col-span-4 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Top Products</h3>
+                </div>
+                <span className="text-[11px] text-neutral-500 uppercase tracking-wider">Ranked</span>
+              </div>
+              {errorLine}
+              {loadingLine}
+
+              <div className="divide-y divide-white/5">
+                <div className="flex items-center justify-between text-[11px] text-neutral-500 pb-2">
+                  <span>Product</span>
+                  <div className="flex gap-6">
+                    <span>Units</span>
+                    <span>Revenue</span>
+                  </div>
+                </div>
+
+                {topProducts.map((product, idx) => (
+                  <div key={product.id ?? idx} className="flex items-center justify-between py-2 text-xs">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-white/5 relative flex-shrink-0">
+                        {product.imageUrl ? (
+                          <Image src={product.imageUrl} alt={product.name ?? ''} fill sizes="28px" className="object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-400">
+                            •
+                          </div>
+                        )}
+                      </div>
+                      <span className="font-semibold text-white truncate max-w-[110px]">{product.name ?? '—'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-6">
+                      <span className="text-neutral-400 w-8 text-right">{formatNumber(toNumber(product.units))}</span>
+                      <span className="font-bold text-white w-20 text-right">
+                        {formatCurrency(toNumber(product.revenue))}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {!loading && topProducts.length === 0 && <p className="py-2 text-[11px] text-neutral-500">No products found</p>}
+              </div>
+            </div>
+
+            {/* Recent Activity (3 cols) */}
+            <div className="lg:col-span-3 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Recent Activity</h3>
+                </div>
+              </div>
+              {errorLine}
+              {loadingLine}
+
+              <div className="space-y-3">
+                {activityItems.map((act, i) => (
+                  <div key={act.id ?? i} className="flex items-start gap-2.5 group cursor-pointer">
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs mt-0.5 ${
+                        act.color === 'green'
+                          ? 'bg-white/15 text-white'
+                          : act.color === 'blue'
+                          ? 'bg-white/15 text-white'
+                          : act.color === 'red'
+                          ? 'bg-white/15 text-white'
+                          : act.color === 'yellow'
+                          ? 'bg-white/15 text-white'
+                          : 'bg-white/10 text-neutral-300'
+                      }`}
+                    >
+                      {act.type === 'order' && <ShoppingCart className="w-3.5 h-3.5" />}
+                      {act.type === 'customer' && <Users className="w-3.5 h-3.5" />}
+                      {act.type === 'payment' && <DollarSign className="w-3.5 h-3.5" />}
+                      {act.type === 'alert' && <AlertCircle className="w-3.5 h-3.5" />}
+                      {act.type === 'review' && <Star className="w-3.5 h-3.5" />}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold text-white group-hover:text-white transition-colors truncate">
+                        {act.title}
+                      </p>
+                      <p className="text-[10px] text-neutral-400 truncate">{act.detail}</p>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[10px] text-neutral-500 flex-shrink-0">
+                      <span>{act.time}</span>
+                      <ChevronRight className="w-3 h-3 text-neutral-600 group-hover:text-neutral-400" />
+                    </div>
+                  </div>
+                ))}
+                {!loading && activityItems.length === 0 && <p className="text-[11px] text-neutral-500">No activity yet</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Row: 5 Cards Grid (Orders Management, Products Inventory, Analytics, Customer Insights, Settings) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* 1. Orders Management Mini-Table (4 cols) */}
+            <div className="lg:col-span-4 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Orders Management</h3>
+                </div>
+                <Link
+                  href="/admin/orders"
+                  className="text-xs text-white hover:text-white font-semibold flex items-center gap-1"
+                >
+                  <span>View All</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+
+              {/* Status Mini Tabs */}
+              <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg text-[10px] overflow-x-auto scrollbar-hide">
+                {orderTabs.map((tab) => (
+                  <button
+                    key={tab.name}
+                    onClick={() => setActiveOrderTab(tab.name)}
+                    className={`px-2 py-1 rounded font-medium whitespace-nowrap transition-colors ${
+                      activeOrderTab === tab.name
+                        ? 'bg-white text-black font-bold'
+                        : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {tab.name} {loading ? 0 : tab.count}
+                  </button>
+                ))}
+              </div>
+              {errorLine}
+
+              {/* 5 Rows */}
+              <div className="space-y-2.5">
+                {loadingLine}
+                {orderRows.map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0"
+                  >
+                    <div>
+                      <p className="font-bold text-white">{order.id}</p>
+                      <p className="text-[10px] text-neutral-400">{order.name} · {order.items ?? '—'} items</p>
+                    </div>
+                    <div className="text-right space-y-0.5">
+                      <p className="font-bold text-white">{order.total === null ? '—' : formatCurrency(order.total)}</p>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold ${order.color}`}>
+                        {order.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {!loading && orderRows.length === 0 && <p className="text-[11px] text-neutral-500">No recent orders</p>}
+              </div>
+            </div>
+
+            {/* 2. Products Inventory Mini-Table (4 cols) */}
+            <div className="lg:col-span-4 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Products Inventory</h3>
+                </div>
+                <Link
+                  href="/admin/products"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-black text-xs font-bold hover:bg-neutral-300"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Product</span>
+                </Link>
+              </div>
+              {errorLine}
+              {loadingLine}
+
+              <div className="space-y-2.5">
+                {inventoryRows.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-white/5 relative flex-shrink-0">
+                        {item.image ? (
+                          <Image src={item.image} alt={item.name} fill sizes="28px" className="object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-400">
+                            •
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-semibold text-white truncate max-w-[120px]">{item.name}</p>
+                        <p className="text-[10px] text-neutral-400">{loading ? '—' : item.stock} in stock</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                          item.status === 'In Stock'
+                            ? 'bg-white/15 text-white'
+                            : 'bg-white/15 text-white'
+                        }`}
+                      >
+                        {loading ? '—' : item.status}
+                      </span>
+                      <button className="text-neutral-500 hover:text-white">
+                        <MoreVertical className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {!loading && inventoryRows.length === 0 && <p className="text-[11px] text-neutral-500">No inventory found</p>}
+              </div>
+            </div>
+
+            {/* 3. Analytics & Reports Mini Chart (4 cols) */}
+            <div className="lg:col-span-4 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BarChart2 className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Analytics & Reports</h3>
+                </div>
+                <span className="text-[10px] text-neutral-400 bg-white/5 px-2 py-0.5 rounded">
+                  Last 30 days
+                </span>
+              </div>
+              {errorLine}
+
+              {/* Tabs */}
+              <div className="flex items-center gap-1 border-b border-white/5 pb-2 text-[10px]">
+                {['Sales', 'Customers', 'Products', 'Locations'].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveAnalyticsTab(tab)}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      activeAnalyticsTab === tab
+                        ? 'bg-white text-black font-bold'
+                        : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+
+              {/* Bar Chart */}
+              <div className="h-32 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analyticsBarData}>
+                    <Bar dataKey="value" fill="#ffffff" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5 text-center">
+                <div>
+                  <p className="text-[9px] text-neutral-400 uppercase">Total Sales</p>
+                  <p className="text-xs font-black text-white">{loading ? '—' : formatCurrency(totalSales)}</p>
+                  <p className="text-[9px] text-white">{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] text-neutral-400 uppercase">Total Orders</p>
+                  <p className="text-xs font-black text-white">{loading ? '—' : formatNumber(ordersCount)}</p>
+                  <p className="text-[9px] text-white">{loading ? '—' : changeText(changeValue(changes, ['orders']))}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] text-neutral-400 uppercase">Conversion</p>
+                  <p className="text-xs font-black text-white">{loading ? '—' : `${Math.round(conversionRate)}%`}</p>
+                  <p className="text-[9px] text-white">{loading ? '—' : changeText(changeValue(changes, ['conversion', 'paymentCollectionRate']))}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Settings & Customer Insights Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Customer Insights Donut Chart (5 cols) */}
+            <div className="lg:col-span-5 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-white" />
+                <h3 className="text-sm font-bold text-white">Customer Insights</h3>
+              </div>
+              {errorLine}
+
+              <div className="grid grid-cols-2 gap-4 items-center">
+                <div className="h-36 relative flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={customerPieData}
+                        innerRadius={40}
+                        outerRadius={55}
+                        paddingAngle={4}
+                        dataKey="value"
+                      >
+                        {customerPieData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-xs font-bold text-white">{loading ? '—' : formatNumber(totalCustomers)}</span>
+                    <span className="text-[9px] text-neutral-400">Customers</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-white" />
+                      <span className="text-neutral-300">Returning</span>
+                    </div>
+                    <span className="font-bold text-white">{loading ? '—' : `${returningPct}%`}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-white" />
+                      <span className="text-neutral-300">New</span>
+                    </div>
+                    <span className="font-bold text-white">{loading ? '—' : `${newPct}%`}</span>
+                  </div>
+
+                  <div className="pt-2 border-t border-white/5 space-y-1">
+                    <p className="text-[10px] text-neutral-400 font-semibold uppercase">Top Locations</p>
+                    {locationRows.map((row, index) => (
+                      <div key={index} className="flex justify-between text-[11px] text-neutral-300">
+                        <span>{row.location}</span>
+                        <span className="font-bold">{row.share}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Settings Panel (7 cols) - Exact replica from Image 5 */}
+            <div className="lg:col-span-7 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 shrink-0">
+                  <ShieldCheck className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white whitespace-nowrap">Settings & Integrations</h3>
+                </div>
+                <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  {['General', 'Payment', 'Delivery', 'Notification'].map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveSettingsTab(tab)}
+                      className={`px-2.5 py-1 rounded transition-colors ${
+                        activeSettingsTab === tab
+                          ? 'bg-white/10 text-white font-bold'
+                          : 'text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                {/* Payment Gateway Box */}
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-white">Payment Gateway</span>
+                    <span className="px-2 py-0.5 rounded text-[10px] bg-white/20 text-white font-bold">
+                      Connected
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-neutral-400">Paystack Mobile Money & Card Gateway</p>
+                  <button className="px-3 py-1 rounded bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20">
+                    Manage API Keys
+                  </button>
+                </div>
+
+                {/* Delivery Settings Box */}
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2">
+                  <span className="font-semibold text-white">Delivery Rates</span>
+                  <div className="space-y-1 text-[11px] text-neutral-300">
+                    <div className="flex justify-between">
+                      <span className="text-neutral-400">Standard Delivery Fee:</span>
+                      <span className="font-bold text-white">
+                        {displayConfig.deliveryFee === undefined ? '—' : formatCurrency(displayConfig.deliveryFee)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-neutral-400">Free Delivery Threshold:</span>
+                      <span className="font-bold text-white">
+                        {displayConfig.freeDeliveryThreshold === undefined
+                          ? '—'
+                          : formatCurrency(displayConfig.freeDeliveryThreshold)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                <span className="text-[11px] text-neutral-400">
+                  Business: <strong className="text-white">BRIELLE Juici Press</strong> (info@briellejuici.com)
+                </span>
+                <button className="px-4 py-1.5 rounded-lg bg-white hover:bg-neutral-300 text-black text-xs font-bold transition-all active:scale-95 shadow-[0_0_12px_rgba(255, 255, 255,0.3)]">
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+    </AdminPageShell>
+  );
+}

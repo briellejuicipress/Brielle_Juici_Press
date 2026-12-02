@@ -29,12 +29,29 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
+
+# test artifacts
+/test-results/
+/playwright-report/
+/blob-report/
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# supabase cli
+/supabase/.temp/
+/supabase/.branches/
 
 # vercel
 .vercel
+
+# local tooling
+/.opencode/
+
+# local data store
+/.data/
 
 # typescript
 *.tsbuildinfo

@@ -1,0 +1,103 @@
+name: Verify
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-0123456789abcdef
+  PAYSTACK_MODE: test
+  PAYSTACK_SECRET_KEY: sk_test_ci_placeholder
+  PAYSTACK_PUBLIC_KEY: pk_test_ci_placeholder
+  PAYSTACK_CALLBACK_URL: http://localhost:3000/order/confirm
+  PAYSTACK_WEBHOOK_SECRET: ci_webhook_secret
+
+jobs:
+  verify:
+    name: Unit, type, lint, build and E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit production dependencies
+        run: npm run audit
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke tests
+        run: npm run test:e2e
+
+  integration:
+    name: Opt-in database contracts
+    if: ${{ vars.RUN_DB_INTEGRATION == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_SSL: ${{ secrets.DB_SSL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require integration configuration
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            for name in DB_HOST DB_NAME DB_USER DB_PASSWORD; do
+              eval "value=\${$name:-}"
+              if [ -z "$value" ]; then
+                echo "Missing required secret: $name"
+                exit 1
+              fi
+            done
+          fi
+
+      - name: Run database contracts
+        run: npm run test:integration:ci

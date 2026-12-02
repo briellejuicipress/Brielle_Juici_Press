@@ -1,0 +1,149 @@
+'use client';
+
+import * as React from 'react';
+import { Navbar } from '@/components/marketing/Navbar';
+import { MapPin, Phone, Clock, Send, MessageSquare, Check } from 'lucide-react';
+import { Reveal } from '@/components/motion/Reveal';
+
+export default function ContactPage() {
+  const [sent, setSent] = React.useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSent(true);
+    setTimeout(() => setSent(false), 3000);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+      <Navbar />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+        <Reveal className="text-center max-w-2xl mx-auto space-y-3">
+          <span className="text-white text-xs font-bold tracking-[0.25em] uppercase">
+            REACH OUT TO US
+          </span>
+          <h1 className="text-4xl font-extrabold text-white">Get in Touch</h1>
+          <p className="text-neutral-400 text-sm">
+            Questions about corporate juice subscriptions, catering, or home deliveries in Accra? We are here to help.
+          </p>
+        </Reveal>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Info cards */}
+          <Reveal variant="left" className="lg:col-span-5 space-y-4">
+            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                <MapPin className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-white text-base">Pressery & Central Kitchen</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Plot 14, Ashaley Botwe Main Road, Accra, Ghana
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                <Phone className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-white text-base">Phone & WhatsApp Orders</h3>
+              <p className="text-xs text-neutral-400">+233 24 567 8901 / +233 50 123 4567</p>
+              <a
+                href="https://wa.me/233245678901"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-white font-bold hover:underline"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Chat on WhatsApp</span>
+              </a>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
+                <Clock className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-white text-base">Fresh Press & Delivery Hours</h3>
+              <p className="text-xs text-neutral-400">Monday – Saturday: 6:30 AM – 7:00 PM</p>
+              <p className="text-xs text-neutral-400">Sunday: 8:00 AM – 4:00 PM</p>
+            </div>
+          </Reveal>
+
+          {/* Form */}
+          <Reveal variant="right" delay={120} className="lg:col-span-7 p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
+            <h3 className="text-xl font-bold text-white">Send Us a Direct Message</h3>
+            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-neutral-400 font-medium">Your Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nana Kwame"
+                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-neutral-400 font-medium">Phone Number</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+233 24 000 0000"
+                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-neutral-400 font-medium">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="nana@example.com"
+                  className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-neutral-400 font-medium">Subject</label>
+                <select className="w-full h-10 px-3 rounded-xl bg-[#0c0c0c] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40">
+                  <option>Home / Office Juice Delivery</option>
+                  <option>Corporate Weekly Subscription</option>
+                  <option>Event Catering / Bulk Orders</option>
+                  <option>Feedback or Inquiry</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-neutral-400 font-medium">Your Message</label>
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Tell us what you'd like to know..."
+                  className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="shine w-full py-3.5 rounded-xl bg-white hover:bg-neutral-300 text-black font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)] hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95"
+              >
+                {sent ? (
+                  <span className="flex animate-hit-pop items-center gap-2">
+                    <Check className="w-4 h-4" />
+                    <span>Message Sent Successfully!</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Send className="w-4 h-4" />
+                    <span>Send Message</span>
+                  </span>
+                )}
+              </button>
+            </form>
+          </Reveal>
+        </div>
+      </main>
+    </div>
+  );
+}

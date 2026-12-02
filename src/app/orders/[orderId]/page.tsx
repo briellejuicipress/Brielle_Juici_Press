@@ -1,0 +1,401 @@
+'use client';
+
+export const dynamic = 'force-dynamic';
+
+import * as React from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useParams } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { CancelOrderButton } from '@/components/customer/CancelOrderButton';
+import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
+import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { ChevronLeft, CheckCircle, Truck, MapPin, CreditCard, Smartphone, Package, Clock, MapPin as MapPinIcon, AlertCircle, Loader2 } from 'lucide-react';
+import { Order, OrderStatus, PaymentMethod, PaymentStatus } from '@/types';
+
+type ApiOrderStatus = 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';
+
+type ApiOrder = {
+  id: string;
+  orderNumber: string;
+  status: ApiOrderStatus;
+  paymentStatus: string;
+  payment: string;
+  items: number;
+  subtotal: number;
+  deliveryFee: number;
+  discount: number;
+  total: number;
+  customer: string;
+  phone: string;
+  address: string;
+  area: string;
+  notes: string;
+  customerId: string | null;
+  createdAt: string;
+  itemDetails: Array<{ name: string; qty: number; price: number; img?: string }>;
+};
+
+const apiStatusToOrderStatus: Record<ApiOrderStatus, OrderStatus> = {
+  Pending: 'pending',
+  Processing: 'preparing',
+  Shipped: 'out_for_delivery',
+  Delivered: 'delivered',
+  Cancelled: 'cancelled',
+};
+
+function mapPaymentStatus(value: string): PaymentStatus {
+  const statuses: PaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'partially_refunded'];
+  return statuses.find((status) => status === value.toLowerCase()) ?? 'pending';
+}
+
+function mapPaymentMethod(value: string): PaymentMethod {
+  const normalized = value.toLowerCase();
+  if (normalized.includes('card')) return 'card';
+  if (normalized.includes('cash') || normalized.includes('cod')) return 'cash_on_delivery';
+  if (normalized.includes('bank')) return 'bank_transfer';
+  return 'mobile_money';
+}
+
+function mapOrder(apiOrder: ApiOrder): Order {
+  return {
+    id: apiOrder.id,
+    orderNumber: apiOrder.orderNumber,
+    userId: apiOrder.customerId ?? '',
+    status: apiStatusToOrderStatus[apiOrder.status],
+    paymentStatus: mapPaymentStatus(apiOrder.paymentStatus),
+    paymentMethod: mapPaymentMethod(apiOrder.payment),
+    items: apiOrder.itemDetails.map((item, index) => ({
+      id: `${apiOrder.id}-${index}`,
+      orderId: apiOrder.id,
+      productId: `${apiOrder.id}-${index}`,
+      productName: item.name,
+      productImage: item.img,
+      price: item.price,
+      quantity: item.qty,
+      total: item.price * item.qty,
+    })),
+    subtotal: apiOrder.subtotal,
+    deliveryFee: apiOrder.deliveryFee,
+    discount: apiOrder.discount,
+    tax: 0,
+    total: apiOrder.total,
+    shippingAddress: {
+      id: apiOrder.id,
+      userId: apiOrder.customerId ?? '',
+      label: 'Delivery',
+      name: apiOrder.customer,
+      phone: apiOrder.phone,
+      line1: apiOrder.address,
+      line2: '',
+      area: apiOrder.area,
+      city: 'Accra',
+      isDefault: false,
+      createdAt: apiOrder.createdAt,
+    },
+    deliveryInstructions: apiOrder.notes,
+    createdAt: apiOrder.createdAt,
+    updatedAt: apiOrder.createdAt,
+  };
+}
+
+const orderStatusFlow: OrderStatus[] = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+
+const statusLabels: Record<OrderStatus, string> = {
+  pending: 'Order Placed',
+  confirmed: 'Confirmed',
+  preparing: 'Preparing',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+
+const statusDescriptions: Record<OrderStatus, string> = {
+  pending: 'Waiting for payment confirmation',
+  confirmed: 'Order confirmed, preparing to process',
+  preparing: 'Fresh juices being cold-pressed',
+  out_for_delivery: 'Driver is on the way to you',
+  delivered: 'Order delivered successfully',
+  cancelled: 'Order was cancelled',
+  refunded: 'Payment has been refunded',
+};
+
+const statusIcons: Record<OrderStatus, React.ReactNode> = {
+  pending: <Clock className="h-5 w-5" />,
+  confirmed: <CheckCircle className="h-5 w-5" />,
+  preparing: <Package className="h-5 w-5" />,
+  out_for_delivery: <Truck className="h-5 w-5" />,
+  delivered: <CheckCircle className="h-5 w-5" />,
+  cancelled: <AlertCircle className="h-5 w-5" />,
+  refunded: <AlertCircle className="h-5 w-5" />,
+};
+
+export default function OrderDetailPage() {
+  const params = useParams();
+  const { revision } = useCustomerOrderSummary();
+  const orderId = params.orderId as string;
+  const [order, setOrder] = React.useState<Order | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+
+    const loadOrder = async () => {
+      try {
+        const res = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { signal: controller.signal });
+        const data = (await res.json()) as { order?: ApiOrder; error?: string };
+        if (controller.signal.aborted) return;
+        if (!res.ok || !data.order) throw new Error(data.error || 'Order not found');
+        setOrder(mapOrder(data.order));
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : 'Unable to load this order');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+
+    void loadOrder();
+    return () => controller.abort();
+  }, [orderId, revision]);
+
+  if (loading) {
+    return (
+      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
+        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-white" />
+          <p className="text-sm text-neutral-400">Loading order&hellip;</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
+        <Button variant="ghost" size="sm" onClick={() => window.history.back()} className="ml-2">
+          <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+        </Button>
+        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-10 text-center">
+          <AlertCircle className="h-8 w-8 text-neutral-500" />
+          <h1 className="text-2xl font-bold text-white">Order Not Found</h1>
+          <p className="text-sm text-neutral-400">{error || 'We could not find this order.'}</p>
+          <Button variant="outline" asChild>
+            <Link href="/orders">Back to Orders</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const currentStatusIndex = orderStatusFlow.indexOf(order.status as OrderStatus);
+  const isCancelled = order.status === 'cancelled';
+
+  return (
+    <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
+      <Button variant="ghost" size="sm" onClick={() => window.history.back()} className="ml-2">
+        <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+      </Button>
+
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-white">{order.orderNumber}</h1>
+          <p className="text-neutral-400 mt-1">Placed {formatDateTime(order.createdAt)}</p>
+        </div>
+        <Badge variant="outline" className={`text-sm px-3 py-1 ${['confirmed', 'preparing', 'out_for_delivery'].includes(order.status) ? 'border-white/20 bg-white/10 text-white' : order.status === 'delivered' ? 'border-white bg-white text-black' : order.status === 'cancelled' ? 'border-white/15 bg-transparent text-neutral-500' : 'border-white/15 bg-white/5 text-neutral-300'}`}>
+          {order.status === 'pending' ? 'Pending' : order.status.replace('_', ' ')}
+        </Badge>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Package className="h-5 w-5 text-neutral-400" />
+            Order Progress
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {orderStatusFlow.map((status, index) => {
+              const isCompleted = index < currentStatusIndex;
+              const isCurrent = index === currentStatusIndex && !isCancelled;
+
+              return (
+                <div key={status} className="flex items-start gap-4">
+                  <div className="flex flex-col items-center">
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center border-2 ${isCompleted ? 'bg-white border-white text-black' : isCurrent ? 'bg-white/10 border-white text-white' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
+                      {isCompleted ? <CheckCircle className="h-6 w-6" /> : statusIcons[status as OrderStatus]}
+                    </div>
+                    {!isCompleted && index < orderStatusFlow.length - 1 && <div className="w-0.5 h-20 bg-white/15 mt-1" />}
+                  </div>
+                  <div className="flex-1 pt-1">
+                    <p className={`font-medium ${isCompleted ? 'text-white' : isCurrent ? 'text-white' : 'text-neutral-400'}`}>
+                      {statusLabels[status as OrderStatus]}
+                    </p>
+                    <p className="text-sm text-neutral-400">{statusDescriptions[status as OrderStatus]}</p>
+                    {isCompleted && (
+                      <p className="text-xs text-white font-medium mt-1">Completed</p>
+                    )}
+                    {isCurrent && (
+                      <p className="text-xs text-white font-medium mt-1">Current status</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {isCancelled && (
+              <div className="flex items-start gap-4">
+                <div className="flex flex-col items-center">
+                  <div className="h-10 w-10 rounded-full flex items-center justify-center bg-white/10 text-white border-2 border-white/8">
+                    <AlertCircle className="h-6 w-6" />
+                  </div>
+                </div>
+                <div className="flex-1 pt-1">
+                  <p className="font-medium text-white">Cancelled</p>
+                  <p className="text-sm text-neutral-400">{order.cancellationReason || 'Order was cancelled'}</p>
+                  {order.cancelledAt && <p className="text-xs text-neutral-400 mt-1">Cancelled on {formatDateTime(order.cancelledAt)}</p>}
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Truck className="h-5 w-5 text-neutral-400" />
+              Delivery Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {order.estimatedDeliveryAt && (
+              <div className="p-4 bg-white/10 rounded-xl border border-white/8">
+                <div className="flex items-center gap-3">
+                  <Truck className="h-5 w-5 text-white" />
+                  <div>
+                    <p className="font-medium text-white">Estimated Delivery</p>
+                    <p className="text-white">{formatDateTime(order.estimatedDeliveryAt)}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
+                <MapPinIcon className="h-5 w-5 text-neutral-400" />
+                <div>
+                  <p className="font-medium">{order.shippingAddress.name}</p>
+                  <p className="text-sm text-neutral-400">{order.shippingAddress.phone}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 p-3 bg-white/5 rounded-lg">
+                <MapPin className="h-5 w-5 text-neutral-400 mt-0.5" />
+                <p className="text-sm text-neutral-400">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}, {order.shippingAddress.area}, {order.shippingAddress.city}</p>
+              </div>
+              {order.deliveryInstructions && (
+                <div className="flex items-start gap-3 p-3 bg-white/5 rounded-lg">
+                  <AlertCircle className="h-5 w-5 text-neutral-400 mt-0.5" />
+                  <p className="text-sm text-neutral-400">{order.deliveryInstructions}</p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-neutral-400" />
+              Payment Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
+              {order.paymentMethod === 'mobile_money' ? <Smartphone className="h-5 w-5 text-white" /> : order.paymentMethod === 'card' ? <CreditCard className="h-5 w-5 text-white" /> : <Truck className="h-5 w-5 text-white" />}
+              <div>
+                <p className="font-medium">{(order.paymentMethod ?? 'cash_on_delivery').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}</p>
+                <p className="text-sm text-neutral-400">
+                  {order.paymentMethod === 'mobile_money' && 'MTN MoMo / Vodafone Cash / AirtelTigo'}
+                  {order.paymentMethod === 'card' && 'Visa, Mastercard, Verve (Paystack)'}
+                  {order.paymentMethod === 'bank_transfer' && 'Direct bank transfer'}
+                  {order.paymentMethod === 'cash_on_delivery' && 'Pay on delivery'}
+                </p>
+              </div>
+              <Badge variant={order.paymentStatus === 'paid' ? 'success' : order.paymentStatus === 'pending' ? 'warning' : 'destructive'} className="ml-auto">
+                {order.paymentStatus.replace('_', ' ')}
+              </Badge>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-neutral-400">Subtotal</span>
+                <span>{formatCurrency(order.subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-neutral-400">Delivery Fee</span>
+                <span>{order.deliveryFee === 0 ? <Badge variant="success" className="text-xs">Free</Badge> : formatCurrency(order.deliveryFee)}</span>
+              </div>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-white">
+                  <span>Discount</span>
+                  <span>-{formatCurrency(order.discount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-lg font-bold border-t border-white/8 pt-2">
+                <span>Total</span>
+                <span>{formatCurrency(order.total)}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Package className="h-5 w-5 text-neutral-400" />
+            Order Items
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {order.items.map((item, i) => (
+              <div key={i} className="flex items-center gap-4 p-3 bg-white/5 rounded-lg">
+                <div className="h-12 w-12 rounded-lg bg-white/10 flex-shrink-0 overflow-hidden">
+                  <Image src={item.productImage ?? '/products/watermelon-bliss.jpg'} alt={item.productName} width={48} height={48} className="h-full w-full object-cover" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">{item.productName}</p>
+                  <p className="text-sm text-neutral-400">Qty: {item.quantity} × {formatCurrency(item.price)}</p>
+                </div>
+                <p className="font-medium">{formatCurrency(item.total)}</p>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex flex-col sm:flex-row gap-4 justify-end">
+        {['pending', 'confirmed', 'preparing'].includes(order.status) && (
+          <CancelOrderButton
+            orderId={order.orderNumber}
+            onCancelled={() =>
+              setOrder((current) => (current ? { ...current, status: 'cancelled' } : current))
+            }
+          />
+        )}
+        <Button variant="outline" onClick={() => window.history.back()}>
+          Back to Orders
+        </Button>
+        <Button variant="lime" asChild>
+          <Link href="/catalog">Continue Shopping</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -472,12 +472,6 @@ export default function HomePage() {
             <Link href="/menu" className="transition-colors hover:text-white">
               Menu
             </Link>
-            <Link
-              href="/admin/dashboard"
-              className="text-white transition-colors hover:text-white"
-            >
-              Admin Portal
-            </Link>
             <Link href="/about" className="transition-colors hover:text-white">
               About Us
             </Link>

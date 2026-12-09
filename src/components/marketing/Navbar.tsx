@@ -16,7 +16,6 @@ import {
   Sun,
   Moon,
   Laptop,
-  LayoutDashboard,
   Menu,
   X,
   Sparkles,
@@ -218,14 +217,6 @@ export function Navbar() {
               </button>
             )}
 
-            <Link
-              href="/admin/dashboard"
-              className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-neutral-300 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/10 hover:text-white lg:inline-flex"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5 text-white" />
-              <span>Admin</span>
-            </Link>
-
             <Magnetic strength={6} className="hidden sm:inline-block">
               <Link
                 href="/menu"
@@ -300,13 +291,6 @@ export function Navbar() {
               >
                 Order Now
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/admin/dashboard"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm font-medium text-white transition hover:bg-white/5 active:scale-95"
-              >
-                <LayoutDashboard className="h-4 w-4 text-white" />
-                Admin
               </Link>
             </div>
           </div>

@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   }
 
   const payment = await getPaymentByReference(safeReference);
-  if (!payment || (payment.customerId !== auth.user.id && payment.customerId !== null)) {
+  if (!payment || payment.customerId !== auth.user.id) {
     return NextResponse.redirect(new URL('/orders?payment=unknown_reference', request.url));
   }
 

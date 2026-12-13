@@ -1,0 +1,24 @@
+-- 0019_canonical_catalog_and_variants.sql
+--
+-- HISTORY MARKER — this migration was applied directly to the hosted project
+-- outside the Supabase CLI, so its SQL was not stored in
+-- supabase_migrations.schema_migrations.statements and the original source is
+-- not available in this repository.
+--
+-- It is recorded here only so that the local migration history matches the
+-- remote ledger (remote already has version 0019 applied). This file is a
+-- no-op: `supabase db push` will not re-apply it, and a local `db reset` will
+-- not recreate its objects.
+--
+-- Objects introduced by the out-of-band 0019 (canonical catalog & variants):
+--   * public.ingredients
+--   * public.ingredient_inventory
+--   * public.ingredient_movements
+--   * public.product_variants
+--   * public.product_ingredient_recipes
+--   * related canonical-catalog changes on public.categories / public.products
+--
+-- TODO: replace this marker with the real DDL (for example via
+-- `supabase db pull`) so local resets can reproduce the canonical schema.
+
+-- Intentionally no statements.

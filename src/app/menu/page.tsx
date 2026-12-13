@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Navbar } from '@/components/marketing/Navbar';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { useCartStore } from '@/hooks/store';
@@ -34,6 +34,7 @@ function SearchParamSync({ onChange }: { onChange: (value: string) => void }) {
 }
 
 export default function MenuPage() {
+  const router = useRouter();
   const [selectedCategory, setSelectedCategory] = React.useState('All');
   const [searchTerm, setSearchTerm] = React.useState('');
   const [quantities, setQuantities] = React.useState<Record<string, number>>({
@@ -48,6 +49,23 @@ export default function MenuPage() {
   });
   const [wishlist, setWishlist] = React.useState<Record<string, boolean>>({});
   const [likedId, setLikedId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem('brielle-wishlist');
+        if (raw) {
+          const parsed = JSON.parse(raw) as unknown;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            setWishlist(parsed as Record<string, boolean>);
+          }
+        }
+      } catch {
+        // ignore invalid stored wishlist
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [addedToast, setAddedToast] = React.useState<string | null>(null);
   const [products, setProducts] = React.useState<CatalogProduct[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -142,19 +160,30 @@ export default function MenuPage() {
   }, [selectedCategory]);
 
   const updateQty = (id: string, delta: number) => {
+    const product = products.find((p) => p.id === id);
+    const maxStock = product && product.stock > 0 ? product.stock : 99;
     setQuantities((prev) => ({
       ...prev,
-      [id]: Math.max(1, (prev[id] || 1) + delta),
+      [id]: Math.min(maxStock, Math.max(1, (prev[id] || 1) + delta)),
     }));
   };
 
   const toggleWishlist = (id: string) => {
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
+    setWishlist((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        window.localStorage.setItem('brielle-wishlist', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
     setLikedId(id);
     setTimeout(() => setLikedId(null), 550);
   };
 
   const handleAddToCart = (product: CatalogProduct) => {
+    if (product.stock <= 0) return;
     const qty = quantities[product.id] || 1;
     addItem(
       {
@@ -247,7 +276,10 @@ export default function MenuPage() {
                   </span>
                 </span>
                 <button
-                  onClick={() => setSearchTerm('')}
+                  onClick={() => {
+                    setSearchTerm('');
+                    router.replace('/menu', { scroll: false });
+                  }}
                   className="rounded-full p-1 text-neutral-400 transition hover:bg-white/10 hover:text-white"
                   aria-label="Clear search"
                 >
@@ -317,9 +349,10 @@ export default function MenuPage() {
                     onClick={() => {
                       if (featuredProduct) handleAddToCart(featuredProduct);
                     }}
-                    className="shine group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-black shadow-[0_0_20px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95"
+                    disabled={!featuredProduct || featuredProduct.stock <= 0}
+                    className="shine group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-black shadow-[0_0_20px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <span>Add to Cart</span>
+                    <span>{featuredProduct && featuredProduct.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}</span>
                     <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                   </button>
 
@@ -481,7 +514,8 @@ export default function MenuPage() {
                           </span>
                           <button
                             onClick={() => updateQty(product.id, 1)}
-                            className="p-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90"
+                            disabled={product.stock > 0 && qty >= product.stock}
+                            className="p-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
@@ -490,9 +524,12 @@ export default function MenuPage() {
 
                         <button
                           onClick={() => handleAddToCart(product)}
-                          className="relative flex flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-black shadow-[0_0_12px_rgba(255, 255, 255,0.25)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_20px_rgba(255, 255, 255,0.45)] active:scale-95"
+                          disabled={product.stock <= 0}
+                          className="relative flex flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-black shadow-[0_0_12px_rgba(255, 255, 255,0.25)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_20px_rgba(255, 255, 255,0.45)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {isAdded ? (
+                          {product.stock <= 0 ? (
+                            <span>Out of Stock</span>
+                          ) : isAdded ? (
                             <span className="animate-hit-pop flex items-center gap-1.5">
                               <Check className="h-3.5 w-3.5" />
                               Added
@@ -525,6 +562,7 @@ export default function MenuPage() {
                   onClick={() => {
                     setSearchTerm('');
                     setSelectedCategory('All');
+                    router.replace('/menu', { scroll: false });
                   }}
                   className="mt-4 rounded-full bg-white px-5 py-2 text-xs font-bold text-black transition hover:bg-neutral-300 active:scale-95"
                 >

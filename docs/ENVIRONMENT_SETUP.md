@@ -15,6 +15,8 @@ Copy `.env.example` to `.env.local` and fill in real values. `.env.local` must n
 | `SUPABASE_DB_PASSWORD` | tooling | no | Database password for linked-project operations. |
 | `SUPABASE_PROJECT_REF` | tooling | no | Project reference for scripts. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`, `SUPABASE_DB_NAME`, `SUPABASE_DB_USER` | tooling | no | Direct database connection parts when a URL is not supplied. |
+| `SUPABASE_DB_POOLER_HOST` | tooling | no | IPv4 pooler host used by `npm run db:push:remote` (defaults to `aws-1-eu-west-1.pooler.supabase.com`). Needed when `db.<ref>.supabase.co` resolves to IPv6 only. |
+| `APP_OWNER_USER_ID` | server only | yes (admin console) | UUID of the single immutable owner. Must match `public.app_owner.owner_user_id`; a mismatch fails the admin console closed. Provision with `npm run owner:provision`. |
 | `PAYSTACK_MODE` | server | yes | `test` (default) or `live`. |
 | `PAYSTACK_SECRET_KEY` | server | yes | Must be `sk_test_` in test mode and `sk_live_` in live mode. |
 | `PAYSTACK_PUBLIC_KEY` | server | yes | Must be `pk_test_` in test mode and `pk_live_` in live mode. |
@@ -29,8 +31,10 @@ Copy `.env.example` to `.env.local` and fill in real values. `.env.local` must n
 | `SENTRY_DSN` | server + edge | no | Server/edge DSN; takes precedence over the public fallback. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | client | no | Client environment tag; defaults to `NODE_ENV`. |
 | `SENTRY_ENVIRONMENT` | server + edge | no | Server environment tag; defaults to `NODE_ENV`. |
-| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | client | no | Browser performance/web-vitals sample rate; default `0.1`. |
-| `SENTRY_TRACES_SAMPLE_RATE` | server + edge | no | Server/edge performance sample rate; default `0.1`. |
+| `NEXT_PUBLIC_SENTRY_RELEASE` | client | no | Optional client release identifier tying browser events to a build/deploy. |
+| `SENTRY_RELEASE` | server + edge | no | Optional server/edge release identifier tying events and logs to a deploy. |
+| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | client | no | Browser performance sample rate; defaults to `1.0` in `development` and `0.1` in `production`. |
+| `SENTRY_TRACES_SAMPLE_RATE` | server + edge | no | Server/edge performance sample rate; defaults to `1.0` in `development` and `0.1` in `production`. |
 | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build only | no | Enable source map upload via `withSentryConfig()`. The auth token must never reach the browser or git. |
 | `BACKUP_FILE` | tooling | no | Default dump/verification path for `backup:dump` and `backup:verify`. |
 | `BACKUP_DUMP_MODE` | tooling | no | `supabase` (default) or `pg_dump`. |
@@ -49,7 +53,19 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Database scripts are defined in `package.json`: `db:start`, `db:stop`, `db:reset`, `db:push`, `db:link`, `db:types`, `db:verify`, `db:verify-auth` and `db:migrate-phase05`. Local Supabase startup requires Docker; Docker was unavailable in this environment, so no local database integration or restore was executed here.
+Database scripts are defined in `package.json`: `db:start`, `db:stop`, `db:reset`, `db:push`, `db:push:remote`, `db:link`, `db:types`, `db:verify`, `db:verify-auth`, `owner:list`, `owner:provision` and `db:migrate-phase05`. Local Supabase startup requires Docker; Docker was unavailable in this environment, so no local database integration or restore was executed here.
+
+## Single owner (admin) provisioning
+
+Admin routes are guarded by `requireOwner`, which requires a configured owner in both `APP_OWNER_USER_ID` and `public.app_owner`, an active profile, an `admin`/`super_admin` role, and AAL2 (MFA) verification. Because migration `0020_admin_owner_hardening` makes these checks fail closed, provision the owner before relying on `/admin`.
+
+```bash
+npm run owner:list                                     # auth users, roles, current app_owner
+npm run owner:provision -- --email owner@example.com    # preview (no writes)
+npm run owner:provision -- --email owner@example.com --apply
+```
+
+The admin normally signs up first at `/login` (Create Account). `--create --password '<strong-pw>'` can create a confirmed account when bootstrapping. After provisioning, set `APP_OWNER_USER_ID` (see the printed UUID) locally and in the hosting provider, then enroll TOTP at `/admin/login` — the console requires AAL2.
 
 ## Network configuration
 

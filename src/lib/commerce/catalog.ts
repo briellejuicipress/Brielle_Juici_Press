@@ -206,10 +206,17 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Ca
 
   if (error) throw new Error('Unable to update product');
 
+  const { data: currentInv } = await supabase
+    .from('inventory')
+    .select('reorder_level')
+    .eq('product_id', id)
+    .maybeSingle();
+
+  const existingReorder = (currentInv as { reorder_level?: number } | null)?.reorder_level;
   const inventoryResult = await supabase.from('inventory').upsert({
     product_id: id,
     available_quantity: input.stock,
-    reorder_level: 10,
+    reorder_level: typeof existingReorder === 'number' ? existingReorder : 10,
   });
   if (inventoryResult.error) throw new Error('Unable to update product inventory');
 

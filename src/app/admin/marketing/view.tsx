@@ -4,9 +4,21 @@ import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import type { CommerceCampaign } from '@/lib/commerce/types';
 import {
-  Megaphone, Plus } from 'lucide-react';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Megaphone, Plus } from 'lucide-react';
 
 interface CampaignRow {
+  id: string;
+  campaign: CommerceCampaign;
   name: string;
   code: string;
   discount: string;
@@ -27,6 +39,8 @@ const CAMPAIGN_STATUS: Record<CommerceCampaign['status'], string> = {
 function toCampaignRow(campaign: CommerceCampaign): CampaignRow {
   const usage = campaign.usedCount.toLocaleString();
   return {
+    id: campaign.id,
+    campaign,
     name: campaign.description || campaign.code,
     code: campaign.code,
     discount:
@@ -44,6 +58,22 @@ export default function AdminMarketingPage() {
   const [campaigns, setCampaigns] = React.useState<CommerceCampaign[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [form, setForm] = React.useState({
+    code: '',
+    type: 'percentage' as 'percentage' | 'fixed',
+    discount: '10',
+    minOrder: '0',
+    description: '',
+    status: 'active' as CommerceCampaign['status'],
+    isActive: true,
+    maxUses: '',
+    expiresAt: '',
+  });
 
   const loadCampaigns = React.useCallback(async () => {
     setIsLoading(true);
@@ -66,14 +96,134 @@ export default function AdminMarketingPage() {
     });
   }, [loadCampaigns]);
 
-  const rows = React.useMemo(() => campaigns.map(toCampaignRow), [campaigns]);
+  const openCreateModal = () => {
+    setEditingId(null);
+    setFormError(null);
+    setForm({
+      code: '',
+      type: 'percentage',
+      discount: '10',
+      minOrder: '0',
+      description: '',
+      status: 'active',
+      isActive: true,
+      maxUses: '',
+      expiresAt: '',
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (campaign: CommerceCampaign) => {
+    setEditingId(campaign.id);
+    setFormError(null);
+    setForm({
+      code: campaign.code,
+      type: campaign.type,
+      discount: String(campaign.discount),
+      minOrder: String(campaign.minOrder),
+      description: campaign.description,
+      status: campaign.status,
+      isActive: campaign.isActive,
+      maxUses: campaign.maxUses != null ? String(campaign.maxUses) : '',
+      expiresAt: campaign.expiresAt ? campaign.expiresAt.slice(0, 10) : '',
+    });
+    setModalOpen(true);
+  };
+
+  const handleSaveCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    const cleanCode = form.code.trim().toUpperCase();
+    const discountNum = Number(form.discount);
+    const minOrderNum = Number(form.minOrder || '0');
+    if (!/^[A-Z0-9_-]{2,50}$/.test(cleanCode)) {
+      setFormError('Promo code must be 2–50 uppercase letters, numbers, _ or -.');
+      return;
+    }
+    if (!Number.isFinite(discountNum) || discountNum <= 0) {
+      setFormError('Discount must be greater than 0.');
+      return;
+    }
+    if (form.type === 'percentage' && discountNum > 100) {
+      setFormError('Percentage discount cannot exceed 100%.');
+      return;
+    }
+
+    const payload = {
+      code: cleanCode,
+      type: form.type,
+      discount: discountNum,
+      minOrder: Number.isFinite(minOrderNum) && minOrderNum >= 0 ? minOrderNum : 0,
+      description: form.description.trim(),
+      status: form.status,
+      isActive: form.isActive,
+      maxUses: form.maxUses.trim() ? Number(form.maxUses) : null,
+      expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59Z`).toISOString() : null,
+      stackable: false,
+    };
+
+    setSaving(true);
+    try {
+      const response = await fetch(
+        editingId ? `/api/campaigns/${encodeURIComponent(editingId)}` : '/api/campaigns',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? 'Unable to save campaign');
+      setModalOpen(false);
+      await loadCampaigns();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to save campaign');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCampaign = async () => {
+    if (!editingId || !window.confirm(`Delete campaign ${form.code}?`)) return;
+    setSaving(true);
+    setFormError(null);
+    try {
+      const response = await fetch(`/api/campaigns/${encodeURIComponent(editingId)}`, {
+        method: 'DELETE',
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? 'Unable to delete campaign');
+      setModalOpen(false);
+      await loadCampaigns();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to delete campaign');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const rows = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return campaigns
+      .map(toCampaignRow)
+      .filter((r) => !q || `${r.name} ${r.code} ${r.status}`.toLowerCase().includes(q));
+  }, [campaigns, searchQuery]);
+
   const activeCampaigns = React.useMemo(
     () => campaigns.filter((campaign) => campaign.status === 'active' && campaign.isActive),
     [campaigns]
   );
+  const totalRedemptions = React.useMemo(
+    () => campaigns.reduce((sum, campaign) => sum + campaign.usedCount, 0),
+    [campaigns]
+  );
+  const scheduledOrDraft = React.useMemo(
+    () => campaigns.filter((c) => c.status === 'scheduled' || c.status === 'draft').length,
+    [campaigns]
+  );
 
   return (
-    <AdminPageShell placeholder="Search campaigns, promo codes, discounts...">
+    <AdminPageShell placeholder="Search campaigns, promo codes, discounts..." onSearch={setSearchQuery}>
         <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -81,14 +231,18 @@ export default function AdminMarketingPage() {
                 <Megaphone className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Marketing & Campaigns</h1>
+                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Marketing &amp; Campaigns</h1>
                 <p className="text-xs text-neutral-400">
-                  Manage promo codes, broadcast SMS/WhatsApp alerts, and track conversion ROI.
+                  Manage promo codes, broadcast schedules, and coupon conversion tracking.
                 </p>
               </div>
             </div>
 
-            <button className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-white shadow-[0_0_15px_rgba(255, 255, 255,0.3)]">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+            >
               <Plus className="w-4 h-4" />
               <span>Create Campaign</span>
             </button>
@@ -97,9 +251,9 @@ export default function AdminMarketingPage() {
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
-              <span className="text-xs text-neutral-400">Campaign Revenue</span>
-              <p className="text-2xl font-black text-white">GH₵ 14,860.00</p>
-              <p className="text-[10px] text-white">43.3% of total monthly sales</p>
+              <span className="text-xs text-neutral-400">Total Campaigns</span>
+              <p className="text-2xl font-black text-white">{isLoading ? '—' : campaigns.length}</p>
+              <p className="text-[10px] text-white">{scheduledOrDraft} draft or scheduled</p>
             </div>
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
               <span className="text-xs text-neutral-400">Active Promo Codes</span>
@@ -109,14 +263,14 @@ export default function AdminMarketingPage() {
               </p>
             </div>
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
-              <span className="text-xs text-neutral-400">SMS / WhatsApp Broadcasts</span>
-              <p className="text-2xl font-black text-white">9,850 Sent</p>
-              <p className="text-[10px] text-neutral-400">97.2% delivery rate in Ghana</p>
+              <span className="text-xs text-neutral-400">Promo Redemptions</span>
+              <p className="text-2xl font-black text-white">{isLoading ? '—' : totalRedemptions.toLocaleString()}</p>
+              <p className="text-[10px] text-neutral-400">Across recorded checkout orders</p>
             </div>
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
-              <span className="text-xs text-neutral-400">Campaign ROAS</span>
-              <p className="text-2xl font-black text-white">5.8x</p>
-              <p className="text-[10px] text-neutral-400">Return on advertising spend</p>
+              <span className="text-xs text-neutral-400">Social / Broadcast API</span>
+              <p className="text-2xl font-black text-white">Not Connected</p>
+              <p className="text-[10px] text-neutral-400">Requires social OAuth / SMS credentials</p>
             </div>
           </div>
 
@@ -170,8 +324,8 @@ export default function AdminMarketingPage() {
                       </td>
                     </tr>
                   )}
-                  {rows.map((camp, idx) => (
-                    <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
+                  {rows.map((camp) => (
+                    <tr key={camp.id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="py-3.5 px-4 font-bold text-white">{camp.name}</td>
                       <td className="py-3.5 px-4">
                         <span className="px-2 py-0.5 rounded font-mono font-bold text-white bg-white/10">
@@ -195,7 +349,11 @@ export default function AdminMarketingPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <button className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs text-neutral-300">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(camp.campaign)}
+                          className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs text-neutral-300 hover:text-white"
+                        >
                           Edit
                         </button>
                       </td>
@@ -206,6 +364,141 @@ export default function AdminMarketingPage() {
             </div>
           </div>
         </main>
+
+        <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingId ? 'Edit Campaign' : 'Create Promotional Campaign'}</DialogTitle>
+              <DialogDescription>Configure coupon code rules persisted in PostgreSQL.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSaveCampaign} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="campCode">Promo Code</Label>
+                  <Input
+                    id="campCode"
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                    placeholder="FRESH15"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="campStatus">Status</Label>
+                  <select
+                    id="campStatus"
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value as CommerceCampaign['status'] })}
+                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="active">Active</option>
+                    <option value="paused">Paused</option>
+                    <option value="expired">Expired</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="campType">Type</Label>
+                  <select
+                    id="campType"
+                    value={form.type}
+                    onChange={(e) => setForm({ ...form, type: e.target.value as 'percentage' | 'fixed' })}
+                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                  >
+                    <option value="percentage">Percentage (%)</option>
+                    <option value="fixed">Fixed (GH₵)</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="campDiscount">Discount</Label>
+                  <Input
+                    id="campDiscount"
+                    type="number"
+                    min={1}
+                    step="0.5"
+                    value={form.discount}
+                    onChange={(e) => setForm({ ...form, discount: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="campMin">Min Order (GH₵)</Label>
+                  <Input
+                    id="campMin"
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={form.minOrder}
+                    onChange={(e) => setForm({ ...form, minOrder: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="campDesc">Campaign Name / Description</Label>
+                <Input
+                  id="campDesc"
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Weekend Wellness Reset 15% Off"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="campMaxUses">Max Uses (optional)</Label>
+                  <Input
+                    id="campMaxUses"
+                    type="number"
+                    min={1}
+                    value={form.maxUses}
+                    onChange={(e) => setForm({ ...form, maxUses: e.target.value })}
+                    placeholder="Unlimited"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="campExpires">Expires Date (optional)</Label>
+                  <Input
+                    id="campExpires"
+                    type="date"
+                    value={form.expiresAt}
+                    onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-neutral-300 pt-1">
+                <input
+                  type="checkbox"
+                  checked={form.isActive}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                  className="h-4 w-4"
+                />
+                <span>Accept code at checkout when active</span>
+              </label>
+              {formError && <p className="text-red-300 text-xs">{formError}</p>}
+              <DialogFooter className="gap-2">
+                {editingId && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={saving}
+                    onClick={() => void handleDeleteCampaign()}
+                    className="mr-auto"
+                  >
+                    Delete
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="lime" disabled={saving}>
+                  {saving ? 'Saving...' : editingId ? 'Save Campaign' : 'Create Campaign'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
     </AdminPageShell>
   );
 }

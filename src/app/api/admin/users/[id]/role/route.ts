@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizeApi, handleApiError } from '@/lib/api-auth';
-import { hasAnyRole, SUPER_ADMIN_ROLES } from '@/lib/auth/roles';
+import { hasAnyRole, ADMIN_ROLES, SUPER_ADMIN_ROLES } from '@/lib/auth/roles';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { recordAdminAction } from '@/lib/security/audit';
@@ -19,7 +19,11 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'roles.manage' });
+    const auth = await authorizeApi({
+      permission: 'roles.manage',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
 
     const parsed = roleSchema.safeParse(await request.json());
@@ -30,8 +34,11 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     if (id === auth.userId) {
       return NextResponse.json({ error: 'You cannot change your own role' }, { status: 403 });
     }
-    if (parsed.data.role === 'super_admin' && !hasAnyRole(auth.context.roles, SUPER_ADMIN_ROLES)) {
-      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
+    if (hasAnyRole([parsed.data.role], ADMIN_ROLES)) {
+      return NextResponse.json(
+        { error: 'Single-owner mode restricts admin and owner roles to the provisioned application owner.' },
+        { status: 403 }
+      );
     }
 
     const supabase = await getSupabaseServerClient();
@@ -55,7 +62,11 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'roles.manage' });
+    const auth = await authorizeApi({
+      permission: 'roles.manage',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

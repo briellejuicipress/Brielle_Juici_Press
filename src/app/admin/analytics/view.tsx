@@ -22,7 +22,13 @@ type ProductsResponse = {
 };
 
 type OverviewResponse = {
-  kpis?: { totalSales?: number; orders?: number; averageOrderValue?: number; grossMargin?: number };
+  kpis?: {
+    totalSales?: number;
+    orders?: number;
+    averageOrderValue?: number;
+    paymentCollectionRate?: number;
+    grossMargin?: number;
+  };
   changes?: Record<string, number | string | null | undefined>;
 };
 
@@ -55,6 +61,7 @@ function changeText(value: number | null): string {
 
 export default function AdminAnalyticsPage() {
   const [timeRange, setTimeRange] = React.useState('7d');
+  const [searchQuery, setSearchQuery] = React.useState('');
 
   const { data: revenue, error: revenueError, loading: revenueLoading } = useAnalyticsData<RevenueResponse>(
     `/api/admin/analytics/revenue?preset=${encodeURIComponent(timeRange)}&granularity=day&groupBy=category`,
@@ -77,17 +84,29 @@ export default function AdminAnalyticsPage() {
   const error = revenueError ?? productsError ?? overviewError ?? customersError;
 
   const grossSales = toNumber(revenue?.totals?.gross ?? revenue?.totals?.revenue ?? overview?.kpis?.totalSales);
-  const grossChange = readValue(revenue?.comparison, ['gross', 'revenue', 'changePercentage']) ?? readValue(overview?.changes, ['totalSales', 'revenue']);
-  const conversionValue = readValue(overview?.changes, ['conversion']);
+  const prevGross = readValue(revenue?.comparison, ['gross']);
+  const overviewSalesChange = readValue(overview?.changes, ['totalSales', 'revenue']);
+  const grossChange =
+    overviewSalesChange !== null
+      ? overviewSalesChange
+      : prevGross !== null && prevGross > 0
+      ? ((grossSales - prevGross) / prevGross) * 100
+      : null;
+  const paymentSuccessRate =
+    overview?.kpis?.paymentCollectionRate != null ? Math.round(toNumber(overview.kpis.paymentCollectionRate)) : null;
+  const conversionChange = readValue(overview?.changes, ['paymentCollectionRate', 'orders']);
 
   const productItems = products?.items ?? [];
+  const filteredVelocitySource = searchQuery.trim()
+    ? productItems.filter((item) => (item.name ?? '').toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : productItems;
   const unitsDelivered = toNumber(products?.totals?.units ?? productItems.reduce((sum, item) => sum + toNumber(item?.units), 0));
-  const orderCount = toNumber(products?.totals?.orders);
+  const orderCount = toNumber(revenue?.totals?.orders ?? overview?.kpis?.orders);
   const averageBottles = orderCount > 0 ? (unitsDelivered / orderCount).toFixed(1) : '—';
 
   const lifetimeValue = toNumber(customers?.kpis?.averageLifetimeValue);
   const rawRepeatRate = toNumber(customers?.kpis?.repeatRate);
-  const retention = rawRepeatRate > 0 && rawRepeatRate <= 1 ? Math.round(rawRepeatRate * 100) : Math.round(rawRepeatRate);
+  const retention = Math.min(100, Math.max(0, Math.round(rawRepeatRate)));
 
   const areaData = (revenue?.series ?? []).map((point) => ({
     date: point.date ?? '',
@@ -95,21 +114,22 @@ export default function AdminAnalyticsPage() {
     orders: toNumber(point.orders),
   }));
 
+  const categoryColors = ['#ffffff', '#d4d4d4', '#a3a3a3', '#737373', '#525252'];
   const breakdown = revenue?.breakdown ?? [];
   const breakdownTotal = breakdown.reduce((sum, item) => sum + toNumber(item?.revenue ?? item?.gross), 0);
   const categoryBreakdown = breakdown.map((item, index) => ({
     name: item.label ?? item.key ?? 'Category',
     value: breakdownTotal > 0 ? Math.round((toNumber(item.revenue ?? item.gross) / breakdownTotal) * 100) : 0,
-    color: ['#ffffff', '#a3a3a3', '#d4d4d4'][index] ?? '#d4d4d4',
+    color: categoryColors[index % categoryColors.length],
   }));
 
-  const velocityItems = productItems.slice(0, 4);
-  const velocityMax = Math.max(1, ...productItems.map((item) => toNumber(item?.units)));
+  const velocityItems = filteredVelocitySource.slice(0, 4);
+  const velocityMax = Math.max(1, ...filteredVelocitySource.map((item) => toNumber(item?.units)));
 
   const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
 
   return (
-    <AdminPageShell placeholder="Search metrics, reports, and segments...">
+    <AdminPageShell placeholder="Search metrics, reports, and segments..." onSearch={setSearchQuery}>
         <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -126,7 +146,7 @@ export default function AdminAnalyticsPage() {
 
             <div className="flex items-center gap-2">
               <div className="flex bg-white/5 border border-white/10 p-1 rounded-xl text-xs">
-                {['7d', '30d', '90d', '1y'].map((range) => (
+                {['7d', '30d', '90d', 'all'].map((range) => (
                   <button
                     key={range}
                     onClick={() => setTimeRange(range)}
@@ -134,7 +154,7 @@ export default function AdminAnalyticsPage() {
                       timeRange === range ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
                     }`}
                   >
-                    {range}
+                    {range === 'all' ? 'All' : range}
                   </button>
                 ))}
               </div>
@@ -156,11 +176,13 @@ export default function AdminAnalyticsPage() {
               </p>
             </div>
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
-              <span className="text-xs text-neutral-400">Conversion Rate</span>
-              <p className="text-2xl font-black text-white">—</p>
+              <span className="text-xs text-neutral-400">Payment Collection Rate</span>
+              <p className="text-2xl font-black text-white">
+                {loading || paymentSuccessRate === null ? '—' : `${paymentSuccessRate}%`}
+              </p>
               <p className="text-[10px] text-white font-semibold flex items-center gap-0.5">
                 <ArrowUpRight className="w-3 h-3" />
-                <span>{loading ? '—' : `${changeText(conversionValue)} change`}</span>
+                <span>{loading ? '—' : `${changeText(conversionChange)} change`}</span>
               </p>
             </div>
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
@@ -226,6 +248,10 @@ export default function AdminAnalyticsPage() {
                 <div className="h-44">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: '#121212', borderColor: '#262626', borderRadius: '8px', color: '#fff', fontSize: '12px' }}
+                        formatter={(value: unknown) => [`${value}%`, 'Share']}
+                      />
                       <Pie data={categoryBreakdown} innerRadius={45} outerRadius={65} paddingAngle={4} dataKey="value">
                         {categoryBreakdown.map((entry, idx) => (
                           <Cell key={idx} fill={entry.color} />

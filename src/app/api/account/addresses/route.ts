@@ -133,11 +133,11 @@ export async function PATCH(request: NextRequest) {
     if (updates.recipientName !== undefined) row.recipient_name = updates.recipientName;
     if (updates.phone !== undefined) row.phone = updates.phone;
     if (updates.addressLine1 !== undefined) row.address_line1 = updates.addressLine1;
-    if (updates.addressLine2 !== undefined) row.address_line2 = updates.addressLine2 ?? undefined;
-    if (updates.area !== undefined) row.area = updates.area;
+    if (updates.addressLine2 !== undefined) row.address_line2 = updates.addressLine2 ?? null;
+    if (updates.area !== undefined) row.area = updates.area ?? null;
     if (updates.city !== undefined) row.city = updates.city;
     if (updates.region !== undefined) row.region = updates.region ?? undefined;
-    if (updates.deliveryInstructions !== undefined) row.delivery_instructions = updates.deliveryInstructions ?? undefined;
+    if (updates.deliveryInstructions !== undefined) row.delivery_instructions = updates.deliveryInstructions ?? null;
     if (updates.isDefault !== undefined) row.is_default = updates.isDefault;
 
     const { data, error } = await supabase

@@ -2,13 +2,16 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { CartSheet } from '@/components/customer/CartSheet';
+import { useCartStore } from '@/hooks/store';
+import { useAuth } from '@/lib/auth/auth-context';
+import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
 import { Menu, Search, ShoppingCart, User, Bell, LogOut, Settings } from 'lucide-react';
 
 interface TopbarProps {
@@ -19,11 +22,25 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick, sidebarCollapsed, viewMode }: TopbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const { summary } = useCustomerOrderSummary();
+  const items = useCartStore((s) => s.items);
+  const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const [cartOpen, setCartOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchTerm, setSearchTerm] = React.useState('');
 
   const isAdmin = viewMode === 'admin';
   const showCart = !isAdmin;
+  const displayName = user?.name || 'Guest';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('')
+      .slice(0, 2) || 'BJ';
 
   return (
     <header className={cn('h-16 flex items-center justify-between px-4 border-b border-white/8 bg-[#0b0b0b]', sidebarCollapsed ? 'lg:pl-0' : '')}>
@@ -140,54 +157,59 @@ export function Topbar({ onMenuClick, sidebarCollapsed, viewMode }: TopbarProps)
             className="relative"
           >
             <ShoppingCart className="h-5 w-5" />
+            {cartCount > 0 && (
               <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black text-white text-xs font-bold">
-              3
-            </span>
+                {cartCount}
+              </span>
+            )}
           </Button>
         )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative">
+            <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
               <span className="flex items-center">
                 <Bell className="h-5 w-5" />
-                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black text-white text-xs font-bold">
-                  2
-                </span>
+                {!isAdmin && summary.active > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black text-white text-xs font-bold">
+                    {summary.active > 9 ? '9+' : summary.active}
+                  </span>
+                )}
               </span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-80">
             <DropdownMenuLabel className="font-medium">Notifications</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-sm">
-              <p className="font-medium">New order received</p>
-              <p className="text-neutral-400 text-xs">Order #BRL-001234</p>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-sm">
-              <p className="font-medium">Payment confirmed</p>
-              <p className="text-neutral-400 text-xs">Order #BRL-001233</p>
-            </DropdownMenuItem>
+            <div className="px-3 py-2 text-xs text-neutral-400">
+              {isAdmin
+                ? 'Review live order and payment activity in the Admin console.'
+                : summary.active > 0
+                  ? `You have ${summary.active} active order${summary.active === 1 ? '' : 's'} in progress.`
+                  : 'No new order notifications.'}
+            </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-sm text-center text-white" onClick={() => {}}>
-              View all notifications
+            <DropdownMenuItem asChild className="text-sm text-center text-white">
+              <Link href={isAdmin ? '/admin/orders' : '/orders'}>
+                {isAdmin ? 'View all orders' : 'View my orders'}
+              </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full">
+            <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full" aria-label="Account menu">
               <span className="flex items-center justify-center h-full w-full">
                 <Avatar className="h-9 w-9">
-                  <AvatarImage src="/avatar.png" alt="User" />
-                  <AvatarFallback>JD</AvatarFallback>
+                  {user?.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
+                  <AvatarFallback>{initials}</AvatarFallback>
                 </Avatar>
               </span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="font-medium">John Doe</DropdownMenuLabel>
+            <DropdownMenuLabel className="font-medium">{displayName}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {!isAdmin && (
               <>
@@ -223,30 +245,53 @@ export function Topbar({ onMenuClick, sidebarCollapsed, viewMode }: TopbarProps)
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem className="text-white flex items-center gap-2">
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </DropdownMenuItem>
+            {user ? (
+              <DropdownMenuItem
+                className="text-white flex items-center gap-2 cursor-pointer"
+                onClick={() => {
+                  void signOut().then(() => router.push('/'));
+                }}
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem asChild>
+                <Link href="/account" className="flex items-center gap-2 text-white">
+                  <User className="h-4 w-4" />
+                  Sign In
+                </Link>
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
       <Sheet open={searchOpen} onOpenChange={setSearchOpen}>
-        <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className="hidden sm:flex">
-            <span><Search className="h-5 w-5" /></span>
-          </Button>
-        </SheetTrigger>
         <SheetContent side="top" className="h-auto p-6">
-          <div className="relative max-w-xl mx-auto">
+          <form
+            className="relative max-w-xl mx-auto"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = searchTerm.trim();
+              setSearchOpen(false);
+              router.push(
+                isAdmin
+                  ? `/admin/orders${clean ? `?search=${encodeURIComponent(clean)}` : ''}`
+                  : `/menu${clean ? `?search=${encodeURIComponent(clean)}` : ''}`
+              );
+            }}
+          >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-500" />
             <input
               type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search juices, flavors, ingredients..."
-              className="w-full h-12 pl-10 pr-4 text-lg border border-white/15 rounded-lg focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+              className="w-full h-12 pl-10 pr-4 text-lg border border-white/15 rounded-lg bg-white/5 text-white focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
               autoFocus
             />
-          </div>
+          </form>
         </SheetContent>
       </Sheet>
 

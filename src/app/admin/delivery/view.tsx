@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -94,13 +95,18 @@ export default function AdminDeliveryPage() {
   const [activeTab, setActiveTab] = React.useState('deliveries');
   const [selectedDelivery, setSelectedDelivery] = React.useState<DeliveryItem | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [editStatus, setEditStatus] = React.useState<string>('pending');
+  const [editDriverId, setEditDriverId] = React.useState<string>('');
+  const [editNote, setEditNote] = React.useState('');
+  const [savingDelivery, setSavingDelivery] = React.useState(false);
+  const [deliveryFeedback, setDeliveryFeedback] = React.useState<string | null>(null);
 
   const { data, error, loading, refresh } = useAnalyticsData<DeliveryResponse>(
     '/api/admin/analytics/delivery?preset=7d'
   );
 
   const deliveries = data?.items ?? [];
-  const drivers = data?.drivers ?? [];
+  const drivers = React.useMemo(() => data?.drivers ?? [], [data?.drivers]);
   const kpis: NonNullable<DeliveryResponse['kpis']> = data?.kpis ?? {};
 
   const filteredDeliveries = deliveries.filter((d) => {
@@ -117,23 +123,65 @@ export default function AdminDeliveryPage() {
   const completedToday = toNumber(kpis.delivered);
   const avgDeliveryTime = kpis.averageDeliveryHours == null ? null : Math.round(toNumber(kpis.averageDeliveryHours) * 60);
 
-  const timelineSteps = (data?.timeline ?? []).map((entry) => ({
-    status: entry.label ?? entry.title ?? entry.status ?? 'Update',
-    time: entry.at ?? entry.timestamp ?? entry.occurredAt ?? entry.time ?? '',
-    completed: entry.completed ?? true,
-    current: entry.current ?? false,
-  }));
+  const timelineSteps = React.useMemo(() => {
+    if (!selectedDelivery) return [];
+    const status = String(selectedDelivery.status ?? 'pending');
+    const orderIdx = ['pending', 'assigned', 'picked_up', 'in_transit', 'delivered'].indexOf(status);
+    return [
+      { status: 'Order Placed', time: selectedDelivery.placedAt ?? '', completed: true, current: status === 'pending' },
+      { status: 'Driver Assigned', time: '', completed: orderIdx >= 2, current: status === 'assigned' },
+      { status: 'Picked Up & In Transit', time: '', completed: orderIdx >= 4, current: status === 'picked_up' || status === 'in_transit' },
+      {
+        status: status === 'failed' ? 'Delivery Attempt Failed' : 'Delivered',
+        time: selectedDelivery.deliveredAt ?? '',
+        completed: status === 'delivered',
+        current: status === 'failed',
+      },
+    ];
+  }, [selectedDelivery]);
 
-  const fallbackSteps = selectedDelivery
-    ? [
-        { status: 'Order Placed', time: selectedDelivery.placedAt ?? '', completed: true, current: false },
-        { status: 'Delivered', time: selectedDelivery.deliveredAt ?? '', completed: !!selectedDelivery.deliveredAt, current: false },
-      ]
-    : [];
+  const assignedDriver = React.useMemo(
+    () => (selectedDelivery?.driver ? drivers.find((d) => d.name === selectedDelivery.driver) ?? null : null),
+    [selectedDelivery, drivers]
+  );
 
   const openDetail = (delivery: DeliveryItem) => {
+    if (!delivery.id) return;
     setSelectedDelivery(delivery);
+    setEditStatus(delivery.status || 'pending');
+    const matchedDriver = delivery.driver ? drivers.find((d) => d.name === delivery.driver) : undefined;
+    setEditDriverId(matchedDriver?.id ?? '');
+    setEditNote('');
+    setDeliveryFeedback(null);
     setSheetOpen(true);
+  };
+
+  const saveDeliveryUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDelivery?.id) return;
+    setSavingDelivery(true);
+    setDeliveryFeedback(null);
+    try {
+      const payload: { status: string; driverId?: string; note?: string } = {
+        status: editStatus,
+      };
+      if (editDriverId) payload.driverId = editDriverId;
+      if (editNote.trim()) payload.note = editNote.trim();
+      const response = await fetch(`/api/admin/delivery/${encodeURIComponent(selectedDelivery.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? 'Unable to update delivery');
+      setDeliveryFeedback('Delivery updated.');
+      refresh();
+      setSheetOpen(false);
+    } catch (err) {
+      setDeliveryFeedback(err instanceof Error ? err.message : 'Unable to update delivery');
+    } finally {
+      setSavingDelivery(false);
+    }
   };
 
   const exportCsv = () => {
@@ -159,15 +207,16 @@ export default function AdminDeliveryPage() {
   };
 
   const assignDriver = () => {
-    const pending = deliveries.find((delivery) => delivery.status === 'pending');
-    if (pending) openDetail(pending);
-    else refresh();
+    const target = deliveries.find((delivery) => delivery.status === 'pending') ?? deliveries[0];
+    if (target) openDetail(target);
+    else setDeliveryFeedback('No deliveries awaiting assignment.');
   };
 
   const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pb-8 bg-[#050508] text-white">
+    <AdminPageShell placeholder="Search orders, customers, drivers..." onSearch={setSearchQuery}>
+      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Delivery Operations</h1>
@@ -185,6 +234,7 @@ export default function AdminDeliveryPage() {
         </div>
       </div>
       {errorLine}
+      {deliveryFeedback && !sheetOpen && <p className="text-xs text-white">{deliveryFeedback}</p>}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
@@ -394,9 +444,35 @@ export default function AdminDeliveryPage() {
                         </div>
                       </div>
                       <div className="mt-4 flex gap-2">
-                        <Button variant="outline" size="sm" className="flex-1" onClick={() => openDetail(deliveries.find((delivery) => delivery.driver === driver.name) ?? deliveries[0] ?? { id: '' })}>View Details</Button>
-                        <Button variant={isOnline ? 'outline' : 'lime'} size="sm" className="flex-1" onClick={refresh}>
-                          {isOnline ? 'Go Offline' : 'Go Online'}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => {
+                            const match = deliveries.find((delivery) => delivery.driver === driver.name);
+                            if (match) openDetail(match);
+                            else {
+                              setSearchQuery(driver.name ?? '');
+                              setActiveTab('deliveries');
+                              setDeliveryFeedback(`No assigned deliveries found for ${driver.name ?? 'this driver'}.`);
+                            }
+                          }}
+                        >
+                          View Details
+                        </Button>
+                        <Button
+                          variant={isOnline ? 'outline' : 'lime'}
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => {
+                            setSearchQuery(driver.name ?? '');
+                            setActiveTab('deliveries');
+                            setDeliveryFeedback(
+                              'Online status reflects active assigned deliveries. Showing driver deliveries.'
+                            );
+                          }}
+                        >
+                          {isOnline ? 'Active Runs' : 'Assign Run'}
                         </Button>
                       </div>
                     </Card>
@@ -442,6 +518,58 @@ export default function AdminDeliveryPage() {
                   </div>
                 </div>
 
+                <div className="space-y-4 border-t border-white/8 pt-4">
+                  <h4 className="font-semibold text-white">Dispatch & Status Update</h4>
+                  <form onSubmit={saveDeliveryUpdate} className="space-y-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-neutral-400">Delivery Status</label>
+                        <select
+                          value={editStatus}
+                          onChange={(e) => setEditStatus(e.target.value)}
+                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                        >
+                          <option value="pending">Pending Assignment</option>
+                          <option value="assigned">Driver Assigned</option>
+                          <option value="picked_up">Picked Up</option>
+                          <option value="in_transit">In Transit</option>
+                          <option value="delivered">Delivered</option>
+                          <option value="failed">Failed</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-neutral-400">Assign Driver</label>
+                        <select
+                          value={editDriverId}
+                          onChange={(e) => setEditDriverId(e.target.value)}
+                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                        >
+                          <option value="">Unchanged / Unassigned</option>
+                          {drivers
+                            .filter((driver) => Boolean(driver.id))
+                            .map((driver) => (
+                              <option key={driver.id} value={driver.id}>
+                                {driver.name ?? driver.id}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-neutral-400">Dispatch Note</label>
+                      <Input
+                        value={editNote}
+                        onChange={(e) => setEditNote(e.target.value)}
+                        placeholder="Optional driver or cold-chain note..."
+                      />
+                    </div>
+                    {deliveryFeedback && <p className="text-white text-xs">{deliveryFeedback}</p>}
+                    <Button type="submit" variant="lime" size="sm" disabled={savingDelivery}>
+                      {savingDelivery ? 'Saving...' : 'Save Delivery Update'}
+                    </Button>
+                  </form>
+                </div>
+
                 {selectedDelivery.driver && (
                   <div className="space-y-4 border-t border-white/8 pt-4">
                     <h4 className="font-semibold text-white">Driver Details</h4>
@@ -452,9 +580,19 @@ export default function AdminDeliveryPage() {
                         </div>
                         <div>
                           <p className="font-medium">{selectedDelivery.driver}</p>
-                          <p className="text-sm text-neutral-400">{drivers.find((driver) => driver.name === selectedDelivery.driver)?.phone ?? '—'}</p>
+                          <p className="text-sm text-neutral-400">{assignedDriver?.phone ?? '—'}</p>
                         </div>
-                        <Button variant="outline" size="sm" className="ml-auto" onClick={() => { if (selectedDelivery.phone) window.location.href = `tel:${selectedDelivery.phone}`; }}>Call</Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="ml-auto"
+                          disabled={!assignedDriver?.phone}
+                          onClick={() => {
+                            if (assignedDriver?.phone) window.location.href = `tel:${assignedDriver.phone}`;
+                          }}
+                        >
+                          Call
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -463,7 +601,7 @@ export default function AdminDeliveryPage() {
                 <div className="border-t border-white/8 pt-4">
                   <h4 className="font-semibold text-white mb-3">Delivery Timeline</h4>
                   <div className="space-y-4">
-                    {(timelineSteps.length > 0 ? timelineSteps : fallbackSteps).map((step, i, steps) => (
+                    {timelineSteps.map((step, i, steps) => (
                       <div key={i} className="flex items-start gap-4">
                         <div className="flex flex-col items-center">
                           <div className={`h-8 w-8 rounded-full flex items-center justify-center border-2 ${step.completed ? 'bg-white border-white text-black' : step.current ? 'bg-white/10 border-white text-white' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
@@ -477,7 +615,7 @@ export default function AdminDeliveryPage() {
                         </div>
                       </div>
                     ))}
-                    {timelineSteps.length === 0 && fallbackSteps.length === 0 && <p className="text-sm text-neutral-400">No timeline data</p>}
+                    {timelineSteps.length === 0 && <p className="text-sm text-neutral-400">No timeline data</p>}
                   </div>
                 </div>
 
@@ -499,6 +637,7 @@ export default function AdminDeliveryPage() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
+      </main>
+    </AdminPageShell>
   );
 }

@@ -74,6 +74,102 @@ export type Database = {
           },
         ]
       }
+      admin_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          ip_hash: string | null
+          last_active_at: string
+          reauth_at: string
+          revoked_at: string | null
+          revoked_reason: string | null
+          session_epoch: number
+          user_agent_hash: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip_hash?: string | null
+          last_active_at?: string
+          reauth_at?: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          session_epoch?: number
+          user_agent_hash?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip_hash?: string | null
+          last_active_at?: string
+          reauth_at?: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          session_epoch?: number
+          user_agent_hash?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      app_owner: {
+        Row: {
+          created_at: string
+          id: boolean
+          mfa_required: boolean
+          owner_user_id: string
+          session_epoch: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: boolean
+          mfa_required?: boolean
+          owner_user_id: string
+          session_epoch?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          mfa_required?: boolean
+          owner_user_id?: string
+          session_epoch?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      auth_lockouts: {
+        Row: {
+          bucket_key: string
+          failed_attempts: number
+          first_failed_at: string
+          last_failed_at: string
+          locked_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          bucket_key: string
+          failed_attempts?: number
+          first_failed_at?: string
+          last_failed_at?: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bucket_key?: string
+          failed_attempts?: number
+          first_failed_at?: string
+          last_failed_at?: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       campaigns: {
         Row: {
           created_at: string
@@ -1957,6 +2053,18 @@ export type Database = {
         Args: { p_from: string; p_to: string }
         Returns: boolean
       }
+      check_auth_lockout: {
+        Args: { p_bucket_key: string; p_decay_seconds?: number }
+        Returns: {
+          allowed: boolean
+          failed_attempts: number
+          retry_after_seconds: number
+        }[]
+      }
+      clear_auth_lockout: {
+        Args: { p_bucket_key: string }
+        Returns: undefined
+      }
       create_brielle_order: {
         Args: {
           p_card_last4: string
@@ -1988,14 +2096,32 @@ export type Database = {
         Args: { allowed: Database["public"]["Enums"]["user_role"][] }
         Returns: boolean
       }
+      invalidate_owner_sessions: {
+        Args: { p_owner_user_id: string; p_reason?: string }
+        Returns: number
+      }
+      is_aal2: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_manager: { Args: never; Returns: boolean }
+      is_owner_user: { Args: { target_user_id?: string }; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
       is_trusted_context: { Args: never; Returns: boolean }
       order_is_unclaimed: {
         Args: { target_order_id: string }
         Returns: boolean
+      }
+      record_auth_failure: {
+        Args: {
+          p_bucket_key: string
+          p_decay_seconds?: number
+          p_max_lockout_seconds?: number
+        }
+        Returns: {
+          failed_attempts: number
+          locked_until: string | null
+          retry_after_seconds: number
+        }[]
       }
       record_financial_entry: {
         Args: {

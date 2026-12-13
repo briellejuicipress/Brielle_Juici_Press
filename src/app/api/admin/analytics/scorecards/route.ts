@@ -73,7 +73,11 @@ async function updateTarget(request: NextRequest) {
   const limited = await rateLimit(request, 'admin:analytics:scorecards:write', 20, 60_000);
   if (limited) return secure(limited);
 
-  const auth = await authorizeApi({ permission: 'settings.manage' });
+  const auth = await authorizeApi({
+    permission: 'settings.manage',
+    requireOwner: true,
+    requireRecentReauth: true,
+  });
   if (!auth.ok) return secure(auth.response);
   if (!hasPermission(auth.context.roles, 'settings.manage')) {
     return json({ error: 'Insufficient permissions' }, 403);

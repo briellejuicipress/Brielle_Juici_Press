@@ -1,46 +1,21 @@
-# Authentication
+# Authentication & Owner Security Model
 
-## Provider and session handling
+BRIELLE JUICI PRESS separates public storefront browsing, customer account authentication, and single-owner administrative access.
 
-Authentication uses Supabase (`@supabase/ssr` and `@supabase/supabase-js`) with email/password sign-up and sign-in on `/account`. `src/proxy.ts` calls `updateSession()` from `src/lib/supabase/middleware.ts` to refresh sessions on each matched request. Confirmation links land on `/auth/callback` (PKCE) or `/auth/confirm` (token hash) and return to `/account`.
+## Customer Authentication Routes
+- **`/account`**: Customer account portal (Sign In, Strong Password Registration, Password Reset, Profile, Saved Addresses, Orders, self-service TOTP 2FA setup, Change Password with current password verification, Session inspection, and Account Deletion).
+- **`/login`** (plus legacy `/auth/login` redirect): Standalone customer sign-in, strong-password registration, and password reset entrypoint supporting `?next=` / `?redirect=` destinations.
+- **`/auth/update-password`**: Password recovery completion page triggered by Supabase reset links, enforcing the 12-character strong password policy and revoking prior sessions on completion.
+- **`/auth/callback` & `/auth/confirm`**: Rate-limited PKCE code exchange and OTP confirmation handlers with strict `safeRedirectPath` validation.
 
-When Supabase environment variables are absent, protected routes redirect to `/account?error=auth_unavailable`, protected APIs return HTTP 503, and authorization helpers fail closed.
-
-## Roles and permissions
-
-The role catalogue in `0002_roles_and_permissions.sql` ranges from `customer` to `super_admin`. New users receive a `profiles` row and the `customer` role via the `on_auth_user_created` trigger. Staff/admin promotion is performed by an existing admin via `public.assign_user_role(target_user, new_role)`; self-escalation is blocked by triggers in `0008_phase02_security.sql`.
-
-Permission checks are centralized in:
-
-- `src/lib/auth/roles.ts` and `permissions.ts` — role catalogue and permission definitions.
-- `src/lib/auth/route-permissions.ts` — `/admin/*` prefix to permission mapping.
-- `src/lib/api-auth.ts` — `authorizeApi()` returns 401/403/503 as appropriate; unexpected errors are logged as structured JSON and return 500.
-- `src/lib/auth/require-admin-route.ts` — server-component guard used by admin pages.
-- `src/app/admin/layout.tsx` — additional staff-role guard for the admin segment.
-- `src/proxy.ts` — edge-level session refresh, admin redirect and cross-origin write protection.
-
-Bootstrap the first administrator once from the SQL editor:
-
-```sql
-insert into public.user_roles (user_id, role)
-select id, 'admin' from auth.users where email = 'owner@example.com'
-on conflict (user_id, role) do nothing;
-```
-
-## Removed client-side PIN gates
-
-Client-side PIN gates were removed from `/admin/fulfil` and `/order`. `/admin/fulfil` is a server-protected route calling `requireAdminRoute('/admin/fulfil')` (`src/app/admin/fulfil/page.tsx:5`). The public order page has no PIN input (`src/app/order/page.tsx`).
-
-`GET /api/store?key=bjp%3Aconfig` always deletes `pin` and `pin_hash` from its response (`src/app/api/store/route.ts:62-63`, `:88-90`). Writes to `bjp:config` require `settings.manage` (`src/app/api/store/route.ts:27`, `:103-127`).
+## Single-Owner Administrative Authentication (`/admin/login`)
+- **Single Authorized Owner**: Administrative access is restricted exclusively to a single immutable internal user UUID configured on the server via `APP_OWNER_USER_ID` and `public.app_owner` (`owner_user_id`), verified against active `public.profiles` and server-assigned `user_roles` (`admin` / `super_admin`).
+- **Fail-Closed Provisioning**: No public admin/owner registration endpoint exists, and `/admin` routes remain completely locked if owner provisioning is missing or inconsistent. Provision an authorized owner via `npm run owner:provision`.
+- **Mandatory MFA (`AAL2`)**: Owner credentials at `POST /api/auth/admin/login` authenticate primary credentials (`AAL1`) and require TOTP MFA verification (or initial authenticated owner TOTP enrollment) via `POST /api/auth/admin/mfa/verify` before establishing a server-tracked `AAL2` admin session.
+- **Server-Tracked Sessions & Timeouts**: Admin sessions use HMAC-SHA256 signed HttpOnly cookies (`__Host-bjp-admin-session` in production) backed by `public.admin_sessions` with a 15-minute idle timeout, an 8-hour absolute session limit, and epoch-based invalidation (`invalidate_owner_sessions`) on password rotation or global sign-out.
+- **Privileged Reauthentication & Audit Trail**: Sensitive actions (settings config, role/status updates, staff invites, owner password rotation, product/image/ledger deletions, and payment reconciliation actions) enforce a 10-minute recent reauthentication window (`POST /api/auth/admin/reauth`) and append immutable records to `public.admin_audit_log`.
+- **Layered Brute-Force Protection**: Admin login and MFA endpoints apply distributed rate limiting plus bounded exponential cooldowns (capped at 5 minutes to prevent permanent owner DoS) in `public.auth_lockouts`, returning non-enumerating errors and Sentry anomaly alerts.
 
 ## Verification
-
-```bash
-npm run db:verify-auth
-npm run security:verify
-npm run security:verify-live
-```
-
-`security:verify-live` requires a running server. Live role-session, ownership and authorization checks must be repeated in the target environment before go-live.
-
-See [SECURITY.md](SECURITY.md) and [TESTING.md](TESTING.md).
+- Run `npm test` for unit and security hardening tests.
+- Run `npm run security:verify` (`scripts/verify-phase02.mjs`) and `npm run db:verify-auth` (`scripts/verify-auth.mjs`) for repository and database verification.

@@ -133,6 +133,7 @@ function mapOrder(row: OrderRow): CommerceOrder {
 
   return {
     id: row.order_number,
+    uuid: row.id,
     orderNumber: row.order_number,
     customer: row.contact_name,
     email: row.contact_email ?? '',
@@ -216,7 +217,7 @@ export async function getOrder(idOrNumber: string, customerId?: string | null): 
   const supabase = client();
   if (!supabase) throw new OrderError('DATABASE_UNAVAILABLE', 'Order database is unavailable', 503);
 
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idOrNumber);
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrNumber);
   let query = supabase.from('orders').select(orderSelect);
   query = isUuid ? query.eq('id', idOrNumber) : query.eq('order_number', idOrNumber);
   if (customerId) query = query.eq('customer_id', customerId);
@@ -227,11 +228,19 @@ export async function getOrder(idOrNumber: string, customerId?: string | null): 
 }
 
 export async function updateOrderStatus(
-  orderNumber: string,
+  idOrNumber: string,
   status: CommerceOrder['status']
 ): Promise<CommerceOrder | null> {
   const supabase = client();
   if (!supabase) throw new OrderError('DATABASE_UNAVAILABLE', 'Order database is unavailable', 503);
+
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrNumber);
+  let orderNumber = idOrNumber;
+  if (isUuid) {
+    const resolved = await getOrder(idOrNumber);
+    if (!resolved) return null;
+    orderNumber = resolved.orderNumber;
+  }
 
   const { error } = await supabase.rpc('update_brielle_order_status', {
     p_order_number: orderNumber,

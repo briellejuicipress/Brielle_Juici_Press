@@ -73,6 +73,36 @@ type DisplayConfig = {
   freeDeliveryThreshold?: number;
 };
 
+type QuickOrderItem = {
+  id: string;
+  orderNumber: string;
+  customer: string;
+  items: number;
+  total: number;
+  status: string;
+};
+
+type ChannelsStatus = {
+  mode?: string;
+  card?: boolean;
+  mobileMoney?: boolean;
+};
+
+const TAB_TO_ORDER_STATUS: Record<string, string> = {
+  Pending: 'Pending',
+  Preparing: 'Processing',
+  'Out for Delivery': 'Shipped',
+  Delivered: 'Delivered',
+};
+
+function activityHref(type: string): string {
+  if (type === 'order') return '/admin/orders';
+  if (type === 'customer') return '/admin/customers';
+  if (type === 'payment') return '/admin/payments';
+  if (type === 'alert') return '/admin/inventory';
+  return '/admin/analytics';
+}
+
 function parseDisplayConfig(payload: StoreConfigResponse | null): DisplayConfig {
   if (!payload?.value) return {};
   try {
@@ -132,13 +162,89 @@ export default function AdminDashboardPage() {
   const [activeAnalyticsTab, setActiveAnalyticsTab] = React.useState('Sales');
   const [activeSettingsTab, setActiveSettingsTab] = React.useState('General');
   const [preset, setPreset] = React.useState('7d');
+  const [tabOrders, setTabOrders] = React.useState<QuickOrderItem[]>([]);
+  const [channels, setChannels] = React.useState<ChannelsStatus | null>(null);
+  const [deliveryFeeDraft, setDeliveryFeeDraft] = React.useState<string | null>(null);
+  const [thresholdDraft, setThresholdDraft] = React.useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = React.useState(false);
+  const [settingsMessage, setSettingsMessage] = React.useState<string | null>(null);
 
   const { data: overview, error, loading } = useAnalyticsData<Overview>(
     `/api/admin/analytics/overview?preset=${encodeURIComponent(preset)}`,
     [preset]
   );
-  const { data: configPayload } = useAnalyticsData<StoreConfigResponse>('/api/store?key=bjp%3Aconfig');
+  const { data: configPayload, refresh: refreshConfig } = useAnalyticsData<StoreConfigResponse>('/api/store?key=bjp%3Aconfig');
   const displayConfig = React.useMemo(() => parseDisplayConfig(configPayload), [configPayload]);
+
+  const deliveryFeeInput =
+    deliveryFeeDraft ?? (displayConfig.deliveryFee !== undefined ? String(displayConfig.deliveryFee) : '');
+  const thresholdInput =
+    thresholdDraft ?? (displayConfig.freeDeliveryThreshold !== undefined ? String(displayConfig.freeDeliveryThreshold) : '');
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/payments/channels', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data: ChannelsStatus) => {
+        if (!controller.signal.aborted) setChannels(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const mappedStatus = TAB_TO_ORDER_STATUS[activeOrderTab] ?? 'Pending';
+    fetch(`/api/orders?page=1&pageSize=5&status=${encodeURIComponent(mappedStatus)}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data: { orders?: QuickOrderItem[] }) => {
+        if (!controller.signal.aborted) setTabOrders(Array.isArray(data.orders) ? data.orders : []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTabOrders([]);
+      });
+    return () => controller.abort();
+  }, [activeOrderTab]);
+
+  const handleSaveQuickSettings = async () => {
+    const fee = Number(deliveryFeeInput);
+    const threshold = Number(thresholdInput);
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(threshold) || threshold < 0) {
+      setSettingsMessage('Enter valid non-negative rates before saving.');
+      return;
+    }
+    setSavingSettings(true);
+    setSettingsMessage(null);
+    try {
+      let existing: Record<string, unknown> = {};
+      if (configPayload?.value) {
+        try {
+          existing = JSON.parse(configPayload.value) as Record<string, unknown>;
+        } catch {
+          existing = {};
+        }
+      }
+      const response = await fetch('/api/store', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: 'bjp:config',
+          value: JSON.stringify({
+            ...existing,
+            deliveryFee: fee,
+            freeDeliveryThreshold: threshold,
+          }),
+        }),
+      });
+      if (!response.ok) throw new Error('Unable to save settings');
+      setSettingsMessage('Delivery rates updated.');
+      refreshConfig();
+    } catch {
+      setSettingsMessage('Unable to update settings.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const kpis: NonNullable<Overview['kpis']> = overview?.kpis ?? {};
   const changes = overview?.changes;
@@ -153,8 +259,8 @@ export default function AdminDashboardPage() {
   const conversionRate = toNumber(kpis.paymentCollectionRate);
 
   const rawRepeatRate = toNumber(kpis.repeatPurchaseRate);
-  const repeatRate = rawRepeatRate > 0 && rawRepeatRate <= 1 ? rawRepeatRate * 100 : rawRepeatRate;
-  const returningPct = Math.min(100, Math.round(repeatRate));
+  const repeatRate = Math.min(100, Math.max(0, rawRepeatRate));
+  const returningPct = Math.round(repeatRate);
   const newPct = Math.max(0, 100 - returningPct);
   const customerPieData = [
     { name: 'Returning', value: returningPct, color: '#e5e5e5' },
@@ -191,17 +297,17 @@ export default function AdminDashboardPage() {
     { name: 'Delivered', count: statusCount(overview?.orderStatus, ['delivered']) },
   ];
 
-  const orderRows = activityItems
-    .filter((act) => act.type === 'order')
-    .slice(0, 5)
-    .map((act) => ({
-      id: act.id ?? act.title,
-      name: act.detail,
-      items: null as number | null,
-      total: act.amount,
-      status: 'Order',
-      color: 'bg-white/20 text-white',
-    }));
+  const orderRows = tabOrders.slice(0, 5).map((order) => ({
+    id: order.orderNumber || order.id,
+    name: order.customer,
+    items: order.items,
+    total: order.total,
+    status: order.status,
+    color: 'bg-white/20 text-white',
+  }));
+  const periodComparisonLabel = preset === '7d' ? 'vs. last week' : 'vs. prior period';
+  const presetLabel =
+    preset === 'today' ? 'Today' : preset === '7d' ? 'Last 7 days' : preset === '90d' ? 'Last 90 days' : 'Last 30 days';
 
   const inventoryRows = topProducts.slice(0, 5).map((product) => ({
     id: product.id,
@@ -265,7 +371,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>{loading ? '—' : changeText(changeValue(changes, ['orders']))}</span>
-                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                  <span className="text-neutral-500 font-normal">{periodComparisonLabel}</span>
                 </div>
               </div>
             </div>
@@ -283,7 +389,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>{loading ? '—' : changeText(changeValue(changes, ['customers', 'totalCustomers']))}</span>
-                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                  <span className="text-neutral-500 font-normal">{periodComparisonLabel}</span>
                 </div>
               </div>
             </div>
@@ -301,7 +407,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))}</span>
-                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                  <span className="text-neutral-500 font-normal">{periodComparisonLabel}</span>
                 </div>
               </div>
             </div>
@@ -319,7 +425,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-1 text-[11px] font-semibold text-white mt-1">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>{loading ? '—' : changeText(changeValue(changes, ['units', 'productsSold']))}</span>
-                  <span className="text-neutral-500 font-normal">vs. last week</span>
+                  <span className="text-neutral-500 font-normal">{periodComparisonLabel}</span>
                 </div>
               </div>
             </div>
@@ -369,11 +475,13 @@ export default function AdminDashboardPage() {
                 <select
                   value={preset}
                   onChange={(event) => setPreset(event.target.value)}
+                  aria-label="Revenue timeframe"
                   className="bg-white/5 border border-white/10 rounded-lg text-xs text-neutral-300 px-2.5 py-1 focus:outline-none"
                 >
+                  <option value="today">Today</option>
                   <option value="7d">Last 7 days</option>
                   <option value="30d">Last 30 days</option>
-                  <option value="month">This Month</option>
+                  <option value="90d">Last 90 days</option>
                 </select>
               </div>
               {errorLine}
@@ -428,7 +536,7 @@ export default function AdminDashboardPage() {
                     <p className="text-lg font-black text-white">{loading ? '—' : formatCurrency(totalSales)}</p>
                     <p className="text-[10px] font-semibold text-white flex items-center gap-0.5">
                       <ArrowUpRight className="w-3 h-3" />
-                      <span>{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))} vs. last week</span>
+                      <span>{loading ? '—' : changeText(changeValue(changes, ['totalSales', 'revenue']))} {periodComparisonLabel}</span>
                     </p>
                   </div>
 
@@ -437,7 +545,7 @@ export default function AdminDashboardPage() {
                     <p className="text-lg font-black text-white">{loading ? '—' : formatNumber(ordersCount)}</p>
                     <p className="text-[10px] font-semibold text-white flex items-center gap-0.5">
                       <ArrowUpRight className="w-3 h-3" />
-                      <span>{loading ? '—' : changeText(changeValue(changes, ['orders']))} vs. last week</span>
+                      <span>{loading ? '—' : changeText(changeValue(changes, ['orders']))} {periodComparisonLabel}</span>
                     </p>
                   </div>
                 </div>
@@ -505,7 +613,11 @@ export default function AdminDashboardPage() {
 
               <div className="space-y-3">
                 {activityItems.map((act, i) => (
-                  <div key={act.id ?? i} className="flex items-start gap-2.5 group cursor-pointer">
+                  <Link
+                    key={act.id ?? i}
+                    href={activityHref(act.type)}
+                    className="flex items-start gap-2.5 group cursor-pointer"
+                  >
                     <div
                       className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs mt-0.5 ${
                         act.color === 'green'
@@ -537,7 +649,7 @@ export default function AdminDashboardPage() {
                       <span>{act.time}</span>
                       <ChevronRight className="w-3 h-3 text-neutral-600 group-hover:text-neutral-400" />
                     </div>
-                  </div>
+                  </Link>
                 ))}
                 {!loading && activityItems.length === 0 && <p className="text-[11px] text-neutral-500">No activity yet</p>}
               </div>
@@ -584,9 +696,10 @@ export default function AdminDashboardPage() {
               <div className="space-y-2.5">
                 {loadingLine}
                 {orderRows.map((order) => (
-                  <div
+                  <Link
                     key={order.id}
-                    className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0"
+                    href="/admin/orders"
+                    className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0 hover:bg-white/[0.02]"
                   >
                     <div>
                       <p className="font-bold text-white">{order.id}</p>
@@ -598,7 +711,7 @@ export default function AdminDashboardPage() {
                         {order.status}
                       </span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
                 {!loading && orderRows.length === 0 && <p className="text-[11px] text-neutral-500">No recent orders</p>}
               </div>
@@ -650,9 +763,13 @@ export default function AdminDashboardPage() {
                       >
                         {loading ? '—' : item.status}
                       </span>
-                      <button className="text-neutral-500 hover:text-white">
+                      <Link
+                        href="/admin/products"
+                        aria-label={`Manage ${item.name}`}
+                        className="text-neutral-500 hover:text-white"
+                      >
                         <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
+                      </Link>
                     </div>
                   </div>
                 ))}
@@ -668,7 +785,7 @@ export default function AdminDashboardPage() {
                   <h3 className="text-sm font-bold text-white">Analytics & Reports</h3>
                 </div>
                 <span className="text-[10px] text-neutral-400 bg-white/5 px-2 py-0.5 rounded">
-                  Last 30 days
+                  {presetLabel}
                 </span>
               </div>
               {errorLine}
@@ -694,6 +811,16 @@ export default function AdminDashboardPage() {
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analyticsBarData}>
+                    <XAxis dataKey="label" hide />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#121212',
+                        borderColor: '#262626',
+                        borderRadius: '8px',
+                        color: '#fff',
+                        fontSize: '11px',
+                      }}
+                    />
                     <Bar dataKey="value" fill="#ffffff" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -809,45 +936,79 @@ export default function AdminDashboardPage() {
                 {/* Payment Gateway Box */}
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-white">Payment Gateway</span>
+                    <span className="font-semibold text-white">
+                      {activeSettingsTab === 'Notification'
+                        ? 'Dispatch Alerts'
+                        : activeSettingsTab === 'General'
+                        ? 'Payment Gateway'
+                        : `${activeSettingsTab} Gateway`}
+                    </span>
                     <span className="px-2 py-0.5 rounded text-[10px] bg-white/20 text-white font-bold">
-                      Connected
+                      {channels?.card || channels?.mobileMoney
+                        ? `Connected (${channels.mode === 'live' ? 'Live' : 'Test'})`
+                        : 'Setup Required'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-neutral-400">Paystack Mobile Money & Card Gateway</p>
-                  <button className="px-3 py-1 rounded bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20">
+                  <p className="text-[11px] text-neutral-400">
+                    {activeSettingsTab === 'Notification'
+                      ? 'WhatsApp & email order updates require provider configuration.'
+                      : 'Paystack Mobile Money & Card Gateway'}
+                  </p>
+                  <Link
+                    href="/admin/settings"
+                    className="inline-block px-3 py-1 rounded bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20"
+                  >
                     Manage API Keys
-                  </button>
+                  </Link>
                 </div>
 
                 {/* Delivery Settings Box */}
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2">
                   <span className="font-semibold text-white">Delivery Rates</span>
-                  <div className="space-y-1 text-[11px] text-neutral-300">
-                    <div className="flex justify-between">
-                      <span className="text-neutral-400">Standard Delivery Fee:</span>
-                      <span className="font-bold text-white">
-                        {displayConfig.deliveryFee === undefined ? '—' : formatCurrency(displayConfig.deliveryFee)}
-                      </span>
+                  <div className="space-y-1.5 text-[11px] text-neutral-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">Standard Delivery Fee (GH₵):</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={deliveryFeeInput}
+                        onChange={(e) => setDeliveryFeeDraft(e.target.value)}
+                        aria-label="Standard Delivery Fee"
+                        className="w-20 rounded bg-white/5 border border-white/10 px-2 py-0.5 text-right font-bold text-white"
+                      />
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-neutral-400">Free Delivery Threshold:</span>
-                      <span className="font-bold text-white">
-                        {displayConfig.freeDeliveryThreshold === undefined
-                          ? '—'
-                          : formatCurrency(displayConfig.freeDeliveryThreshold)}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">Free Threshold (GH₵):</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={thresholdInput}
+                        onChange={(e) => setThresholdDraft(e.target.value)}
+                        aria-label="Free Delivery Threshold"
+                        className="w-20 rounded bg-white/5 border border-white/10 px-2 py-0.5 text-right font-bold text-white"
+                      />
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/5">
+              <div className="flex items-center justify-between pt-2 border-t border-white/5 gap-3">
                 <span className="text-[11px] text-neutral-400">
-                  Business: <strong className="text-white">BRIELLE Juici Press</strong> (info@briellejuici.com)
+                  {settingsMessage ? (
+                    <span className="text-white font-medium">{settingsMessage}</span>
+                  ) : (
+                    <>
+                      Business: <strong className="text-white">BRIELLE Juici Press</strong> (orders@briellejuicipress.com)
+                    </>
+                  )}
                 </span>
-                <button className="px-4 py-1.5 rounded-lg bg-white hover:bg-neutral-300 text-black text-xs font-bold transition-all active:scale-95 shadow-[0_0_12px_rgba(255, 255, 255,0.3)]">
-                  Save Changes
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={() => void handleSaveQuickSettings()}
+                  className="px-4 py-1.5 rounded-lg bg-white hover:bg-neutral-300 text-black text-xs font-bold transition-all active:scale-95 shadow-[0_0_12px_rgba(255, 255, 255,0.3)] disabled:opacity-50"
+                >
+                  {savingSettings ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </div>

@@ -49,13 +49,14 @@ for (const route of [
 ]) check(`admin route mapped: ${route}`, routePermissions.includes(`'${route}'`));
 
 const proxy = read('src/proxy.ts');
-check('proxy uses centralized permission check', proxy.includes('hasPermission(roles, requiredPermission)'));
-check('proxy rejects cross-origin mutations', proxy.includes("origin !== request.nextUrl.origin"));
-check('proxy fails closed without Supabase', proxy.includes("url.searchParams.set('error', 'auth_unavailable')"));
+check('proxy uses centralized permission check', proxy.includes('hasPermission(session.roles, requiredPermission)'));
+check('proxy rejects cross-origin mutations', proxy.includes('isMutationOriginAllowed('));
+check('proxy fails closed without Supabase', proxy.includes("error: 'auth_unavailable'"));
+check('proxy enforces MFA on protected admin routes', proxy.includes('!session.mfaVerified'));
 check('proxy has no localStorage trust', !proxy.includes('localStorage'));
 
 const adminLayout = read('src/app/admin/layout.tsx');
-check('admin layout independently requires auth', adminLayout.includes('requireAuth()'));
+check('admin layout independently requires owner auth', adminLayout.includes('requireOwner('));
 
 for (const route of ['dashboard', 'orders', 'products', 'inventory', 'fulfil', 'delivery', 'ledger', 'payments', 'customers', 'marketing', 'analytics', 'settings']) {
   const page = read(`src/app/admin/${route}/page.tsx`);
@@ -63,7 +64,11 @@ for (const route of ['dashboard', 'orders', 'products', 'inventory', 'fulfil', '
 }
 
 const apiAuth = read('src/lib/api-auth.ts');
-check('api auth fails closed without Supabase', apiAuth.includes("{ error: 'Authentication service unavailable' }"));
+check(
+  'api auth fails closed without Supabase',
+  apiAuth.includes("code: 'AUTH_UNAVAILABLE'") && apiAuth.includes('status: 503')
+);
+check('api auth enforces owner and MFA on admin operations', apiAuth.includes('verifyAdminSession('));
 check('api auth has no demo bypass', !apiAuth.includes('demo: true'));
 
 const ordersApi = read('src/app/api/orders/route.ts');

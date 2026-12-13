@@ -3,7 +3,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3100';
+const parsedBaseURL = new URL(baseURL);
+const serverHost = parsedBaseURL.hostname || '127.0.0.1';
+const serverPort = parsedBaseURL.port || '3100';
 const localChromiumExecutable =
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ??
   [
@@ -103,9 +106,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --hostname 127.0.0.1 --port 3000',
+    command: `npm run dev -- --hostname ${serverHost} --port ${serverPort}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: Boolean(process.env.PLAYWRIGHT_REUSE_SERVER),
     timeout: 120_000,
     stdout: 'pipe',
     stderr: 'pipe',

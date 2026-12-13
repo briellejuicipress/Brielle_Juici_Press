@@ -60,6 +60,7 @@ export default function HomePage() {
   }, []);
 
   const handleQuickAdd = (product: CatalogProduct) => {
+    if (product.stock <= 0) return;
     addItem({
       id: product.id,
       name: product.name,
@@ -351,9 +352,12 @@ export default function HomePage() {
                     </span>
                     <button
                       onClick={() => handleQuickAdd(juice)}
-                      className="relative flex items-center gap-1 overflow-hidden rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-black transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_18px_rgba(255, 255, 255,0.45)] active:scale-95"
+                      disabled={juice.stock <= 0}
+                      className="relative flex items-center gap-1 overflow-hidden rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-black transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_18px_rgba(255, 255, 255,0.45)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {addedId === juice.id ? (
+                      {juice.stock <= 0 ? (
+                        <span>Out of Stock</span>
+                      ) : addedId === juice.id ? (
                         <span className="animate-hit-pop flex items-center gap-1">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Added</span>

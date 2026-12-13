@@ -21,7 +21,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const deliveryFee = subtotal > freeDeliveryThreshold || subtotal === 0 ? 0 : configuredFee;
   const total = subtotal + deliveryFee;
-  const progress = Math.min((subtotal / freeDeliveryThreshold) * 100, 100);
+  const progress = freeDeliveryThreshold > 0 ? Math.min((subtotal / freeDeliveryThreshold) * 100, 100) : 100;
 
   const handleRemove = (id: string) => {
     setRemovingId(id);
@@ -35,6 +35,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
+        hideCloseButton
         className="flex w-full max-w-md flex-col justify-between border-l border-white/10 bg-[#0c0c0c] p-0 text-white"
       >
         <div>
@@ -131,7 +132,12 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                         </span>
                         <button
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="px-2 py-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90"
+                          disabled={
+                            item.product.trackInventory &&
+                            item.product.stockQuantity > 0 &&
+                            item.quantity >= item.product.stockQuantity
+                          }
+                          className="px-2 py-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label={`Increase ${item.product.name} quantity`}
                         >
                           <Plus className="h-3 w-3" />

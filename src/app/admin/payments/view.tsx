@@ -2,7 +2,13 @@
 
 import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
-import { CreditCard, ArrowUpRight, Filter, RefreshCw, AlertCircle, Loader2 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { CreditCard, ArrowUpRight, Filter, RefreshCw, AlertCircle, Loader2, Check } from 'lucide-react';
 
 type PaymentRow = {
   reference: string;
@@ -45,6 +51,9 @@ export default function AdminPaymentsPage() {
   const [reconciling, setReconciling] = React.useState(false);
   const [summary, setSummary] = React.useState<ReconciliationSummary | null>(null);
   const [error, setError] = React.useState('');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [resolvingFlagId, setResolvingFlagId] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -96,6 +105,38 @@ export default function AdminPaymentsPage() {
     }
   };
 
+  const resolveFlag = async (flagId: number, status: 'resolved' | 'dismissed') => {
+    setResolvingFlagId(flagId);
+    setError('');
+    try {
+      const res = await fetch('/api/payments/admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: flagId, status }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; flag?: FlagRow; error?: string };
+      if (!res.ok || !data.success || !data.flag) {
+        throw new Error(data.error || 'Unable to update reconciliation flag');
+      }
+      setFlags((current) => current.map((f) => (f.id === flagId ? data.flag! : f)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update reconciliation flag');
+    } finally {
+      setResolvingFlagId(null);
+    }
+  };
+
+  const filteredPayments = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return payments.filter((p) => {
+      const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
+      const matchesQuery =
+        !q ||
+        `${p.reference} ${p.orderNumber} ${p.method ?? ''} ${p.status}`.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [payments, searchQuery, statusFilter]);
+
   const collected = payments
     .filter((payment) => payment.status === 'successful' || payment.status === 'paid')
     .reduce((total, payment) => total + payment.amountPesewas, 0) / 100;
@@ -103,7 +144,7 @@ export default function AdminPaymentsPage() {
   const isLive = channels?.mode === 'live';
 
   return (
-    <AdminPageShell placeholder="Search transactions, references, customers...">
+    <AdminPageShell placeholder="Search transactions, references, customers..." onSearch={setSearchQuery}>
       <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -196,7 +237,7 @@ export default function AdminPaymentsPage() {
             <div className="divide-y divide-white/5">
               {flags.slice(0, 10).map((flag) => (
                 <div key={flag.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       flag.severity === 'high' ? 'bg-red-500/20 text-red-200' : 'bg-amber-500/20 text-amber-200'
                     }`}>
@@ -204,8 +245,36 @@ export default function AdminPaymentsPage() {
                     </span>
                     <span className="font-mono text-white">{flag.reference ?? 'unknown'}</span>
                     <span className="text-neutral-400">{flag.flagType}</span>
+                    {flag.status !== 'open' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-neutral-300">
+                        {flag.status}
+                      </span>
+                    )}
                   </div>
-                  <span className="text-neutral-500">{flag.detail}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-neutral-500">{flag.detail}</span>
+                    {flag.status === 'open' && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={resolvingFlagId === flag.id}
+                          onClick={() => void resolveFlag(flag.id, 'resolved')}
+                          className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-[10px] font-bold text-black hover:bg-neutral-200 disabled:opacity-50"
+                        >
+                          <Check className="w-3 h-3" />
+                          Resolve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resolvingFlagId === flag.id}
+                          onClick={() => void resolveFlag(flag.id, 'dismissed')}
+                          className="rounded bg-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 hover:bg-white/20 disabled:opacity-50"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -215,10 +284,26 @@ export default function AdminPaymentsPage() {
         <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
           <div className="p-4 border-b border-white/8 flex items-center justify-between">
             <h3 className="text-sm font-bold text-white">Recent Transactions</h3>
-            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 text-xs text-neutral-300 hover:text-white">
-              <Filter className="w-3 h-3" />
-              <span>Filter</span>
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                    statusFilter === 'all' ? 'bg-white/5 text-neutral-300 hover:text-white' : 'bg-white text-black font-semibold'
+                  }`}
+                >
+                  <Filter className="w-3 h-3" />
+                  <span>{statusFilter === 'all' ? 'Filter' : statusFilter}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {['all', 'successful', 'pending', 'processing', 'failed', 'abandoned', 'reversed', 'refunded'].map((st) => (
+                  <DropdownMenuItem key={st} onClick={() => setStatusFilter(st)}>
+                    {st === 'all' ? 'All Statuses' : st}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           <div className="overflow-x-auto">
@@ -241,12 +326,14 @@ export default function AdminPaymentsPage() {
                       <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> Loading payments...
                     </td>
                   </tr>
-                ) : payments.length === 0 ? (
+                ) : filteredPayments.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-neutral-400">No Paystack transactions yet.</td>
+                    <td colSpan={7} className="py-8 text-center text-neutral-400">
+                      {payments.length === 0 ? 'No Paystack transactions yet.' : 'No matching transactions.'}
+                    </td>
                   </tr>
                 ) : (
-                  payments.map((payment) => (
+                  filteredPayments.map((payment) => (
                     <tr key={payment.reference} className="hover:bg-white/[0.02] transition-colors">
                       <td className="py-3 px-4 font-mono text-[10px] text-white">{payment.reference}</td>
                       <td className="py-3 px-4 text-neutral-300">{payment.orderNumber}</td>

@@ -19,6 +19,7 @@ type OrderItemDetail = { name: string; qty: number; price: number; img?: string 
 
 type ApiOrder = {
   id: string;
+  uuid?: string;
   orderNumber: string;
   customer: string;
   phone: string;
@@ -26,6 +27,7 @@ type ApiOrder = {
   area: string;
   total: number;
   subtotal: number;
+  discount?: number;
   deliveryFee: number;
   payment: string;
   paymentMethod: string;
@@ -51,13 +53,15 @@ type PaymentView = {
 
 const POLL_DELAYS = [3_000, 5_000, 10_000, 20_000, 30_000];
 const PENDING_STATUSES = new Set(['pending', 'processing', 'initialized', 'pay_offline', 'ongoing', 'queued']);
+const STORE_WHATSAPP_NUMBER = '233593953835';
 
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = params.orderId as string;
-  const reference = searchParams.get('reference');
+  const reference = searchParams.get('reference') || searchParams.get('trxref');
+  const returned = searchParams.get('returned') === 'true' || Boolean(searchParams.get('trxref'));
   const paymentNotice = searchParams.get('payment');
 
   const [copied, setCopied] = React.useState(false);
@@ -70,26 +74,35 @@ export default function OrderConfirmationPage() {
   const pollAttempt = React.useRef(0);
 
   const checkPayment = React.useCallback(
-    async (mode: 'local' | 'verify' = 'local', signal?: AbortSignal) => {
-      if (!reference) return;
+    async (mode: 'local' | 'verify' = 'local', signal?: AbortSignal, referenceOverride?: string) => {
+      const targetRef = referenceOverride ?? reference;
+      if (!targetRef) return;
       try {
         const endpoint =
           mode === 'verify'
-            ? `/api/payments/verify?reference=${encodeURIComponent(reference)}`
-            : `/api/payments/status/${encodeURIComponent(reference)}`;
+            ? `/api/payments/verify?reference=${encodeURIComponent(targetRef)}`
+            : `/api/payments/status/${encodeURIComponent(targetRef)}`;
         const response = await fetch(endpoint, { signal });
         const data = (await response.json()) as { payment?: PaymentView; error?: string };
         if (signal?.aborted || !data.payment) return;
+        const nextStatus = normalizeDisplayPaymentStatus(data.payment.status);
         setPayment({
           ...data.payment,
-          status: normalizeDisplayPaymentStatus(data.payment.status),
+          status: nextStatus,
         });
         setPaymentError('');
+        if (nextStatus === 'successful') {
+          const orderRes = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { signal });
+          if (orderRes.ok && !signal?.aborted) {
+            const orderData = (await orderRes.json()) as { order?: ApiOrder };
+            if (orderData.order) setOrder(orderData.order);
+          }
+        }
       } catch (err) {
         if (!signal?.aborted) setPaymentError(err instanceof Error ? err.message : 'Unable to check payment status');
       }
     },
-    [reference]
+    [reference, orderId]
   );
 
   React.useEffect(() => {
@@ -112,14 +125,15 @@ export default function OrderConfirmationPage() {
 
     void loadOrder();
     if (reference) {
-      const timer = window.setTimeout(() => void checkPayment('local', controller.signal), 0);
+      const initialMode = returned ? 'verify' : 'local';
+      const timer = window.setTimeout(() => void checkPayment(initialMode, controller.signal), 0);
       return () => {
         window.clearTimeout(timer);
         controller.abort();
       };
     }
     return () => controller.abort();
-  }, [orderId, reference, checkPayment]);
+  }, [orderId, reference, returned, checkPayment]);
 
   React.useEffect(() => {
     if (!reference || !payment) return;
@@ -154,7 +168,7 @@ export default function OrderConfirmationPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: order.uuid ?? order.id,
           channel: isCard ? 'card' : 'mobile_money',
           mobileProvider: isCard ? undefined : method,
           phone: isCard ? undefined : order.phone,
@@ -173,7 +187,7 @@ export default function OrderConfirmationPage() {
         return;
       }
       router.replace(`/checkout/confirmation/${order.id}?reference=${encodeURIComponent(data.payment.reference)}`);
-      await checkPayment('verify');
+      await checkPayment('verify', undefined, data.payment.reference);
     } catch (err) {
       setPaymentError(err instanceof Error ? err.message : 'Unable to restart payment');
     } finally {
@@ -344,6 +358,29 @@ export default function OrderConfirmationPage() {
             </div>
           )}
 
+          {isPending && !isFailed && !isPaid && !isCod && !paymentError && paymentNotice !== 'init_failed' && (
+            <div className="max-w-md mx-auto flex flex-wrap items-center justify-center gap-2 pt-1">
+              {reference ? (
+                <button
+                  onClick={() => void checkPayment('verify')}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-bold text-white transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Check payment status
+                </button>
+              ) : (
+                <button
+                  onClick={() => void retryPayment()}
+                  disabled={retrying}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-bold disabled:opacity-50"
+                >
+                  {retrying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  Complete payment now
+                </button>
+              )}
+            </div>
+          )}
+
           {isFailed && !isCod && (
             <div className="max-w-md mx-auto">
               <button
@@ -419,7 +456,7 @@ export default function OrderConfirmationPage() {
             </p>
 
             <a
-              href={`https://wa.me/${order.phone.replace(/[^0-9]/g, '')}?text=${whatsappMessage}`}
+              href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${whatsappMessage}`}
               target="_blank"
               rel="noreferrer"
               className="press inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)] hover:shadow-[0_0_24px_rgba(255, 255, 255,0.45)]"
@@ -478,6 +515,12 @@ export default function OrderConfirmationPage() {
               <span>Subtotal</span>
               <span className="text-white font-medium">GH₵ {order.subtotal.toFixed(2)}</span>
             </div>
+            {(order.discount ?? 0) > 0 && (
+              <div className="flex justify-between text-neutral-400">
+                <span>Discount</span>
+                <span className="text-white font-medium">-GH₵ {(order.discount ?? 0).toFixed(2)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-neutral-400">
               <span>Delivery Fee (Accra)</span>
               <span className="text-white font-medium">GH₵ {order.deliveryFee.toFixed(2)}</span>

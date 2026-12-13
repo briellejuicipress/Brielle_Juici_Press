@@ -52,10 +52,11 @@ export async function storageSet(key: string, value: string): Promise<boolean> {
 }
 
 export async function storageDelete(key: string): Promise<boolean> {
-  const api = await apiFetch<{ ok: boolean }>('/api/store?key=' + encodeURIComponent(key), {
+  const api = await apiFetchWithStatus<{ ok: boolean }>('/api/store?key=' + encodeURIComponent(key), {
     method: 'DELETE',
   });
-  if (api && api.ok) return true;
+  if (api.ok && api.data?.ok) return true;
+  if (!api.ok && (api.status === 401 || api.status === 403 || api.status >= 500)) return false;
   if (storageAvailable) {
     try {
       window.localStorage.removeItem(key);

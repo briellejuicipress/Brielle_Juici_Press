@@ -7,9 +7,16 @@ import { useAuthStore } from '@/hooks/store';
 import { pickHighestRole, type AppRole } from '@/lib/auth/roles';
 import type { User, UserRole } from '@/types';
 
+import { evaluatePasswordStrength } from './password-policy';
+
 interface AuthResult {
   success: boolean;
   error?: string;
+}
+
+interface SignInResult extends AuthResult {
+  requiresMfa?: boolean;
+  factors?: Array<{ id: string; friendlyName: string }>;
 }
 
 interface SignUpResult extends AuthResult {
@@ -22,7 +29,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   isConfigured: boolean;
-  signIn: (email: string, password: string) => Promise<AuthResult>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
   signUp: (params: { email: string; password: string; fullName: string; phone?: string }) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<AuthResult>;
@@ -36,8 +43,8 @@ function toUserMessage(message: string): string {
   const normalized = message.toLowerCase();
   if (normalized.includes('invalid login credentials')) return 'Invalid email or password.';
   if (normalized.includes('email not confirmed')) return 'Please confirm your email address before signing in.';
-  if (normalized.includes('user already registered')) return 'An account with this email already exists.';
-  if (normalized.includes('password should be at least')) return 'Password must be at least 8 characters.';
+  if (normalized.includes('user already registered')) return 'Unable to complete registration with those details.';
+  if (normalized.includes('password should be at least')) return 'Password must be at least 12 characters.';
   if (normalized.includes('rate limit')) return 'Too many attempts. Please try again shortly.';
   return message;
 }
@@ -146,6 +153,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { success: false, error: toUserMessage(error.message) };
 
+    const [{ data: aalData }, { data: factorsData }] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null })),
+      supabase.auth.mfa.listFactors().catch(() => ({ data: null })),
+    ]);
+
+    const verifiedFactors = (factorsData?.totp ?? [])
+      .filter((factor) => factor.status === 'verified')
+      .map((factor) => ({
+        id: factor.id,
+        friendlyName: factor.friendly_name ?? 'Authenticator',
+      }));
+
+    if (aalData?.nextLevel === 'aal2' && aalData.currentLevel !== 'aal2' && verifiedFactors.length > 0) {
+      return { success: true, requiresMfa: true, factors: verifiedFactors };
+    }
+
     if (data.user) await loadProfile(data.user.id, data.user.email);
     return { success: true };
   }, [loadProfile]);
@@ -153,6 +176,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = React.useCallback<AuthContextValue['signUp']>(async ({ email, password, fullName, phone }) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+
+    const strength = evaluatePasswordStrength(password, { email, fullName });
+    if (!strength.isCompliant) {
+      return { success: false, error: strength.failedRules[0] ?? 'Choose a stronger password.' };
+    }
 
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -174,6 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile]);
 
   const signOut = React.useCallback<AuthContextValue['signOut']>(async () => {
+    await fetch('/api/auth/admin/logout', { method: 'POST' }).catch(() => undefined);
     const supabase = getSupabaseBrowserClient();
     if (supabase) await supabase.auth.signOut();
     setUser(null);
@@ -186,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return { success: false, error: 'Supabase is not configured.' };
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/account`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/auth/update-password`,
     });
 
     return error ? { success: false, error: toUserMessage(error.message) } : { success: true };
@@ -196,9 +225,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return { success: false, error: 'Supabase is not configured.' };
 
+    const strength = evaluatePasswordStrength(password, {
+      email: user?.email ?? undefined,
+      fullName: user?.name ?? undefined,
+    });
+    if (!strength.isCompliant) {
+      return { success: false, error: strength.failedRules[0] ?? 'Choose a stronger password.' };
+    }
+
     const { error } = await supabase.auth.updateUser({ password });
-    return error ? { success: false, error: toUserMessage(error.message) } : { success: true };
-  }, []);
+    if (error) return { success: false, error: toUserMessage(error.message) };
+
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+    return { success: true };
+  }, [user]);
 
   const updateProfile = React.useCallback<AuthContextValue['updateProfile']>(async (updates) => {
     if (!user) return { success: false, error: 'You must be signed in.' };

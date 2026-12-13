@@ -3,6 +3,21 @@
 import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import {
   Users, Filter, MoreVertical, ArrowUpRight, Download } from 'lucide-react';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
@@ -36,26 +51,126 @@ function toNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function formatTierLabel(status: string | undefined): string {
+  const key = String(status ?? '').toLowerCase();
+  if (key === 'vip') return 'VIP';
+  if (key === 'at_risk') return 'At Risk';
+  if (key === 'regular') return 'Regular';
+  if (key === 'new') return 'New';
+  return status || '—';
+}
+
+type CustomerListItem = NonNullable<CustomersResponse['items']>[number];
+
+type UserAccessEntry = {
+  id: string;
+  account_status?: string;
+  roles?: string[];
+};
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function AdminCustomersPage() {
   const [searchQuery, setSearchQuery] = React.useState('');
-  const { data, error, loading } = useAnalyticsData<CustomersResponse>('/api/admin/analytics/customers?preset=7d');
+  const [tierFilter, setTierFilter] = React.useState<'all' | 'vip' | 'regular' | 'at_risk' | 'new'>('all');
+  const [selectedCustomer, setSelectedCustomer] = React.useState<CustomerListItem | null>(null);
+  const [editRole, setEditRole] = React.useState('customer');
+  const [editStatus, setEditStatus] = React.useState('active');
+  const [actionBusy, setActionBusy] = React.useState(false);
+  const [actionNotice, setActionNotice] = React.useState<string | null>(null);
+  const [userAccessMap, setUserAccessMap] = React.useState<Record<string, UserAccessEntry>>({});
+
+  const { data, error, loading, refresh } = useAnalyticsData<CustomersResponse>('/api/admin/analytics/customers?preset=7d');
 
   const kpis: NonNullable<CustomersResponse['kpis']> = data?.kpis ?? {};
   const customerList = data?.items ?? [];
 
-  const filtered = customerList.filter(
-    (c) =>
+  const filtered = customerList.filter((c) => {
+    const matchesSearch =
       String(c?.name ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       String(c?.email ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      String(c?.phone ?? '').includes(searchQuery)
-  );
+      String(c?.phone ?? '').includes(searchQuery);
+    const normalizedTier = String(c?.status ?? '').toLowerCase();
+    const matchesTier = tierFilter === 'all' || normalizedTier === tierFilter;
+    return matchesSearch && matchesTier;
+  });
 
   const rawRepeatRate = toNumber(kpis.repeatRate);
-  const repeatRate = rawRepeatRate > 0 && rawRepeatRate <= 1 ? rawRepeatRate * 100 : rawRepeatRate;
-  const vipCount = customerList.filter((customer) => toNumber(customer?.totalSpent) > 1000).length;
+  const repeatRate = Math.min(100, Math.max(0, rawRepeatRate));
+  const vipCount = customerList.filter(
+    (customer) => String(customer?.status ?? '').toLowerCase() === 'vip' || toNumber(customer?.totalSpent) > 1000
+  ).length;
   const averageOrderValue = customerList.length > 0
     ? customerList.reduce((sum, customer) => sum + toNumber(customer?.averageOrderValue), 0) / customerList.length
     : 0;
+
+  const openCustomerModal = async (customer: CustomerListItem) => {
+    setSelectedCustomer(customer);
+    setActionNotice(null);
+    const id = String(customer.id ?? '');
+    if (UUID_REGEX.test(id)) {
+      const cached = userAccessMap[id];
+      if (cached) {
+        setEditRole(cached.roles?.[0] ?? 'customer');
+        setEditStatus(cached.account_status ?? 'active');
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/users', { cache: 'no-store' });
+        if (res.ok) {
+          const payload = (await res.json()) as { users?: UserAccessEntry[] };
+          const map: Record<string, UserAccessEntry> = {};
+          for (const u of payload.users ?? []) {
+            map[u.id] = u;
+          }
+          setUserAccessMap(map);
+          if (map[id]) {
+            setEditRole(map[id].roles?.[0] ?? 'customer');
+            setEditStatus(map[id].account_status ?? 'active');
+          }
+        }
+      } catch {
+        // leave defaults
+      }
+    }
+  };
+
+  const handleSaveCustomerAccess = async () => {
+    if (!selectedCustomer?.id || !UUID_REGEX.test(selectedCustomer.id)) return;
+    setActionBusy(true);
+    setActionNotice(null);
+    try {
+      const [roleRes, statusRes] = await Promise.all([
+        fetch(`/api/admin/users/${encodeURIComponent(selectedCustomer.id)}/role`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: editRole }),
+        }),
+        fetch(`/api/admin/users/${encodeURIComponent(selectedCustomer.id)}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: editStatus }),
+        }),
+      ]);
+      const roleData = (await roleRes.json().catch(() => ({}))) as { error?: string };
+      const statusData = (await statusRes.json().catch(() => ({}))) as { error?: string };
+      if (!roleRes.ok && !statusRes.ok) {
+        throw new Error(roleData.error || statusData.error || 'Unable to update account');
+      }
+      if (!roleRes.ok) {
+        setActionNotice(`Status updated. Role change note: ${roleData.error || 'requires Super Admin/Admin role permission.'}`);
+      } else if (!statusRes.ok) {
+        setActionNotice(`Role updated. Status change note: ${statusData.error || 'could not update status.'}`);
+      } else {
+        setActionNotice('Customer role and account status updated.');
+      }
+      refresh();
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : 'Unable to update customer access.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   const exportCsv = () => {
     const header = ['Customer', 'Email', 'Phone', 'Total Orders', 'Total Spent', 'Tier', 'Last Order'];
@@ -135,10 +250,26 @@ export default function AdminCustomersPage() {
           <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
             <div className="p-4 border-b border-white/8 flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">All Customers ({loading ? 0 : filtered.length})</h3>
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 text-xs text-neutral-300">
-                <Filter className="w-3 h-3" />
-                <span>Filter</span>
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                      tierFilter === 'all' ? 'bg-white/5 text-neutral-300 hover:text-white' : 'bg-white text-black font-semibold'
+                    }`}
+                  >
+                    <Filter className="w-3 h-3" />
+                    <span>{tierFilter === 'all' ? 'Filter' : `Tier: ${formatTierLabel(tierFilter)}`}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setTierFilter('all')}>All Tiers</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTierFilter('vip')}>VIP</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTierFilter('regular')}>Regular</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTierFilter('at_risk')}>At Risk</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTierFilter('new')}>New</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
 
             <div className="overflow-x-auto">
@@ -170,8 +301,14 @@ export default function AdminCustomersPage() {
                       <td colSpan={7} className="py-8 text-center text-xs text-neutral-400">No customers found</td>
                     </tr>
                   )}
-                  {filtered.map((c) => (
-                    <tr key={c.id} className="hover:bg-white/[0.02] transition-colors">
+                  {filtered.map((c) => {
+                    const tierKey = String(c.status ?? '').toLowerCase();
+                    return (
+                    <tr
+                      key={c.id ?? c.email ?? c.name}
+                      onClick={() => void openCustomerModal(c)}
+                      className="hover:bg-white/[0.02] transition-colors cursor-pointer"
+                    >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-white/20 text-white font-bold flex items-center justify-center text-xs">
@@ -191,29 +328,112 @@ export default function AdminCustomersPage() {
                       <td className="py-3.5 px-4">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            c.status === 'VIP'
+                            tierKey === 'vip'
                               ? 'bg-white/20 text-white border border-white/30'
-                              : c.status === 'Gold'
-                              ? 'bg-white/20 text-white border border-white/30'
+                              : tierKey === 'regular'
+                              ? 'bg-white/15 text-white border border-white/20'
                               : 'bg-white/10 text-neutral-300'
                           }`}
                         >
-                          {c.status ?? '—'}
+                          {formatTierLabel(c.status)}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-neutral-400">{c.lastOrderAt ? formatDate(c.lastOrderAt) : '—'}</td>
                       <td className="py-3.5 px-4 text-right">
-                        <button className="p-1 text-neutral-500 hover:text-white">
+                        <button
+                          type="button"
+                          aria-label={`Manage ${c.name ?? 'customer'}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openCustomerModal(c);
+                          }}
+                          className="p-1 text-neutral-500 hover:text-white"
+                        >
                           <MoreVertical className="w-4 h-4" />
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         </main>
+
+        <Dialog open={selectedCustomer !== null} onOpenChange={(open) => !open && setSelectedCustomer(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{selectedCustomer?.name ?? 'Customer Details'}</DialogTitle>
+              <DialogDescription>
+                {selectedCustomer?.email || selectedCustomer?.phone || 'Customer purchase summary'}
+              </DialogDescription>
+            </DialogHeader>
+            {selectedCustomer && (
+              <div className="space-y-4 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-white/5">
+                    <p className="text-neutral-400">Total Spent</p>
+                    <p className="text-base font-bold text-white">{formatCurrency(toNumber(selectedCustomer.totalSpent))}</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/5">
+                    <p className="text-neutral-400">Orders / Avg</p>
+                    <p className="text-base font-bold text-white">
+                      {formatNumber(toNumber(selectedCustomer.orders))} · {formatCurrency(toNumber(selectedCustomer.averageOrderValue))}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-neutral-400">
+                  Location: <span className="text-white">{selectedCustomer.location || 'Accra'}</span> · Tier:{' '}
+                  <span className="text-white">{formatTierLabel(selectedCustomer.status)}</span>
+                </p>
+
+                {UUID_REGEX.test(String(selectedCustomer.id ?? '')) && (
+                  <div className="space-y-3 border-t border-white/10 pt-3">
+                    <p className="font-semibold text-white">Account Role &amp; Status</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-neutral-400">Role</label>
+                        <select
+                          value={editRole}
+                          onChange={(e) => setEditRole(e.target.value)}
+                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
+                        >
+                          <option value="customer">Customer</option>
+                          <option value="staff">Staff</option>
+                          <option value="manager">Manager</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-neutral-400">Status</label>
+                        <select
+                          value={editStatus}
+                          onChange={(e) => setEditStatus(e.target.value)}
+                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
+                        >
+                          <option value="active">Active</option>
+                          <option value="suspended">Suspended</option>
+                          <option value="pending_verification">Pending Verification</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {actionNotice && <p className="text-white">{actionNotice}</p>}
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSelectedCustomer(null)}>Close</Button>
+              {selectedCustomer && UUID_REGEX.test(String(selectedCustomer.id ?? '')) && (
+                <Button variant="lime" disabled={actionBusy} onClick={() => void handleSaveCustomerAccess()}>
+                  {actionBusy ? 'Saving...' : 'Update Access'}
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
     </AdminPageShell>
   );
 }

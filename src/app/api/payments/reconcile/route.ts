@@ -12,10 +12,14 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi();
+    const auth = await authorizeApi({
+      permission: 'ledger.manage',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
     if (!hasPermission(auth.context.roles, 'payments.read')) {
-      return NextResponse.json({ error: 'Payments permission required', code: 'FORBIDDEN' }, { status: 403 });
+      return NextResponse.json({ error: 'Payments reconciliation permission required', code: 'FORBIDDEN' }, { status: 403 });
     }
 
     const summary = await runPaymentReconciliation();

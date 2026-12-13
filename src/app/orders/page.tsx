@@ -4,10 +4,11 @@ export const dynamic = 'force-dynamic';
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Navbar } from '@/components/marketing/Navbar';
 import { CancelOrderButton } from '@/components/customer/CancelOrderButton';
 import { OrderStatusSummary } from '@/components/customer/OrderStatusSummary';
-import { ChevronRight, Loader2, ShoppingBag, AlertCircle } from 'lucide-react';
+import { ChevronRight, Loader2, ShoppingBag, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
 import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
 
@@ -26,32 +27,60 @@ type CustomerOrder = {
 };
 
 export default function CustomerOrdersPage() {
-  const { summary, revision } = useCustomerOrderSummary();
+  const searchParams = useSearchParams();
+  const paymentCallback = searchParams.get('payment');
+  const { summary, revision, refresh } = useCustomerOrderSummary();
   const [orders, setOrders] = React.useState<CustomerOrder[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
+  const [statusMessage, setStatusMessage] = React.useState('');
+
+  React.useEffect(() => {
+    if (
+      paymentCallback !== 'cancelled' &&
+      paymentCallback !== 'failed' &&
+      paymentCallback !== 'success'
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (paymentCallback === 'cancelled') {
+        setStatusMessage('Payment was cancelled before completion. Open your order receipt to retry.');
+      } else if (paymentCallback === 'failed') {
+        setStatusMessage('Payment did not succeed. Open your order receipt to try again.');
+      } else if (paymentCallback === 'success') {
+        setStatusMessage('Payment verified successfully.');
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [paymentCallback]);
+
+  const loadOrders = React.useCallback(async (signal?: AbortSignal) => {
+    setError('');
+    try {
+      const res = await fetch('/api/orders?mine=true', { signal });
+      const data = (await res.json()) as { orders?: CustomerOrder[]; error?: string };
+      if (signal?.aborted) return;
+      if (!res.ok) throw new Error(data.error || 'Unable to load your orders');
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+    } catch (err) {
+      if (signal?.aborted) return;
+      setError(err instanceof Error ? err.message : 'Unable to load your orders');
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
 
   React.useEffect(() => {
     const controller = new AbortController();
-
-    const loadOrders = async () => {
-      try {
-        const res = await fetch('/api/orders?mine=true', { signal: controller.signal });
-        const data = (await res.json()) as { orders?: CustomerOrder[]; error?: string };
-        if (controller.signal.aborted) return;
-        if (!res.ok) throw new Error(data.error || 'Unable to load your orders');
-        setOrders(Array.isArray(data.orders) ? data.orders : []);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Unable to load your orders');
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
+    const timer = window.setTimeout(() => {
+      void loadOrders(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
     };
-
-    void loadOrders();
-    return () => controller.abort();
-  }, [revision]);
+  }, [revision, loadOrders]);
 
   return (
     <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
@@ -70,6 +99,22 @@ export default function CustomerOrdersPage() {
 
         <OrderStatusSummary summary={summary} />
 
+        {statusMessage && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {statusMessage}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusMessage('')}
+              className="text-neutral-400 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {loading && (
           <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-12 text-center">
             <Loader2 className="h-6 w-6 animate-spin text-white" />
@@ -81,6 +126,16 @@ export default function CustomerOrdersPage() {
           <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-12 text-center">
             <AlertCircle className="h-8 w-8 text-neutral-500" />
             <p className="text-sm text-neutral-400">{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void loadOrders();
+              }}
+              className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-white hover:bg-white/10"
+            >
+              Try Again
+            </button>
           </div>
         )}
 
@@ -144,13 +199,15 @@ export default function CustomerOrdersPage() {
                   {(order.status === 'Pending' || order.status === 'Processing') && (
                     <CancelOrderButton
                       orderId={order.id}
-                      onCancelled={() =>
+                      onCancelled={() => {
                         setOrders((current) =>
                           current.map((item) =>
                             item.id === order.id ? { ...item, status: 'Cancelled' } : item
                           )
-                        )
-                      }
+                        );
+                        setStatusMessage(`Order #${order.orderNumber || order.id} cancelled.`);
+                        void refresh().catch(() => undefined);
+                      }}
                     />
                   )}
                   <Link

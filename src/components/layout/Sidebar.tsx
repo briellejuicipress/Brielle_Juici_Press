@@ -118,15 +118,21 @@ export function Sidebar({ collapsed = false, onCollapseToggle, viewMode }: Sideb
 
       <div className="border-t border-white/10 p-3">
         <Separator className="mb-3 border-white/10" />
-        {!collapsed && onCollapseToggle && (
+        {onCollapseToggle && (
           <Button
             variant="ghost"
             className="w-full justify-start text-white/70 hover:text-white hover:bg-white/10"
             onClick={onCollapseToggle}
-            aria-label="Expand sidebar"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <ChevronRight className="h-4 w-4 mr-3" />
-            <span>Expand</span>
+            {collapsed ? (
+              <ChevronRight className="h-4 w-4 mx-auto" />
+            ) : (
+              <>
+                <ChevronLeft className="h-4 w-4 mr-3" />
+                <span>Collapse</span>
+              </>
+            )}
           </Button>
         )}
       </div>

@@ -15,18 +15,25 @@ import {
   Settings,
   CreditCard,
   Leaf,
+  Truck,
+  ClipboardList,
+  Receipt,
 } from 'lucide-react';
+import { useAuth } from '@/lib/auth/auth-context';
 
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: null },
-  { href: '/admin/orders', label: 'Orders', icon: ShoppingBag, badge: 12 },
-  { href: '/admin/customers', label: 'Customers', icon: Users, badge: null },
-  { href: '/admin/products', label: 'Products', icon: Package, badge: null },
-  { href: '/admin/inventory', label: 'Inventory', icon: Warehouse, badge: null },
-  { href: '/admin/analytics', label: 'Analytics', icon: BarChart3, badge: null },
-  { href: '/admin/marketing', label: 'Marketing', icon: Megaphone, badge: null },
-  { href: '/admin/payments', label: 'Payments', icon: CreditCard, badge: null },
-  { href: '/admin/settings', label: 'Settings', icon: Settings, badge: null },
+const baseNavItems = [
+  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+  { href: '/admin/fulfil', label: 'Fulfil', icon: ClipboardList },
+  { href: '/admin/delivery', label: 'Delivery', icon: Truck },
+  { href: '/admin/customers', label: 'Customers', icon: Users },
+  { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/inventory', label: 'Inventory', icon: Warehouse },
+  { href: '/admin/ledger', label: 'Ledger', icon: Receipt },
+  { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
+  { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+  { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 interface AdminSidebarProps {
@@ -35,6 +42,34 @@ interface AdminSidebarProps {
 
 export function AdminSidebar({ collapsed = false }: AdminSidebarProps) {
   const pathname = usePathname();
+  const { user, role } = useAuth();
+  const [pendingCount, setPendingCount] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/orders?page=1&pageSize=1&status=Pending', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data: { total?: number }) => {
+        if (!controller.signal.aborted && typeof data.total === 'number') {
+          setPendingCount(data.total);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  const adminNavItems = React.useMemo(
+    () =>
+      baseNavItems.map((item) => ({
+        ...item,
+        badge: item.href === '/admin/orders' && pendingCount && pendingCount > 0 ? pendingCount : null,
+      })),
+    [pendingCount]
+  );
+
+  const displayName = user?.name || 'Admin';
+  const roleLabel = role.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const avatarInitial = displayName.charAt(0).toUpperCase() || 'A';
 
   return (
     <div
@@ -123,11 +158,11 @@ export function AdminSidebar({ collapsed = false }: AdminSidebarProps) {
           {/* Admin avatar */}
           <div className="flex items-center gap-2 px-1">
             <div className="h-8 w-8 rounded-full bg-white flex items-center justify-center text-black font-bold text-sm flex-shrink-0">
-              A
+              {avatarInitial}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">Admin</p>
-              <p className="text-[10px] text-white/40 truncate">Super Admin</p>
+              <p className="text-xs font-semibold text-white truncate">{displayName}</p>
+              <p className="text-[10px] text-white/40 truncate">{roleLabel}</p>
             </div>
           </div>
         </div>

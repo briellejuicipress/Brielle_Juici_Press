@@ -1,84 +1,185 @@
 import { NextResponse } from 'next/server';
-import { AuthorizationError } from '@/lib/auth/auth-error';
-import { getAuthorizationContext, type AuthorizationContext } from '@/lib/auth/get-current-user';
-import { hasPermission, type Permission } from '@/lib/auth/permissions';
-import { hasAnyRole, type AppRole } from '@/lib/auth/roles';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { logError } from '@/lib/logging';
+import type { User } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from './supabase/config';
+import {
+  getAuthorizationContext,
+  verifyAdminSession,
+  type AuthorizationContext,
+} from './auth/get-current-user';
+import { hasAnyRole, type AppRole } from './auth/roles';
+import { hasPermission, type Permission } from './auth/permissions';
+import { AuthorizationError } from './auth/auth-error';
+import { ADMIN_REAUTH_WINDOW_MS } from './auth/admin-session-policy';
 
 export interface ApiAuthorizationOptions {
   permission?: Permission;
   roles?: readonly AppRole[];
+  requireOwner?: boolean;
+  requireMfa?: boolean;
+  requireRecentReauth?: boolean;
 }
 
 export type ApiAuthorization =
-  | { ok: true; context: AuthorizationContext; userId: string; role: AppRole | null }
+  | { ok: true; context: AuthorizationContext; user: User; userId: string }
   | { ok: false; response: NextResponse };
 
-function unavailableResponse(): NextResponse {
-  return NextResponse.json(
-    { error: 'Authentication service unavailable' },
-    { status: 503 }
-  );
-}
-
-export async function authorizeApi(options: ApiAuthorizationOptions = {}): Promise<ApiAuthorization> {
+export async function authorizeApi(
+  options: ApiAuthorizationOptions = {}
+): Promise<ApiAuthorization> {
   if (!isSupabaseConfigured()) {
-    return { ok: false, response: unavailableResponse() };
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Authentication backend is not configured', code: 'AUTH_UNAVAILABLE' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+      ),
+    };
   }
 
-  try {
-    const context = await getAuthorizationContext();
-    if (!context) {
+  const requiresAdminEnforcement = Boolean(
+    options.requireOwner || options.permission || options.roles || options.requireRecentReauth
+  );
+
+  if (requiresAdminEnforcement) {
+    const verification = await verifyAdminSession({
+      touchActivity: true,
+      maxReauthAgeMs: ADMIN_REAUTH_WINDOW_MS,
+    });
+
+    if (!verification.ok) {
+      if (verification.reason === 'unconfigured') {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            { error: 'Authentication backend is not configured', code: 'AUTH_UNAVAILABLE' },
+            { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+          ),
+        };
+      }
+      if (verification.reason === 'owner_unprovisioned') {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            { error: 'Owner provisioning is incomplete', code: 'OWNER_UNPROVISIONED' },
+            { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+          ),
+        };
+      }
+      if (
+        verification.reason === 'unauthenticated' ||
+        verification.reason === 'session_missing' ||
+        verification.reason === 'idle_timeout' ||
+        verification.reason === 'session_expired' ||
+        verification.reason === 'revoked' ||
+        verification.reason === 'epoch_mismatch'
+      ) {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            {
+              error: 'Administrator session is invalid or has expired',
+              code: verification.reason.toUpperCase(),
+            },
+            { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+          ),
+        };
+      }
+      if (verification.reason === 'mfa_required') {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            {
+              error: 'Multi-factor authentication (AAL2) is required',
+              code: 'MFA_REQUIRED',
+            },
+            { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+          ),
+        };
+      }
+
       return {
         ok: false,
-        response: NextResponse.json({ error: 'Authentication required' }, { status: 401 }),
+        response: NextResponse.json(
+          { error: 'Insufficient permissions', code: 'FORBIDDEN' },
+          { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+        ),
       };
     }
 
-    if (options.permission && !hasPermission(context.roles, options.permission)) {
-      return {
-        ok: false,
-        response: NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 }),
-      };
+    if (options.roles && !hasAnyRole(verification.context.roles, options.roles)) {
+      return { ok: false, response: forbiddenResponse() };
     }
 
-    if (options.roles && !(context.role && hasAnyRole(context.roles, options.roles))) {
+    if (options.permission && !hasPermission(verification.context.roles, options.permission)) {
+      return { ok: false, response: forbiddenResponse() };
+    }
+
+    if (options.requireRecentReauth && !verification.session.reauthFresh) {
       return {
         ok: false,
-        response: NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 }),
+        response: NextResponse.json(
+          {
+            error: 'Please confirm your password or authenticator code before completing this sensitive action.',
+            code: 'REAUTH_REQUIRED',
+          },
+          { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+        ),
       };
     }
 
     return {
       ok: true,
-      context,
-      userId: context.user.id,
-      role: context.role,
-    };
-  } catch (error) {
-    if (error instanceof AuthorizationError) {
-      return {
-        ok: false,
-        response: NextResponse.json({ error: error.message }, { status: error.status }),
-      };
-    }
-    logError('Authorization check failed', error, { scope: 'api.authorization' });
-    return {
-      ok: false,
-      response: NextResponse.json({ error: 'Unable to verify authorization' }, { status: 500 }),
+      context: verification.context,
+      user: verification.context.user,
+      userId: verification.context.user.id,
     };
   }
+
+  const context = await getAuthorizationContext();
+  if (!context) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Authentication required', code: 'UNAUTHORIZED' },
+        { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+      ),
+    };
+  }
+
+  if (options.requireMfa && !context.mfaVerified) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Multi-factor authentication verification required', code: 'MFA_REQUIRED' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    context,
+    user: context.user,
+    userId: context.user.id,
+  };
 }
 
 export function handleApiError(error: unknown): NextResponse {
   if (error instanceof AuthorizationError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
+    return NextResponse.json(
+      { error: error.message, ...(error.code ? { code: error.code } : {}) },
+      { status: error.status, headers: { 'Cache-Control': 'private, no-store' } }
+    );
   }
-  logError('API request failed', error, { scope: 'api' });
-  return NextResponse.json({ error: 'Unable to complete request' }, { status: 500 });
+  return NextResponse.json(
+    { error: 'Unexpected server error' },
+    { status: 500, headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }
 
 export function forbiddenResponse(): NextResponse {
-  return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
+  return NextResponse.json(
+    { error: 'Insufficient permissions', code: 'FORBIDDEN' },
+    { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }

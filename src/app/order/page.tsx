@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { storageGet, storageSet, storageAvailableFlag } from '@/lib/storage';
+import { useAuth } from '@/lib/auth/auth-context';
 import { ChevronLeft, CheckCircle2, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 
 const FLAVORS = [
@@ -152,6 +153,8 @@ function generateOrderId() {
 }
 
 export default function OrderPage() {
+  const { user } = useAuth();
+  const [today] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [config, setConfig] = React.useState<Config>(defaultConfig());
   const [storageWarning] = React.useState(!storageAvailableFlag);
 
@@ -177,6 +180,7 @@ export default function OrderPage() {
   const [pickQtys, setPickQtys] = React.useState<Record<string, number>>({});
 
   const [formError, setFormError] = React.useState('');
+  const [needsSignIn, setNeedsSignIn] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [placedOrder, setPlacedOrder] = React.useState<OrderRecord | null>(null);
 
@@ -249,10 +253,50 @@ export default function OrderPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
+    setNeedsSignIn(false);
 
-    if (orderType !== 'custom' && orderItems.length === 0) {
-      setFormError('Add at least one item to your order before placing it.');
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setFormError('Enter a valid Ghanaian phone number (at least 10 digits).');
       return;
+    }
+
+    if (!neededBy || neededBy < today) {
+      setFormError('Please select today or a future date for delivery or pickup.');
+      return;
+    }
+
+    if (orderType === 'custom') {
+      if (!custName.trim() || !customWhat.trim()) {
+        setFormError('Enter your name and tell us what you are looking for.');
+        return;
+      }
+    } else {
+      if (orderItems.length === 0) {
+        setFormError('Add at least one item to your order before placing it.');
+        return;
+      }
+      if (orderType === 'wholesale') {
+        if (!bizName.trim() || !bizContact.trim()) {
+          setFormError('Enter your business name and contact person.');
+          return;
+        }
+      } else if (!custName.trim()) {
+        setFormError('Enter your name.');
+        return;
+      }
+      if (fulfillment === 'delivery' && !address.trim()) {
+        setFormError('Enter a delivery address or switch to Pickup.');
+        return;
+      }
+      if (!paymentMethod) {
+        setFormError('Select a payment method.');
+        return;
+      }
+      if (orderType === 'retail' && paymentMethod === 'invoice') {
+        setFormError('Invoice payment is only available for wholesale orders.');
+        return;
+      }
     }
 
     const base: OrderRecord = {
@@ -301,7 +345,12 @@ export default function OrderPage() {
     storageSet(ORDER_PREFIX + base.id, JSON.stringify(base))
       .then((ok) => {
         if (!ok) {
-          setFormError("Couldn't save your order. Check your connection and try again.");
+          if (!user) {
+            setNeedsSignIn(true);
+            setFormError('Please sign in to submit this order form to our dispatch queue.');
+          } else {
+            setFormError("Couldn't save your order. Check your connection and try again.");
+          }
           setSubmitting(false);
           return;
         }
@@ -309,7 +358,12 @@ export default function OrderPage() {
         setSubmitting(false);
       })
       .catch(() => {
-        setFormError("Couldn't save your order. Check your connection and try again.");
+        if (!user) {
+          setNeedsSignIn(true);
+          setFormError('Please sign in to submit this order form to our dispatch queue.');
+        } else {
+          setFormError("Couldn't save your order. Check your connection and try again.");
+        }
         setSubmitting(false);
       });
   }
@@ -348,7 +402,7 @@ export default function OrderPage() {
       : `Hi Brielle Juici Press! I just placed order ${placedOrder.id} (${placedOrder.items.map((i) => `${i.qty}x ${i.flavor} ${i.size}ml`).join(', ')}) — Total ${formatCedi(placedOrder.orderTotal)}. Needed by ${formatDateGhana(placedOrder.neededBy)}.`
     : '';
 
-  const waHref = `https://wa.me/${(config.whatsapp || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
+  const waHref = `https://wa.me/${(config.whatsapp || '233593953835').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6 py-8 pb-24 min-h-screen bg-[#050508] text-white">
@@ -515,7 +569,7 @@ export default function OrderPage() {
               </div>
               <div>
                 <Label htmlFor="neededBy">Needed by</Label>
-                <Input id="neededBy" type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} required className="mt-1" />
+                <Input id="neededBy" type="date" min={today} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} required className="mt-1" />
               </div>
             </CardContent>
           </Card>
@@ -696,7 +750,9 @@ export default function OrderPage() {
                     <option value="cash">Cash</option>
                     <option value="momo">Mobile Money</option>
                     <option value="bank">Bank transfer</option>
-                    <option value="invoice">Invoice (wholesale)</option>
+                    <option value="invoice" disabled={orderType === 'retail'}>
+                      Invoice (wholesale)
+                    </option>
                   </select>
                 </div>
               </CardContent>
@@ -756,6 +812,13 @@ export default function OrderPage() {
                 className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm min-h-[64px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
               />
               {formError && <p className="text-white text-sm font-semibold mt-3">{formError}</p>}
+              {needsSignIn && (
+                <p className="mt-2 text-xs text-neutral-300">
+                  <Link href="/account?next=/order" className="font-bold text-white underline">
+                    Sign in to place your order
+                  </Link>
+                </p>
+              )}
               <Button type="submit" variant="lime" size="lg" className="w-full mt-4" disabled={submitting}>
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {submitting ? 'Placing order…' : 'Place order'}

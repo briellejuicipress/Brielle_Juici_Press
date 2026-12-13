@@ -16,13 +16,12 @@ import {
   Sun,
   Moon,
   Laptop,
-  Menu,
-  X,
   Sparkles,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { CartSheet } from '@/components/customer/CartSheet';
 import { PRODUCTS } from '@/lib/data';
+import type { CatalogProduct } from '@/lib/commerce/types';
 import { Magnetic } from '@/components/motion/Magnetic';
 import { cn } from '@/lib/utils';
 
@@ -48,8 +47,9 @@ export function Navbar() {
   const [cartOpen, setCartOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const [liveProducts, setLiveProducts] = React.useState<CatalogProduct[]>(PRODUCTS);
+  const loadedProductsRef = React.useRef(false);
 
   const items = useCartStore((state) => state.items);
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -60,6 +60,21 @@ export function Navbar() {
   }, []);
 
   React.useEffect(() => {
+    if (!searchOpen || loadedProductsRef.current) return;
+    loadedProductsRef.current = true;
+    fetch('/api/products')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed'))))
+      .then((data: { products?: CatalogProduct[] }) => {
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          setLiveProducts(data.products);
+        }
+      })
+      .catch(() => {
+        loadedProductsRef.current = false;
+      });
+  }, [searchOpen]);
+
+  React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -68,7 +83,6 @@ export function Navbar() {
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
-      setMenuOpen(false);
       setSearchOpen(false);
     }, 0);
     return () => clearTimeout(timer);
@@ -78,7 +92,6 @@ export function Navbar() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setSearchOpen(false);
-        setMenuOpen(false);
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -90,11 +103,11 @@ export function Navbar() {
   }, []);
 
   React.useEffect(() => {
-    document.body.style.overflow = menuOpen || searchOpen ? 'hidden' : '';
+    document.body.style.overflow = searchOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
-  }, [menuOpen, searchOpen]);
+  }, [searchOpen]);
 
   const navLinks = [
     { href: '/', label: 'Home' },
@@ -107,13 +120,13 @@ export function Navbar() {
   const results = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return [];
-    return PRODUCTS.filter((product) =>
+    return liveProducts.filter((product) =>
       [product.name, product.category, product.subtitle, ...product.ingredients]
         .join(' ')
         .toLowerCase()
         .includes(query)
     ).slice(0, 5);
-  }, [searchQuery]);
+  }, [searchQuery, liveProducts]);
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -144,7 +157,9 @@ export function Navbar() {
 
           <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
             {navLinks.map((link, index) => {
-              const isActive = pathname === link.href;
+              const isActive =
+                pathname === link.href ||
+                (link.href === '/menu' && pathname.startsWith('/catalog'));
               return (
                 <Link
                   key={link.href}
@@ -226,76 +241,9 @@ export function Navbar() {
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
             </Magnetic>
-
-            <button
-              onClick={() => setMenuOpen((open) => !open)}
-              className="rounded-full p-2 text-neutral-300 transition-all duration-300 hover:bg-white/5 hover:text-white active:scale-90 md:hidden"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-menu"
-            >
-              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
           </div>
         </div>
       </header>
-
-      {/* Mobile menu */}
-      {menuOpen && (
-        <div className="fixed inset-0 z-[60] md:hidden" id="mobile-menu">
-          <div
-            className="animate-backdrop-in absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => setMenuOpen(false)}
-          />
-          <div className="animate-rise absolute inset-x-0 top-0 border-b border-white/10 bg-[#080808]/95 px-6 pb-8 pt-24 shadow-2xl">
-            <nav className="flex flex-col" aria-label="Mobile navigation">
-              {navLinks.map((link, index) => {
-                const isActive = pathname === link.href;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={cn(
-                      'flex items-center justify-between border-b border-white/5 py-4 text-lg font-medium transition-colors',
-                      isActive ? 'text-white' : 'text-neutral-300 hover:text-white'
-                    )}
-                    style={{
-                      animation: `rise 0.5s cubic-bezier(0.22,1,0.36,1) ${index * 55 + 60}ms both`,
-                    }}
-                  >
-                    <span>{link.label}</span>
-                    <ArrowRight className="h-4 w-4 opacity-40" />
-                  </Link>
-                );
-              })}
-              {user && (
-                <Link
-                  href="/orders"
-                  className="flex items-center justify-between border-b border-white/5 py-4 text-lg font-medium text-neutral-300 transition-colors hover:text-white"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="relative inline-flex">
-                      <Package className="h-4 w-4" />
-                      <OrderBadge count={summary.active} />
-                    </span>
-                    My Orders
-                  </span>
-                  <ArrowRight className="h-4 w-4 opacity-40" />
-                </Link>
-              )}
-            </nav>
-            <div className="mt-6 flex items-center gap-3">
-              <Link
-                href="/menu"
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-black transition active:scale-95"
-              >
-                Order Now
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
 
       <CartSheet open={cartOpen} onOpenChange={setCartOpen} />
 

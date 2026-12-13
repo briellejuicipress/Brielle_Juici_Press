@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  campaignInputSchema,
+  createCommerceOrderSchema,
+  pricingQuoteSchema,
+  productInputSchema,
+} from '../src/lib/commerce/schemas.ts';
+import { calculateDeliveryFee } from '../src/lib/commerce/pricing-math.ts';
+import {
+  canTransitionPayment,
+  normalizePaymentStatus,
+  PAYSTACK_MOBILE_MONEY_PROVIDERS,
+} from '../src/lib/payments/payment-types.ts';
+import { isMutationOriginAllowed } from '../src/lib/security/origin.ts';
+
+const VALID_PRODUCT_ID = '123e4567-e89b-42d3-a456-426614174000';
+
+test('productInputSchema accepts full catalog editor fields and rejects invalid slugs or negative stock', () => {
+  const valid = productInputSchema.safeParse({
+    name: 'Pineapple Ginger Boost',
+    slug: 'pineapple-ginger-boost',
+    subtitle: '250ml cold-pressed blend',
+    description: '100% raw cold-pressed pineapple and ginger juice.',
+    category: 'Immunity',
+    price: 38,
+    stock: 0,
+    image: '/images/pineapple.jpg',
+    ingredients: ['Pineapple', 'Ginger Root'],
+    nutrition: { calories: 120, carbs: 28, protein: 1, fat: 0 },
+    isBestSeller: true,
+    isActive: true,
+  });
+
+  assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.subtitle, '250ml cold-pressed blend');
+    assert.deepEqual(valid.data.ingredients, ['Pineapple', 'Ginger Root']);
+    assert.equal(valid.data.isBestSeller, true);
+  }
+
+  assert.equal(
+    productInputSchema.safeParse({
+      name: 'Invalid Slug Product',
+      slug: 'Not Valid Slug!',
+      category: 'Classic',
+      price: 35,
+      stock: 5,
+      nutrition: { calories: 100, carbs: 20, protein: 1, fat: 0 },
+    }).success,
+    false
+  );
+
+  assert.equal(
+    productInputSchema.safeParse({
+      name: 'Negative Stock Product',
+      slug: 'negative-stock-product',
+      category: 'Classic',
+      price: 35,
+      stock: -3,
+      nutrition: { calories: 100, carbs: 20, protein: 1, fat: 0 },
+    }).success,
+    false
+  );
+});
+
+test('campaignInputSchema normalizes coupon codes, enforces status lifecycle, and caps percentage at 100', () => {
+  const parsed = campaignInputSchema.safeParse({
+    code: ' fresh20 ',
+    discount: 20,
+    type: 'percentage',
+    minOrder: 100,
+    description: 'Midweek wellness campaign',
+    status: 'scheduled',
+    isActive: true,
+  });
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.code, 'FRESH20');
+    assert.equal(parsed.data.status, 'scheduled');
+  }
+
+  assert.equal(
+    campaignInputSchema.safeParse({
+      code: 'OVER100',
+      discount: 120,
+      type: 'percentage',
+      minOrder: 0,
+    }).success,
+    false
+  );
+
+  assert.equal(
+    campaignInputSchema.safeParse({
+      code: 'BAD CODE!',
+      discount: 15,
+      type: 'fixed',
+      minOrder: 50,
+    }).success,
+    false
+  );
+});
+
+test('createCommerceOrderSchema enforces supported Ghana payment providers, positive quantities, and idempotency keys', () => {
+  const validOrder = createCommerceOrderSchema.safeParse({
+    customer: 'Nana Mensah',
+    email: 'nana@example.com',
+    phone: '0241234567',
+    address: 'House 12, Oxford Street',
+    area: 'Osu',
+    deliveryInstructions: 'Call at the gate',
+    couponCode: 'RESET20',
+    paymentProvider: 'mtn_momo',
+    items: [{ productId: VALID_PRODUCT_ID, quantity: 2 }],
+    idempotencyKey: 'bjp_order_12345678',
+  });
+  assert.equal(validOrder.success, true);
+
+  assert.equal(
+    createCommerceOrderSchema.safeParse({
+      customer: 'Nana Mensah',
+      phone: '0241234567',
+      address: 'House 12, Oxford Street',
+      paymentProvider: 'unsupported_wallet',
+      items: [{ productId: VALID_PRODUCT_ID, quantity: 1 }],
+      idempotencyKey: 'bjp_order_12345678',
+    }).success,
+    false
+  );
+
+  assert.equal(
+    createCommerceOrderSchema.safeParse({
+      customer: 'Nana Mensah',
+      phone: '0241234567',
+      address: 'House 12, Oxford Street',
+      paymentProvider: 'cod',
+      items: [{ productId: VALID_PRODUCT_ID, quantity: 1 }],
+      idempotencyKey: 'short',
+    }).success,
+    false
+  );
+
+  assert.equal(pricingQuoteSchema.safeParse({ items: [] }).success, false);
+});
+
+test('payment transitions and strict delivery boundary stay consistent across client and server math', () => {
+  assert.equal(calculateDeliveryFee(150, 10, 150), 10);
+  assert.equal(calculateDeliveryFee(150.5, 10, 150), 0);
+  assert.equal(normalizePaymentStatus('paid'), 'successful');
+  assert.equal(canTransitionPayment('successful', 'abandoned'), false);
+  assert.equal(canTransitionPayment('pending', 'processing'), true);
+  assert.equal(PAYSTACK_MOBILE_MONEY_PROVIDERS.telecel_cash, 'vod');
+  assert.equal(
+    isMutationOriginAllowed({
+      origin: 'https://briellejuici.example',
+      secFetchSite: 'same-origin',
+      expectedOrigin: 'https://briellejuici.example',
+    }),
+    true
+  );
+  assert.equal(
+    isMutationOriginAllowed({
+      origin: 'https://evil.example',
+      secFetchSite: 'cross-site',
+      expectedOrigin: 'https://briellejuici.example',
+    }),
+    false
+  );
+});

@@ -8,11 +8,11 @@ export async function register(): Promise<void> {
   if (!sentryEnabled()) return;
 
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    await import('./sentry.server.config');
+    await import('../sentry.server.config');
   }
 
   if (process.env.NEXT_RUNTIME === 'edge') {
-    await import('./sentry.edge.config');
+    await import('../sentry.edge.config');
   }
 }
 
@@ -23,8 +23,8 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   const header = request.headers['x-request-id'];
   const requestId = Array.isArray(header) ? header[0] : header;
 
-  withScope((scope) => {
+  await withScope(async (scope) => {
     if (requestId) scope.setTag('request_id', requestId);
-    captureRequestError(error, request, context);
+    await captureRequestError(error, request, context);
   });
 };

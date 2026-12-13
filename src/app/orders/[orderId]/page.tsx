@@ -47,8 +47,12 @@ const apiStatusToOrderStatus: Record<ApiOrderStatus, OrderStatus> = {
 };
 
 function mapPaymentStatus(value: string): PaymentStatus {
-  const statuses: PaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'partially_refunded'];
-  return statuses.find((status) => status === value.toLowerCase()) ?? 'pending';
+  const normalized = value.toLowerCase();
+  if (normalized === 'successful' || normalized === 'paid') return 'paid';
+  if (normalized === 'failed' || normalized === 'abandoned') return 'failed';
+  if (normalized === 'reversed' || normalized === 'refunded') return 'refunded';
+  if (normalized === 'partially_refunded') return 'partially_refunded';
+  return 'pending';
 }
 
 function mapPaymentMethod(value: string): PaymentMethod {
@@ -101,7 +105,7 @@ function mapOrder(apiOrder: ApiOrder): Order {
   };
 }
 
-const orderStatusFlow: OrderStatus[] = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+const orderStatusFlow: OrderStatus[] = ['pending', 'preparing', 'out_for_delivery', 'delivered'];
 
 const statusLabels: Record<OrderStatus, string> = {
   pending: 'Order Placed',
@@ -135,11 +139,12 @@ const statusIcons: Record<OrderStatus, React.ReactNode> = {
 
 export default function OrderDetailPage() {
   const params = useParams();
-  const { revision } = useCustomerOrderSummary();
+  const { revision, refresh } = useCustomerOrderSummary();
   const orderId = params.orderId as string;
   const [order, setOrder] = React.useState<Order | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
+  const [cancelMessage, setCancelMessage] = React.useState('');
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -177,8 +182,10 @@ export default function OrderDetailPage() {
   if (!order) {
     return (
       <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <Button variant="ghost" size="sm" onClick={() => window.history.back()} className="ml-2">
-          <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+        <Button variant="ghost" size="sm" asChild className="ml-2">
+          <Link href="/orders">
+            <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+          </Link>
         </Button>
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-10 text-center">
           <AlertCircle className="h-8 w-8 text-neutral-500" />
@@ -197,9 +204,17 @@ export default function OrderDetailPage() {
 
   return (
     <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-      <Button variant="ghost" size="sm" onClick={() => window.history.back()} className="ml-2">
-        <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+      <Button variant="ghost" size="sm" asChild className="ml-2">
+        <Link href="/orders">
+          <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+        </Link>
       </Button>
+
+      {cancelMessage && (
+        <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
+          {cancelMessage}
+        </div>
+      )}
 
       <div className="flex items-center justify-between">
         <div>
@@ -221,8 +236,10 @@ export default function OrderDetailPage() {
         <CardContent>
           <div className="space-y-4">
             {orderStatusFlow.map((status, index) => {
-              const isCompleted = index < currentStatusIndex;
-              const isCurrent = index === currentStatusIndex && !isCancelled;
+              const isCompleted =
+                index < currentStatusIndex ||
+                (order.status === 'delivered' && index === currentStatusIndex);
+              const isCurrent = index === currentStatusIndex && !isCancelled && order.status !== 'delivered';
 
               return (
                 <div key={status} className="flex items-start gap-4">
@@ -384,13 +401,15 @@ export default function OrderDetailPage() {
         {['pending', 'confirmed', 'preparing'].includes(order.status) && (
           <CancelOrderButton
             orderId={order.orderNumber}
-            onCancelled={() =>
-              setOrder((current) => (current ? { ...current, status: 'cancelled' } : current))
-            }
+            onCancelled={() => {
+              setOrder((current) => (current ? { ...current, status: 'cancelled' } : current));
+              setCancelMessage(`Order #${order.orderNumber} has been cancelled.`);
+              void refresh().catch(() => undefined);
+            }}
           />
         )}
-        <Button variant="outline" onClick={() => window.history.back()}>
-          Back to Orders
+        <Button variant="outline" asChild>
+          <Link href="/orders">Back to Orders</Link>
         </Button>
         <Button variant="lime" asChild>
           <Link href="/catalog">Continue Shopping</Link>

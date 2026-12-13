@@ -5,6 +5,17 @@ import Image from 'next/image';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
   Warehouse, Plus, RefreshCw, Filter, MoreVertical } from 'lucide-react';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { formatDate, formatNumber } from '@/lib/utils';
@@ -53,7 +64,16 @@ export default function AdminInventoryPage() {
   const [products, setProducts] = React.useState<CatalogProduct[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [lowStockOnly, setLowStockOnly] = React.useState(false);
+  const [batchModalOpen, setBatchModalOpen] = React.useState(false);
+  const [restockModalOpen, setRestockModalOpen] = React.useState(false);
+  const [selectedProductId, setSelectedProductId] = React.useState('');
+  const [movementType, setMovementType] = React.useState<'restock' | 'adjustment' | 'damage' | 'return' | 'transfer'>('restock');
+  const [batchQty, setBatchQty] = React.useState('20');
+  const [batchReason, setBatchReason] = React.useState('Cold-press batch logged');
+  const [restockQty, setRestockQty] = React.useState('25');
+  const [submitting, setSubmitting] = React.useState(false);
 
   const {
     data: analytics,
@@ -119,39 +139,86 @@ export default function AdminInventoryPage() {
   const lowStockItems = enriched.filter((item) => item.lowStock);
   const latestMovement = (analytics?.movements ?? [])[0];
 
-  const logBatch = async (target?: typeof enriched[number], quantityOverride?: number) => {
-    const picked = target ?? (() => {
-      const name = window.prompt('Product name?');
-      return enriched.find((item) => item.name.toLowerCase() === String(name ?? '').toLowerCase());
-    })();
-    if (!picked) return;
-    const quantity = quantityOverride ?? Number(window.prompt('Bottles to add?'));
-    if (!Number.isFinite(quantity) || quantity <= 0) return;
-    const reason = window.prompt('Reason?') ?? 'Batch logged';
+  const openBatchModal = (target?: typeof enriched[number], type: 'restock' | 'adjustment' = 'restock') => {
+    setLoadError(null);
+    setStatusMessage(null);
+    setSelectedProductId(target?.id ?? enriched[0]?.id ?? '');
+    setMovementType(type);
+    setBatchQty('20');
+    setBatchReason(type === 'restock' ? 'Cold-press batch logged' : 'Stock count adjustment');
+    setBatchModalOpen(true);
+  };
+
+  const submitBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const quantity = Number(batchQty);
+    if (!selectedProductId || !Number.isInteger(quantity) || quantity <= 0 || !batchReason.trim()) {
+      setLoadError('Select a product, enter a whole quantity greater than 0, and provide a reason.');
+      return;
+    }
+    setSubmitting(true);
+    setLoadError(null);
     try {
       const response = await fetch('/api/admin/inventory/adjust', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productId: picked.id,
-          movementType: 'stock_in',
+          productId: selectedProductId,
+          movementType,
           quantity,
-          reason,
+          reason: batchReason.trim(),
         }),
       });
-      if (!response.ok) throw new Error('Unable to log batch');
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Unable to log batch');
+      setBatchModalOpen(false);
+      setStatusMessage('Inventory movement recorded.');
       refresh();
-    } catch {
-      setLoadError('We could not log this batch. Please try again.');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'We could not log this batch. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const restockAll = async () => {
-    const quantityRaw = window.prompt('Bottles to add to each low-stock blend?');
-    const quantity = Number(quantityRaw);
-    if (!Number.isFinite(quantity) || quantity <= 0) return;
-    for (const item of lowStockItems) {
-      await logBatch(item, quantity);
+  const submitRestockAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const quantity = Number(restockQty);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      setLoadError('Enter a whole number of bottles greater than 0.');
+      return;
+    }
+    if (lowStockItems.length === 0) {
+      setRestockModalOpen(false);
+      setStatusMessage('All juice blends are adequately stocked.');
+      return;
+    }
+    setSubmitting(true);
+    setLoadError(null);
+    try {
+      for (const item of lowStockItems) {
+        const response = await fetch('/api/admin/inventory/adjust', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId: item.id,
+            movementType: 'restock',
+            quantity,
+            reason: 'Bulk low-stock replenishment',
+          }),
+        });
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as { error?: string };
+          throw new Error(payload.error || `Unable to restock ${item.name}`);
+        }
+      }
+      setRestockModalOpen(false);
+      setStatusMessage(`Restocked ${lowStockItems.length} low-stock blend(s).`);
+      refresh();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to complete bulk restock.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -176,11 +243,27 @@ export default function AdminInventoryPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button onClick={restockAll} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadError(null);
+                  setStatusMessage(null);
+                  if (lowStockItems.length === 0) {
+                    setStatusMessage('All blends are adequately stocked.');
+                    return;
+                  }
+                  setRestockModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white"
+              >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Restock All</span>
               </button>
-              <button onClick={() => logBatch()} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-white shadow-[0_0_15px_rgba(255, 255, 255,0.3)]">
+              <button
+                type="button"
+                onClick={() => openBatchModal()}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-white shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+              >
                 <Plus className="w-4 h-4" />
                 <span>New Batch Log</span>
               </button>
@@ -215,18 +298,22 @@ export default function AdminInventoryPage() {
             </div>
           </div>
           {errorLine}
+          {statusMessage && <p className="text-[10px] text-white">{statusMessage}</p>}
 
           {/* Table */}
           <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
             <div className="p-4 border-b border-white/8 flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">Active Stock Table</h3>
               <button
+                type="button"
                 onClick={() => setLowStockOnly((current) => !current)}
                 aria-pressed={lowStockOnly}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 text-xs text-neutral-300"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  lowStockOnly ? 'bg-white text-black font-semibold' : 'bg-white/5 text-neutral-300 hover:text-white'
+                }`}
               >
                 <Filter className="w-3 h-3" />
-                <span>Filter</span>
+                <span>{lowStockOnly ? 'Low Stock Only' : 'Filter'}</span>
               </button>
             </div>
 
@@ -281,9 +368,11 @@ export default function AdminInventoryPage() {
                       <td className="py-3.5 px-4">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            item.status === 'In Stock'
-                              ? 'bg-white/15 text-white border border-white/30'
-                              : 'bg-white/15 text-white border border-white/30'
+                            item.stock === 0
+                              ? 'bg-white/5 text-neutral-400 border border-white/10'
+                              : item.lowStock
+                              ? 'bg-white/10 text-white border border-white/25'
+                              : 'bg-white/20 text-white border border-white/30'
                           }`}
                         >
                           {item.status}
@@ -291,10 +380,19 @@ export default function AdminInventoryPage() {
                       </td>
                       <td className="py-3.5 px-4 text-neutral-400">—</td>
                       <td className="py-3.5 px-4 text-right">
-                        <button onClick={() => logBatch(item)} className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 text-xs font-semibold mr-1">
+                        <button
+                          type="button"
+                          onClick={() => openBatchModal(item, 'restock')}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 text-xs font-semibold mr-1"
+                        >
                           Log Batch
                         </button>
-                        <button className="p-1 text-neutral-500 hover:text-white">
+                        <button
+                          type="button"
+                          onClick={() => openBatchModal(item, 'adjustment')}
+                          aria-label={`Adjust stock for ${item.name}`}
+                          className="p-1 text-neutral-500 hover:text-white"
+                        >
                           <MoreVertical className="w-4 h-4 inline" />
                         </button>
                       </td>
@@ -310,6 +408,112 @@ export default function AdminInventoryPage() {
             )}
           </div>
         </main>
+
+        <Dialog open={batchModalOpen} onOpenChange={setBatchModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Log Inventory Movement</DialogTitle>
+              <DialogDescription>Record cold-press production batches or stock adjustments.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submitBatch} className="space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <Label htmlFor="invProduct">Product</Label>
+                <select
+                  id="invProduct"
+                  value={selectedProductId}
+                  onChange={(e) => setSelectedProductId(e.target.value)}
+                  className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                >
+                  {enriched.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name} ({entry.stock} in stock)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="invType">Movement Type</Label>
+                  <select
+                    id="invType"
+                    value={movementType}
+                    onChange={(e) => setMovementType(e.target.value as typeof movementType)}
+                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                  >
+                    <option value="restock">Restock (Add Batch)</option>
+                    <option value="adjustment">Adjustment</option>
+                    <option value="return">Return</option>
+                    <option value="damage">Damage</option>
+                    <option value="transfer">Transfer</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="invQty">Quantity</Label>
+                  <Input
+                    id="invQty"
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={batchQty}
+                    onChange={(e) => setBatchQty(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="invReason">Reason</Label>
+                <Input
+                  id="invReason"
+                  value={batchReason}
+                  onChange={(e) => setBatchReason(e.target.value)}
+                  placeholder="Morning cold-press production batch"
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setBatchModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="lime" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Save Movement'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={restockModalOpen} onOpenChange={setRestockModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Restock Low-Stock Blends</DialogTitle>
+              <DialogDescription>
+                Add chilled bottles to {lowStockItems.length} low-stock blend(s).
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submitRestockAll} className="space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <Label htmlFor="restockAllQty">Bottles per Blend</Label>
+                <Input
+                  id="restockAllQty"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRestockModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="lime" disabled={submitting}>
+                  {submitting ? 'Restocking...' : 'Restock Blends'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
     </AdminPageShell>
   );
 }

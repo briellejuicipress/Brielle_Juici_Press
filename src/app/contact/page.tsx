@@ -2,16 +2,48 @@
 
 import * as React from 'react';
 import { Navbar } from '@/components/marketing/Navbar';
-import { MapPin, Phone, Clock, Send, MessageSquare, Check } from 'lucide-react';
+import { MapPin, Phone, Clock, Send, MessageSquare, Check, AlertCircle } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
 
+const SUPPORT_EMAIL = 'orders@briellejuicipress.com';
+const SUPPORT_WHATSAPP = '233593953835';
+
 export default function ContactPage() {
-  const [sent, setSent] = React.useState(false);
+  const [fullName, setFullName] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [subject, setSubject] = React.useState('Home / Office Juice Delivery');
+  const [message, setMessage] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const [prepared, setPrepared] = React.useState<{ mailtoHref: string; whatsappHref: string } | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSent(true);
-    setTimeout(() => setSent(false), 3000);
+    setError(null);
+
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
+    const cleanEmail = email.trim();
+    const cleanMessage = message.trim();
+
+    if (!cleanName || !cleanPhone || !cleanEmail || !cleanMessage) {
+      setError('Please complete all required fields before sending your inquiry.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    const bodyText = `Name: ${cleanName}\nPhone: ${cleanPhone}\nEmail: ${cleanEmail}\n\n${cleanMessage}`;
+    const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[BRIELLE] ${subject}`)}&body=${encodeURIComponent(bodyText)}`;
+    const whatsappHref = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(
+      `*${subject}*\nName: ${cleanName}\nPhone: ${cleanPhone}\nEmail: ${cleanEmail}\n\n${cleanMessage}`
+    )}`;
+
+    setPrepared({ mailtoHref, whatsappHref });
+    window.location.href = mailtoHref;
   };
 
   return (
@@ -38,7 +70,7 @@ export default function ContactPage() {
               </div>
               <h3 className="font-bold text-white text-base">Pressery & Central Kitchen</h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Plot 14, Ashaley Botwe Main Road, Accra, Ghana
+                Janelle Apartment, Adjei-Kojo, Accra, Ghana
               </p>
             </div>
 
@@ -47,9 +79,9 @@ export default function ContactPage() {
                 <Phone className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-white text-base">Phone & WhatsApp Orders</h3>
-              <p className="text-xs text-neutral-400">+233 24 567 8901 / +233 50 123 4567</p>
+              <p className="text-xs text-neutral-400">0593953835 / 0248021918</p>
               <a
-                href="https://wa.me/233245678901"
+                href={`https://wa.me/${SUPPORT_WHATSAPP}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-white font-bold hover:underline"
@@ -64,21 +96,25 @@ export default function ContactPage() {
                 <Clock className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-white text-base">Fresh Press & Delivery Hours</h3>
-              <p className="text-xs text-neutral-400">Monday – Saturday: 6:30 AM – 7:00 PM</p>
-              <p className="text-xs text-neutral-400">Sunday: 8:00 AM – 4:00 PM</p>
+              <p className="text-xs text-neutral-400">Monday - Sunday 8:00am - 8:00pm</p>
             </div>
           </Reveal>
 
           {/* Form */}
           <Reveal variant="right" delay={120} className="lg:col-span-7 p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
             <h3 className="text-xl font-bold text-white">Send Us a Direct Message</h3>
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-neutral-400 font-medium">Your Full Name</label>
                   <input
                     type="text"
                     required
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      setError(null);
+                    }}
                     placeholder="Nana Kwame"
                     className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
@@ -88,6 +124,11 @@ export default function ContactPage() {
                   <input
                     type="tel"
                     required
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      setError(null);
+                    }}
                     placeholder="+233 24 000 0000"
                     className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
@@ -99,6 +140,11 @@ export default function ContactPage() {
                 <input
                   type="email"
                   required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError(null);
+                  }}
                   placeholder="nana@example.com"
                   className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                 />
@@ -106,7 +152,11 @@ export default function ContactPage() {
 
               <div className="space-y-1">
                 <label className="text-neutral-400 font-medium">Subject</label>
-                <select className="w-full h-10 px-3 rounded-xl bg-[#0c0c0c] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40">
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl bg-[#0c0c0c] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40"
+                >
                   <option>Home / Office Juice Delivery</option>
                   <option>Corporate Weekly Subscription</option>
                   <option>Event Catering / Bulk Orders</option>
@@ -119,26 +169,48 @@ export default function ContactPage() {
                 <textarea
                   rows={4}
                   required
+                  value={message}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    setError(null);
+                  }}
                   placeholder="Tell us what you'd like to know..."
                   className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                 />
               </div>
 
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2.5 text-xs text-red-200">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {prepared && (
+                <div className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-3 text-xs text-neutral-200 space-y-2">
+                  <p className="flex items-center gap-1.5 font-semibold text-white">
+                    <Check className="h-4 w-4" />
+                    <span>Message draft opened for your email app</span>
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <a href={prepared.whatsappHref} target="_blank" rel="noreferrer" className="font-bold text-white underline">
+                      Send via WhatsApp instead
+                    </a>
+                    <a href={prepared.mailtoHref} className="text-neutral-300 underline">
+                      Re-open email draft
+                    </a>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="submit"
                 className="shine w-full py-3.5 rounded-xl bg-white hover:bg-neutral-300 text-black font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)] hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95"
               >
-                {sent ? (
-                  <span className="flex animate-hit-pop items-center gap-2">
-                    <Check className="w-4 h-4" />
-                    <span>Message Sent Successfully!</span>
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Send className="w-4 h-4" />
-                    <span>Send Message</span>
-                  </span>
-                )}
+                <span className="flex items-center gap-2">
+                  <Send className="w-4 h-4" />
+                  <span>Send Message</span>
+                </span>
               </button>
             </form>
           </Reveal>

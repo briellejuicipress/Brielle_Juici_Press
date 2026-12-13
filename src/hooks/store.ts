@@ -49,49 +49,77 @@ interface CheckoutState {
   reset: () => void;
 }
 
+function computeTotals(items: CartItem[]) {
+  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const deliveryFee = subtotal > FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : DELIVERY_FEE;
+  return {
+    items,
+    subtotal,
+    deliveryFee,
+    total: subtotal + deliveryFee,
+  };
+}
+
+function clampQty(product: Product, requestedQty: number): number {
+  if (product.trackInventory && product.stockQuantity > 0) {
+    return Math.min(requestedQty, product.stockQuantity);
+  }
+  return requestedQty;
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
+      subtotal: 0,
+      deliveryFee: 0,
+      total: 0,
       addItem: (product, quantity = 1) => {
+        if (product.trackInventory && product.stockQuantity <= 0) return;
         const items = get().items;
         const existing = items.find(item => item.productId === product.id);
         if (existing) {
-          set({ items: items.map(item => item.id === existing.id ? { ...item, quantity: item.quantity + quantity } : item) });
+          const nextItems = items.map(item =>
+            item.id === existing.id
+              ? { ...item, product, quantity: clampQty(product, item.quantity + quantity) }
+              : item
+          );
+          set(computeTotals(nextItems));
         } else {
           const newItem: CartItem = {
             id: `cart-${Date.now()}`,
             productId: product.id,
             product,
-            quantity,
+            quantity: clampQty(product, Math.max(1, quantity)),
             addedAt: new Date().toISOString(),
           };
-          set({ items: [...items, newItem] });
+          set(computeTotals([...items, newItem]));
         }
       },
-      removeItem: (id) => set({ items: get().items.filter(item => item.id !== id) }),
+      removeItem: (id) => set(computeTotals(get().items.filter(item => item.id !== id))),
       updateQuantity: (id, quantity) => {
         if (quantity <= 0) {
-          set({ items: get().items.filter(item => item.id !== id) });
+          set(computeTotals(get().items.filter(item => item.id !== id)));
         } else {
-          set({ items: get().items.map(item => item.id === id ? { ...item, quantity } : item) });
+          const nextItems = get().items.map(item =>
+            item.id === id ? { ...item, quantity: clampQty(item.product, quantity) } : item
+          );
+          set(computeTotals(nextItems));
         }
       },
-      clearCart: () => set({ items: [] }),
-      get subtotal() {
-        return get().items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-      },
-      get deliveryFee() {
-        const subtotal = get().subtotal;
-        return subtotal > FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : DELIVERY_FEE;
-      },
-      get total() {
-        return get().subtotal + get().deliveryFee;
-      },
+      clearCart: () => set({ items: [], subtotal: 0, deliveryFee: 0, total: 0 }),
     }),
     {
       name: 'brielle-cart',
       partialize: (state) => ({ items: state.items }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          const totals = computeTotals(state.items ?? []);
+          state.subtotal = totals.subtotal;
+          state.deliveryFee = totals.deliveryFee;
+          state.total = totals.total;
+        }
+      },
     }
   )
 );

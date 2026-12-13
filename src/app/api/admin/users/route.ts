@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizeApi, handleApiError } from '@/lib/api-auth';
-import { hasPermission } from '@/lib/auth/permissions';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { rateLimit } from '@/lib/security/rate-limit';
@@ -12,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
   fullName: z.string().trim().min(1).max(120),
-  role: z.enum(['staff', 'manager', 'admin']),
+  role: z.enum(['staff', 'manager']),
 });
 
 export async function GET(request: NextRequest) {
@@ -20,7 +19,10 @@ export async function GET(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'users.manage' });
+    const auth = await authorizeApi({
+      permission: 'users.manage',
+      requireOwner: true,
+    });
     if (!auth.ok) return auth.response;
 
     const supabase = await getSupabaseServerClient();
@@ -58,14 +60,19 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'users.manage' });
+    const auth = await authorizeApi({
+      permission: 'users.manage',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
 
     const parsed = inviteSchema.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ error: 'Invalid staff account details' }, { status: 400 });
-
-    if (parsed.data.role === 'admin' && !hasPermission(auth.context.roles, 'roles.manage')) {
-      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Single-owner mode permits inviting operational staff or managers only.' },
+        { status: 400 }
+      );
     }
 
     const admin = createSupabaseAdminClient();

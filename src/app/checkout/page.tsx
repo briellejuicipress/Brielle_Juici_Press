@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Navbar } from '@/components/marketing/Navbar';
 import { useCartStore } from '@/hooks/store';
+import { useAuth } from '@/lib/auth/auth-context';
 import {
   Truck, CreditCard, Banknote, CheckCircle2, ArrowRight, ArrowLeft, Tag, ShoppingBag, Loader2, Lock, Leaf, Sparkles, Smartphone, AlertCircle } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
@@ -24,7 +25,24 @@ type PricingQuote = {
 
 type QuoteError = { error?: string; code?: string };
 
-type CreatedOrder = { id: string; orderNumber: string };
+type CreatedOrder = { id: string; uuid?: string; orderNumber: string };
+
+type SavedAddress = {
+  id: string;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  address_line1: string;
+  area: string | null;
+  delivery_instructions: string | null;
+  is_default: boolean;
+};
+
+function createIdempotencyKey(prefix: string): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 type PaymentChannels = {
   success: boolean;
@@ -65,6 +83,7 @@ const ACCRA_AREAS = [
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, clearCart } = useCartStore();
+  const { user, isLoading: authLoading } = useAuth();
 
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -76,6 +95,11 @@ export default function CheckoutPage() {
   const [area, setArea] = React.useState('East Legon');
   const [address, setAddress] = React.useState('14 Boundary Road, near American House');
   const [notes, setNotes] = React.useState('Please call when at the gate. Keep chilled.');
+  const [savedAddresses, setSavedAddresses] = React.useState<SavedAddress[]>([]);
+  const [step1Error, setStep1Error] = React.useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = React.useState(false);
+  const dirtyDeliveryRef = React.useRef(false);
+  const dirtyMomoRef = React.useRef(false);
 
   // Payment
   const [paymentMethod, setPaymentMethod] = React.useState<'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod'>('mtn_momo');
@@ -89,20 +113,64 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = React.useState('');
   const [requestedCouponCode, setRequestedCouponCode] = React.useState<string | null>(null);
   const [quote, setQuote] = React.useState<PricingQuote | null>(null);
-  const [idempotencyKey] = React.useState(
-    () =>
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
-  const [paymentIdempotencyKey] = React.useState(
-    () =>
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `pay-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
+  const [idempotencyKey, setIdempotencyKey] = React.useState(() => createIdempotencyKey('order'));
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = React.useState(() => createIdempotencyKey('pay'));
 
   const cartKey = JSON.stringify(items.map((item) => ({ productId: item.productId, quantity: item.quantity })));
+
+  const applySavedAddress = React.useCallback((saved: SavedAddress) => {
+    dirtyDeliveryRef.current = true;
+    setName(saved.recipient_name);
+    setPhone(saved.phone);
+    setAddress(saved.address_line1);
+    if (saved.area && ACCRA_AREAS.includes(saved.area)) setArea(saved.area);
+    setNotes(saved.delivery_instructions ?? '');
+    if (!dirtyMomoRef.current) setMomoNumber(saved.phone);
+    setStep1Error(null);
+  }, []);
+
+  React.useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => {
+      if (!dirtyDeliveryRef.current) {
+        if (user.name) setName(user.name);
+        if (user.email) setEmail(user.email);
+        if (user.phone) setPhone(user.phone);
+      }
+      if (!dirtyMomoRef.current && user.phone) {
+        setMomoNumber(user.phone);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user]);
+
+  React.useEffect(() => {
+    if (!user) {
+      const clearTimer = window.setTimeout(() => {
+        setSavedAddresses([]);
+      }, 0);
+      return () => window.clearTimeout(clearTimer);
+    }
+    const controller = new AbortController();
+    fetch('/api/account/addresses', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed to load addresses'))))
+      .then((data: { addresses?: SavedAddress[] }) => {
+        if (controller.signal.aborted) return;
+        const list = Array.isArray(data.addresses) ? data.addresses : [];
+        setSavedAddresses(list);
+        const preferred = list.find((entry) => entry.is_default) ?? list[0];
+        if (preferred && !dirtyDeliveryRef.current) {
+          setName(preferred.recipient_name || user.name || '');
+          setPhone(preferred.phone || user.phone || '');
+          setAddress(preferred.address_line1 || '');
+          if (preferred.area && ACCRA_AREAS.includes(preferred.area)) setArea(preferred.area);
+          setNotes(preferred.delivery_instructions ?? '');
+          if (!dirtyMomoRef.current && preferred.phone) setMomoNumber(preferred.phone);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [user]);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -122,6 +190,18 @@ export default function CheckoutPage() {
           setAppliedDiscount(null);
           const hints = requestedCouponCode ? `Try ${COUPONS.map((entry) => entry.code).join(', ')}` : '';
           setCouponError(data.error ? `${data.error}${hints ? `. ${hints}` : ''}` : 'Unable to calculate pricing.');
+          if (requestedCouponCode) {
+            const fallbackRes = await fetch('/api/pricing/quote', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ items: quoteItems, couponCode: null }),
+              signal: controller.signal,
+            });
+            if (fallbackRes.ok && !controller.signal.aborted) {
+              const fallbackData = (await fallbackRes.json()) as PricingQuote;
+              setQuote(fallbackData);
+            }
+          }
           return;
         }
 
@@ -146,7 +226,17 @@ export default function CheckoutPage() {
     fetch('/api/payments/channels', { signal: controller.signal })
       .then((res) => res.json())
       .then((data: PaymentChannels) => {
-        if (!controller.signal.aborted) setChannels(data);
+        if (controller.signal.aborted) return;
+        setChannels(data);
+        setPaymentMethod((current) => {
+          if (current === 'card' && !data.card) {
+            return data.mobileMoney ? 'mtn_momo' : 'cod';
+          }
+          if (current !== 'card' && current !== 'cod' && !data.mobileMoney) {
+            return data.card ? 'card' : 'cod';
+          }
+          return current;
+        });
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -169,18 +259,19 @@ export default function CheckoutPage() {
     e.preventDefault();
     setIsProcessing(true);
     setPaymentError(null);
+    setNeedsSignIn(false);
 
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
-          customer: name,
+          customer: name.trim(),
           email: email.trim() || undefined,
-          phone,
-          address,
+          phone: phone.trim(),
+          address: address.trim(),
           area,
-          deliveryInstructions: notes,
+          deliveryInstructions: notes.trim(),
           couponCode: appliedDiscount?.code ?? null,
           paymentProvider: paymentMethod,
           items: JSON.parse(cartKey) as Array<{ productId: string; quantity: number }>,
@@ -190,15 +281,22 @@ export default function CheckoutPage() {
 
       const data = (await res.json()) as { success?: boolean; order?: CreatedOrder; error?: string };
       if (!res.ok || !data.success || !data.order) {
-        setPaymentError(data.error || 'Failed to place order');
+        if (res.status === 401) {
+          setNeedsSignIn(true);
+          setPaymentError('Please sign in to your account to complete checkout.');
+        } else {
+          setPaymentError(data.error || 'Failed to place order');
+          setIdempotencyKey(createIdempotencyKey('order'));
+        }
         setIsProcessing(false);
         return;
       }
 
       const order = data.order;
-      clearCart();
+      const orderTarget = order.uuid ?? order.id;
 
       if (paymentMethod === 'cod') {
+        clearCart();
         router.push(`/checkout/confirmation/${order.id}`);
         return;
       }
@@ -207,10 +305,10 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: orderTarget,
           channel: paymentMethod === 'card' ? 'card' : 'mobile_money',
           mobileProvider: paymentMethod === 'card' ? undefined : paymentMethod,
-          phone: paymentMethod === 'card' ? undefined : momoNumber,
+          phone: paymentMethod === 'card' ? undefined : momoNumber.trim(),
           idempotencyKey: paymentIdempotencyKey,
         }),
       });
@@ -223,11 +321,14 @@ export default function CheckoutPage() {
 
       if (!initRes.ok || !initData.success || !initData.payment) {
         setPaymentError(initData.error || 'Payment could not be started');
+        setPaymentIdempotencyKey(createIdempotencyKey('pay'));
+        clearCart();
         router.push(`/checkout/confirmation/${order.id}?payment=init_failed`);
         return;
       }
 
       const payment = initData.payment;
+      clearCart();
 
       if (payment.kind === 'redirect' && payment.authorizationUrl) {
         window.location.assign(payment.authorizationUrl);
@@ -240,6 +341,7 @@ export default function CheckoutPage() {
       );
     } catch (err) {
       console.error(err);
+      setIdempotencyKey(createIdempotencyKey('order'));
       setPaymentError('Unable to complete checkout. Please check your orders and try again.');
       setIsProcessing(false);
     }
@@ -340,7 +442,27 @@ export default function CheckoutPage() {
           <div className="lg:col-span-7 space-y-6">
             {/* Step 1: Delivery Information */}
             {step === 1 && (
-              <div className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6 animate-rise">
+              <form
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const cleanName = name.trim();
+                  const cleanPhone = phone.trim();
+                  const cleanAddress = address.trim();
+                  if (!cleanName || !cleanPhone || !cleanAddress) {
+                    setStep1Error('Please fill in your name, phone, and delivery address.');
+                    alert('Please fill in your name, phone, and delivery address.');
+                    return;
+                  }
+                  if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                    setStep1Error('Please enter a valid email address for your receipt.');
+                    return;
+                  }
+                  setStep1Error(null);
+                  setStep(2);
+                }}
+                className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6 animate-rise"
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
                     <Truck className="w-5 h-5" />
@@ -351,6 +473,37 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
+                {!authLoading && !user && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs text-neutral-300">
+                    <span>Sign in to use saved addresses and track your delivery live.</span>
+                    <Link
+                      href="/account?next=/checkout"
+                      className="font-bold text-white underline underline-offset-2 hover:text-neutral-200"
+                    >
+                      Sign in
+                    </Link>
+                  </div>
+                )}
+
+                {user && savedAddresses.length > 0 && (
+                  <div className="space-y-1.5 text-xs">
+                    <span className="text-neutral-400 font-medium">Saved Addresses</span>
+                    <div className="flex flex-wrap gap-2">
+                      {savedAddresses.map((saved) => (
+                        <button
+                          key={saved.id}
+                          type="button"
+                          onClick={() => applySavedAddress(saved)}
+                          className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-left text-xs text-neutral-200 hover:border-white/25 hover:bg-white/10 hover:text-white transition-colors"
+                        >
+                          <span className="font-semibold text-white">{saved.label}</span>
+                          {saved.area ? <span className="text-neutral-400"> · {saved.area}</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="space-y-1.5">
                     <label className="text-neutral-300 font-medium">Recipient Name *</label>
@@ -358,7 +511,11 @@ export default function CheckoutPage() {
                       type="text"
                       required
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        dirtyDeliveryRef.current = true;
+                        setName(e.target.value);
+                        setStep1Error(null);
+                      }}
                       placeholder="e.g. Nana Mensah"
                       className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                     />
@@ -370,7 +527,11 @@ export default function CheckoutPage() {
                       type="tel"
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        dirtyDeliveryRef.current = true;
+                        setPhone(e.target.value);
+                        setStep1Error(null);
+                      }}
                       placeholder="+233 24 XXX XXXX"
                       className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                     />
@@ -382,7 +543,10 @@ export default function CheckoutPage() {
                     <label className="text-neutral-300 font-medium">Delivery Neighborhood *</label>
                     <select
                       value={area}
-                      onChange={(e) => setArea(e.target.value)}
+                      onChange={(e) => {
+                        dirtyDeliveryRef.current = true;
+                        setArea(e.target.value);
+                      }}
                       className="w-full h-11 px-3.5 rounded-xl bg-[#0b0b0b] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40"
                     >
                       {ACCRA_AREAS.map((a) => (
@@ -398,7 +562,11 @@ export default function CheckoutPage() {
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        dirtyDeliveryRef.current = true;
+                        setEmail(e.target.value);
+                        setStep1Error(null);
+                      }}
                       placeholder="nana@example.com"
                       className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                     />
@@ -411,7 +579,11 @@ export default function CheckoutPage() {
                     type="text"
                     required
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDeliveryRef.current = true;
+                      setAddress(e.target.value);
+                      setStep1Error(null);
+                    }}
                     placeholder="House/Plot number, street name, close to landmark"
                     className="w-full h-11 px-3.5 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
@@ -422,29 +594,32 @@ export default function CheckoutPage() {
                   <textarea
                     rows={2}
                     value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDeliveryRef.current = true;
+                      setNotes(e.target.value);
+                    }}
                     placeholder="e.g. Ring the bell at gate. Leave with security in fridge if not home."
                     className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
                 </div>
 
+                {step1Error && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200 text-xs">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{step1Error}</span>
+                  </div>
+                )}
+
                 <div className="pt-2 flex justify-end">
                   <button
-                    type="button"
-                    onClick={() => {
-                      if (!name || !phone || !address) {
-                        alert('Please fill in your name, phone, and delivery address.');
-                        return;
-                      }
-                      setStep(2);
-                    }}
+                    type="submit"
                     className="shine press inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-neutral-300 text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)]"
                   >
                     <span>Proceed to Payment</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
+              </form>
             )}
 
             {/* Step 2: Payment Gateway Selection */}
@@ -470,11 +645,17 @@ export default function CheckoutPage() {
                 <div className="space-y-3">
                   {/* MTN Mobile Money */}
                   <label
-                    onClick={() => setPaymentMethod('mtn_momo')}
-                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                      paymentMethod === 'mtn_momo'
-                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
-                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    onClick={() => {
+                      if (channels && !channels.mobileMoney) return;
+                      setPaymentError(null);
+                      setPaymentMethod('mtn_momo');
+                    }}
+                    className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                      channels && !channels.mobileMoney
+                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
+                        : paymentMethod === 'mtn_momo'
+                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
@@ -483,25 +664,39 @@ export default function CheckoutPage() {
                       </div>
                       <div>
                         <p className="font-bold text-sm text-white">MTN Mobile Money (MoMo)</p>
-                        <p className="text-[11px] text-neutral-400">Instant prompt to your phone for PIN approval</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {channels && !channels.mobileMoney
+                            ? 'Currently unavailable on merchant gateway'
+                            : 'Instant prompt to your phone for PIN approval'}
+                        </p>
                       </div>
                     </div>
                     <input
                       type="radio"
                       name="paymentMethod"
+                      disabled={Boolean(channels && !channels.mobileMoney)}
                       checked={paymentMethod === 'mtn_momo'}
-                      onChange={() => setPaymentMethod('mtn_momo')}
+                      onChange={() => {
+                        setPaymentError(null);
+                        setPaymentMethod('mtn_momo');
+                      }}
                       className="text-white focus:ring-0"
                     />
                   </label>
 
                   {/* Telecel Cash */}
                   <label
-                    onClick={() => setPaymentMethod('telecel_cash')}
-                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                      paymentMethod === 'telecel_cash'
-                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
-                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    onClick={() => {
+                      if (channels && !channels.mobileMoney) return;
+                      setPaymentError(null);
+                      setPaymentMethod('telecel_cash');
+                    }}
+                    className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                      channels && !channels.mobileMoney
+                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
+                        : paymentMethod === 'telecel_cash'
+                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
@@ -510,25 +705,39 @@ export default function CheckoutPage() {
                       </div>
                       <div>
                         <p className="font-bold text-sm text-white">Telecel Cash (Vodafone)</p>
-                        <p className="text-[11px] text-neutral-400">Enter your Telecel voucher or receive prompt</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {channels && !channels.mobileMoney
+                            ? 'Currently unavailable on merchant gateway'
+                            : 'Enter your Telecel voucher or receive prompt'}
+                        </p>
                       </div>
                     </div>
                     <input
                       type="radio"
                       name="paymentMethod"
+                      disabled={Boolean(channels && !channels.mobileMoney)}
                       checked={paymentMethod === 'telecel_cash'}
-                      onChange={() => setPaymentMethod('telecel_cash')}
+                      onChange={() => {
+                        setPaymentError(null);
+                        setPaymentMethod('telecel_cash');
+                      }}
                       className="text-white focus:ring-0"
                     />
                   </label>
 
                   {/* AT Money */}
                   <label
-                    onClick={() => setPaymentMethod('at_money')}
-                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                      paymentMethod === 'at_money'
-                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
-                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    onClick={() => {
+                      if (channels && !channels.mobileMoney) return;
+                      setPaymentError(null);
+                      setPaymentMethod('at_money');
+                    }}
+                    className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                      channels && !channels.mobileMoney
+                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
+                        : paymentMethod === 'at_money'
+                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
@@ -537,25 +746,39 @@ export default function CheckoutPage() {
                       </div>
                       <div>
                         <p className="font-bold text-sm text-white">AT Money (AirtelTigo)</p>
-                        <p className="text-[11px] text-neutral-400">Receive an on-screen and USSD approval prompt</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {channels && !channels.mobileMoney
+                            ? 'Currently unavailable on merchant gateway'
+                            : 'Receive an on-screen and USSD approval prompt'}
+                        </p>
                       </div>
                     </div>
                     <input
                       type="radio"
                       name="paymentMethod"
+                      disabled={Boolean(channels && !channels.mobileMoney)}
                       checked={paymentMethod === 'at_money'}
-                      onChange={() => setPaymentMethod('at_money')}
+                      onChange={() => {
+                        setPaymentError(null);
+                        setPaymentMethod('at_money');
+                      }}
                       className="text-white focus:ring-0"
                     />
                   </label>
 
                   {/* Debit / Credit Card via Paystack */}
                   <label
-                    onClick={() => setPaymentMethod('card')}
-                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                      paymentMethod === 'card'
-                        ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
-                        : 'bg-white/5 border-white/10 hover:border-white/20'
+                    onClick={() => {
+                      if (channels && !channels.card) return;
+                      setPaymentError(null);
+                      setPaymentMethod('card');
+                    }}
+                    className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                      channels && !channels.card
+                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
+                        : paymentMethod === 'card'
+                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
@@ -564,21 +787,32 @@ export default function CheckoutPage() {
                       </div>
                       <div>
                         <p className="font-bold text-sm text-white">Debit / Credit Card (Visa & Mastercard)</p>
-                        <p className="text-[11px] text-neutral-400">Secure checkout powered by Paystack Ghana</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {channels && !channels.card
+                            ? channels.note || 'Online card checkout requires Paystack configuration'
+                            : 'Secure checkout powered by Paystack Ghana'}
+                        </p>
                       </div>
                     </div>
                     <input
                       type="radio"
                       name="paymentMethod"
+                      disabled={Boolean(channels && !channels.card)}
                       checked={paymentMethod === 'card'}
-                      onChange={() => setPaymentMethod('card')}
+                      onChange={() => {
+                        setPaymentError(null);
+                        setPaymentMethod('card');
+                      }}
                       className="text-white focus:ring-0"
                     />
                   </label>
 
                   {/* Cash on Delivery */}
                   <label
-                    onClick={() => setPaymentMethod('cod')}
+                    onClick={() => {
+                      setPaymentError(null);
+                      setPaymentMethod('cod');
+                    }}
                     className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
                       paymentMethod === 'cod'
                         ? 'bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
@@ -598,7 +832,10 @@ export default function CheckoutPage() {
                       type="radio"
                       name="paymentMethod"
                       checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
+                      onChange={() => {
+                        setPaymentError(null);
+                        setPaymentMethod('cod');
+                      }}
                       className="text-white focus:ring-0"
                     />
                   </label>
@@ -615,7 +852,11 @@ export default function CheckoutPage() {
                       <input
                         type="tel"
                         value={momoNumber}
-                        onChange={(e) => setMomoNumber(e.target.value)}
+                        onChange={(e) => {
+                          dirtyMomoRef.current = true;
+                          setMomoNumber(e.target.value);
+                          setPaymentError(null);
+                        }}
                         placeholder="024 XXX XXXX"
                         className="flex-1 h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
                       />
@@ -656,7 +897,28 @@ export default function CheckoutPage() {
 
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
+                    onClick={() => {
+                      if (paymentMethod !== 'card' && paymentMethod !== 'cod') {
+                        if (channels && !channels.mobileMoney) {
+                          setPaymentError('Mobile Money is currently unavailable. Please choose another method.');
+                          return;
+                        }
+                        const digits = momoNumber.replace(/\D/g, '');
+                        const validGh =
+                          (digits.startsWith('0') && digits.length === 10) ||
+                          (digits.startsWith('233') && digits.length === 12);
+                        if (!validGh) {
+                          setPaymentError('Enter a valid 10-digit Ghanaian Mobile Money number (e.g. 0245678901).');
+                          return;
+                        }
+                      }
+                      if (paymentMethod === 'card' && channels && !channels.card) {
+                        setPaymentError('Card payments are currently unavailable. Please choose Cash on Delivery.');
+                        return;
+                      }
+                      setPaymentError(null);
+                      setStep(3);
+                    }}
                     className="shine press inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-neutral-300 text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)]"
                   >
                     <span>Review Order</span>
@@ -718,6 +980,23 @@ export default function CheckoutPage() {
                     </p>
                   </div>
                 </div>
+
+                {paymentError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200 text-xs">
+                    <span className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>{paymentError}</span>
+                    </span>
+                    {needsSignIn && (
+                      <Link
+                        href="/account?next=/checkout"
+                        className="rounded-full bg-white px-3 py-1 font-bold text-black hover:bg-neutral-200 transition-colors"
+                      >
+                        Sign In
+                      </Link>
+                    )}
+                  </div>
+                )}
 
                 {/* Place Order CTA */}
                 <div className="pt-2 flex items-center justify-between">

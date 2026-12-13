@@ -37,7 +37,7 @@ export async function runPaymentReconciliation(options: { limit?: number; pendin
     actual: Record<string, unknown>,
     detail: string
   ) => {
-    await createReconciliationFlag({
+    const created = await createReconciliationFlag({
       reference: payment.reference,
       orderId: payment.orderId,
       flagType,
@@ -46,8 +46,10 @@ export async function runPaymentReconciliation(options: { limit?: number; pendin
       actual,
       detail,
     });
-    summary.flagsCreated += 1;
-    summary.flags.push({ reference: payment.reference, flagType, severity });
+    if (created) {
+      summary.flagsCreated += 1;
+      summary.flags.push({ reference: payment.reference, flagType, severity });
+    }
   };
 
   for (const payment of payments) {

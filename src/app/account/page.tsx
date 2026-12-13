@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,10 +24,13 @@ import { User, ShoppingBag, MapPin, Settings, LogOut, Edit, Plus, ChevronRight, 
 import { Reveal } from '@/components/motion/Reveal';
 import { CancelOrderButton } from '@/components/customer/CancelOrderButton';
 import { OrderStatusSummary } from '@/components/customer/OrderStatusSummary';
+import { CustomerAuthForm } from '@/components/auth/CustomerAuthForm';
+import { MfaEnrollmentCard } from '@/components/auth/MfaEnrollmentCard';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { useAuth } from '@/lib/auth/auth-context';
+import { evaluatePasswordStrength } from '@/lib/auth/password-policy';
 import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 
 interface AccountAddress {
   id: string;
@@ -49,25 +53,6 @@ interface AccountOrder {
   createdAt: string;
 }
 
-const demoUser = {
-  name: 'Kwame Asante',
-  email: 'kwame@email.com',
-  phone: '+233 24 123 4567',
-  avatar: null as string | null,
-  joinDate: '2023-06-15',
-};
-
-const demoAddresses: AccountAddress[] = [
-  { id: '1', label: 'Home', name: 'Kwame Asante', phone: '+233 24 123 4567', line1: '123 Oxford Street', line2: '', area: 'Osu', city: 'Accra', isDefault: true, createdAt: '2023-06-15T00:00:00' },
-  { id: '2', label: 'Work', name: 'Kwame Asante', phone: '+233 24 123 4567', line1: '456 Independence Avenue', line2: 'Floor 3', area: 'Ridge', city: 'Accra', isDefault: false, createdAt: '2023-08-20T00:00:00' },
-];
-
-const demoOrders: AccountOrder[] = [
-  { id: '1', orderNumber: 'BRL-001234', status: 'preparing', total: 80, createdAt: '2024-01-15T10:30:00' },
-  { id: '2', orderNumber: 'BRL-001233', status: 'confirmed', total: 148, createdAt: '2024-01-14T15:20:00' },
-  { id: '3', orderNumber: 'BRL-001232', status: 'delivered', total: 40, createdAt: '2024-01-13T10:00:00' },
-];
-
 const statusColors = {
   pending: 'bg-white/5 text-neutral-400 border border-white/10',
   confirmed: 'bg-white/10 text-neutral-200 border border-white/15',
@@ -79,29 +64,24 @@ const statusColors = {
   cancelled: 'bg-transparent text-neutral-500 border border-white/15',
 };
 
-type AuthMode = 'signin' | 'register' | 'reset';
-
 export default function AccountPage() {
   const router = useRouter();
-  const { user, isAuthenticated, isConfigured, isLoading, signIn, signUp, signOut, resetPassword, updatePassword, updateProfile } = useAuth();
-  const { summary, revision } = useCustomerOrderSummary();
+  const { user, isAuthenticated, isConfigured, isLoading, signOut, updatePassword, updateProfile } = useAuth();
+  const { summary, revision, refresh: refreshSummary } = useCustomerOrderSummary();
   const [activeTab, setActiveTab] = React.useState('profile');
-  const [authMode, setAuthMode] = React.useState<AuthMode>('signin');
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
-  const [fullName, setFullName] = React.useState('');
-  const [phone, setPhone] = React.useState('');
   const [authError, setAuthError] = React.useState<string | null>(null);
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
-  const [submitting, setSubmitting] = React.useState(false);
   const [editingProfile, setEditingProfile] = React.useState(false);
   const [profileName, setProfileName] = React.useState('');
   const [profilePhone, setProfilePhone] = React.useState('');
   const [passwordDialogOpen, setPasswordDialogOpen] = React.useState(false);
+  const [currentPassword, setCurrentPassword] = React.useState('');
   const [newPassword, setNewPassword] = React.useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = React.useState('');
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
-  const [addresses, setAddresses] = React.useState<AccountAddress[]>(isConfigured ? [] : demoAddresses);
-  const [orders, setOrders] = React.useState<AccountOrder[]>(isConfigured ? [] : demoOrders);
+  const [passwordBusy, setPasswordBusy] = React.useState(false);
+  const [addresses, setAddresses] = React.useState<AccountAddress[]>([]);
+  const [orders, setOrders] = React.useState<AccountOrder[]>([]);
   const [addressDialogOpen, setAddressDialogOpen] = React.useState(false);
   const [editingAddressId, setEditingAddressId] = React.useState<string | null>(null);
   const [addressForm, setAddressForm] = React.useState({
@@ -119,6 +99,32 @@ export default function AccountPage() {
   const [deletePassword, setDeletePassword] = React.useState('');
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [actionBusy, setActionBusy] = React.useState(false);
+  const [orderNotice, setOrderNotice] = React.useState<string | null>(null);
+  const [notifPrefs, setNotifPrefs] = React.useState({
+    orderUpdates: true,
+    deliveryUpdates: true,
+    promotionalOffers: false,
+    newsletter: true,
+  });
+  const [notifSavedNotice, setNotifSavedNotice] = React.useState(false);
+  const [securityModal, setSecurityModal] = React.useState<'mfa' | 'sessions' | null>(null);
+  const [securityDetail, setSecurityDetail] = React.useState<string>('');
+  const [securityLoading, setSecurityLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem('brielle-notification-prefs');
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<typeof notifPrefs>;
+          setNotifPrefs((prev) => ({ ...prev, ...parsed }));
+        }
+      } catch {
+        // ignore invalid saved preferences
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -200,7 +206,7 @@ export default function AccountPage() {
     };
   }, [isConfigured, user, revision]);
 
-  const displayUser = isConfigured && user
+  const displayUser = user
     ? {
         name: user.name,
         email: user.email,
@@ -208,53 +214,17 @@ export default function AccountPage() {
         avatar: user.avatar ?? null,
         joinDate: user.createdAt,
       }
-    : demoUser;
+    : {
+        name: 'Guest',
+        email: '',
+        phone: '',
+        avatar: null as string | null,
+        joinDate: new Date().toISOString(),
+      };
 
-  const totalSpent = orders.reduce((sum, order) => sum + order.total, 0);
-  const averageOrder = orders.length > 0 ? totalSpent / orders.length : 0;
-
-  const handleAuthSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAuthError(null);
-    setAuthNotice(null);
-    setSubmitting(true);
-
-    try {
-      if (authMode === 'signin') {
-        const result = await signIn(email.trim(), password);
-        if (!result.success) {
-          setAuthError(result.error ?? 'Unable to sign in.');
-          return;
-        }
-        const params = new URLSearchParams(window.location.search);
-        const next = safeRedirectPath(params.get('next'));
-        if (next !== '/account' || params.has('next')) router.push(next);
-        return;
-      }
-
-      if (authMode === 'register') {
-        const result = await signUp({ email: email.trim(), password, fullName: fullName.trim(), phone: phone.trim() || undefined });
-        if (!result.success) {
-          setAuthError(result.error ?? 'Unable to create account.');
-          return;
-        }
-        if (result.requiresVerification) {
-          setAuthNotice('Account created. Check your email to confirm your address before signing in.');
-          setAuthMode('signin');
-        }
-        return;
-      }
-
-      const result = await resetPassword(email.trim());
-      if (!result.success) {
-        setAuthError(result.error ?? 'Unable to send reset email.');
-        return;
-      }
-      setAuthNotice('Password reset link sent. Check your inbox.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const completedOrders = orders.filter((order) => order.status !== 'cancelled');
+  const totalSpent = completedOrders.reduce((sum, order) => sum + order.total, 0);
+  const averageOrder = completedOrders.length > 0 ? totalSpent / completedOrders.length : 0;
 
   const startEditingProfile = () => {
     setProfileName(displayUser.name);
@@ -264,28 +234,75 @@ export default function AccountPage() {
   };
 
   const handleProfileSave = async () => {
-    const result = await updateProfile({ fullName: profileName.trim(), phone: profilePhone.trim() });
-    if (result.success) {
-      setEditingProfile(false);
-      setAuthNotice(null);
-    } else {
-      setAuthError(result.error ?? 'Unable to update profile.');
+    const cleanName = profileName.trim();
+    if (!cleanName) {
+      setAuthError('Full name is required.');
+      return;
+    }
+    setActionBusy(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const result = await updateProfile({ fullName: cleanName, phone: profilePhone.trim() });
+      if (result.success) {
+        setEditingProfile(false);
+        setAuthNotice('Profile updated.');
+      } else {
+        setAuthError(result.error ?? 'Unable to update profile.');
+      }
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handlePasswordChange = async () => {
     setPasswordError(null);
-    if (newPassword.length < 8) {
-      setPasswordError('Password must be at least 8 characters.');
+    if (!currentPassword) {
+      setPasswordError('Please enter your current password.');
       return;
     }
-    const result = await updatePassword(newPassword);
-    if (!result.success) {
-      setPasswordError(result.error ?? 'Unable to update password.');
+    const strength = evaluatePasswordStrength(newPassword, {
+      email: user?.email,
+      fullName: user?.name,
+    });
+    if (!strength.isCompliant) {
+      setPasswordError(strength.failedRules[0] ?? 'Choose a stronger password.');
       return;
     }
-    setPasswordDialogOpen(false);
-    setNewPassword('');
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('New passwords do not match.');
+      return;
+    }
+
+    setPasswordBusy(true);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || !user?.email) {
+        setPasswordError('Authentication service is unavailable.');
+        return;
+      }
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        setPasswordError('Current password is incorrect.');
+        return;
+      }
+
+      const result = await updatePassword(newPassword);
+      if (!result.success) {
+        setPasswordError(result.error ?? 'Unable to update password.');
+        return;
+      }
+      setPasswordDialogOpen(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setAuthNotice('Password updated and other sessions signed out.');
+    } finally {
+      setPasswordBusy(false);
+    }
   };
 
   const refreshAddresses = async () => {
@@ -326,6 +343,10 @@ export default function AccountPage() {
 
   const saveAddress = async () => {
     setAddressError(null);
+    if (!addressForm.recipientName.trim() || !addressForm.phone.trim() || !addressForm.line1.trim() || !addressForm.city.trim()) {
+      setAddressError('Recipient name, phone, address line 1, and city are required.');
+      return;
+    }
     setActionBusy(true);
     try {
       const payload = {
@@ -344,7 +365,8 @@ export default function AccountPage() {
         body: JSON.stringify(editingAddressId ? { id: editingAddressId, ...payload } : payload),
       });
       if (!response.ok) {
-        setAddressError('Unable to save address. Check the details and try again.');
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setAddressError(body.error || 'Unable to save address. Check the details and try again.');
         return;
       }
       setAddressDialogOpen(false);
@@ -370,6 +392,10 @@ export default function AccountPage() {
 
   const deleteAccount = async () => {
     setDeleteError(null);
+    if (!deletePassword) {
+      setDeleteError('Please enter your password to confirm account deletion.');
+      return;
+    }
     setActionBusy(true);
     try {
       const response = await fetch('/api/account', {
@@ -378,7 +404,8 @@ export default function AccountPage() {
         body: JSON.stringify({ password: deletePassword, confirmation: 'DELETE' }),
       });
       if (!response.ok) {
-        setDeleteError('Unable to delete account. Check your password and try again.');
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setDeleteError(body.error || 'Unable to delete account. Check your password and try again.');
         return;
       }
       await signOut();
@@ -388,6 +415,50 @@ export default function AccountPage() {
     }
   };
 
+  const openSecurityModal = async (kind: 'mfa' | 'sessions') => {
+    setSecurityModal(kind);
+    if (kind === 'mfa') {
+      setSecurityLoading(false);
+      return;
+    }
+    setSecurityLoading(true);
+    setSecurityDetail('');
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
+        setSecurityDetail('Authentication service is not configured in this environment.');
+        return;
+      }
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !data.session) {
+        setSecurityDetail('No active browser session found.');
+      } else {
+        const expires = data.session.expires_at
+          ? new Date(data.session.expires_at * 1000).toLocaleString()
+          : 'Active';
+        setSecurityDetail(
+          `Signed in as ${data.session.user.email ?? displayUser.email}. Current session expires: ${expires}. Use Sign Out below to revoke this session.`
+        );
+      }
+    } finally {
+      setSecurityLoading(false);
+    }
+  };
+
+  const updateNotificationPreference = (key: keyof typeof notifPrefs, checked: boolean) => {
+    setNotifPrefs((prev) => {
+      const next = { ...prev, [key]: checked };
+      try {
+        window.localStorage.setItem('brielle-notification-prefs', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    setNotifSavedNotice(true);
+    window.setTimeout(() => setNotifSavedNotice(false), 2500);
+  };
+
   if (isConfigured && isLoading) {
     return (
       <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
@@ -395,6 +466,23 @@ export default function AccountPage() {
           <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
           <p className="text-neutral-400 mt-1">Checking your session...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (!isConfigured) {
+    return (
+      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
+          <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
+        </div>
+        <Card className="border-white/10 bg-[#0b0b0b]">
+          <CardContent className="p-6 space-y-3 text-sm text-neutral-300">
+            {authError && <p className="text-red-300">{authError}</p>}
+            <p>Customer authentication services are currently unavailable in this environment.</p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -410,72 +498,7 @@ export default function AccountPage() {
         </div>
 
         <Reveal variant="up">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">
-                {authMode === 'signin' ? 'Sign In' : authMode === 'register' ? 'Create Account' : 'Reset Password'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAuthSubmit} className="space-y-4">
-                {authMode === 'register' && (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="fullName">Full Name</Label>
-                      <Input id="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} required />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input id="phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                    </div>
-                  </>
-                )}
-
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-                </div>
-
-                {authMode !== 'reset' && (
-                  <div className="space-y-2">
-                    <Label htmlFor="password">Password</Label>
-                    <Input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} />
-                  </div>
-                )}
-
-                {authError && <p className="text-sm text-neutral-300">{authError}</p>}
-                {authNotice && <p className="text-sm text-neutral-300">{authNotice}</p>}
-
-                <Button type="submit" variant="lime" className="w-full" disabled={submitting}>
-                  {submitting
-                    ? 'Please wait...'
-                    : authMode === 'signin'
-                      ? 'Sign In'
-                      : authMode === 'register'
-                        ? 'Create Account'
-                        : 'Send Reset Link'}
-                </Button>
-
-                <div className="flex flex-wrap items-center gap-3 text-sm text-neutral-400">
-                  {authMode !== 'signin' && (
-                    <button type="button" className="underline-offset-4 hover:text-white hover:underline" onClick={() => { setAuthMode('signin'); setAuthError(null); setAuthNotice(null); }}>
-                      Sign in instead
-                    </button>
-                  )}
-                  {authMode !== 'register' && (
-                    <button type="button" className="underline-offset-4 hover:text-white hover:underline" onClick={() => { setAuthMode('register'); setAuthError(null); setAuthNotice(null); }}>
-                      Create an account
-                    </button>
-                  )}
-                  {authMode !== 'reset' && (
-                    <button type="button" className="underline-offset-4 hover:text-white hover:underline" onClick={() => { setAuthMode('reset'); setAuthError(null); setAuthNotice(null); }}>
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
         </Reveal>
       </div>
     );
@@ -538,14 +561,15 @@ export default function AccountPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    disabled={actionBusy}
                     onClick={editingProfile ? handleProfileSave : startEditingProfile}
                   >
                     <Edit className="h-4 w-4 mr-2" />
-                    {editingProfile ? 'Save Profile' : 'Edit Profile'}
+                    {editingProfile ? (actionBusy ? 'Saving...' : 'Save Profile') : 'Edit Profile'}
                   </Button>
                 )}
                 {!isConfigured && (
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" disabled title="Sign-in backend required">
                     <Edit className="h-4 w-4 mr-2" />
                     Edit Profile
                   </Button>
@@ -596,6 +620,7 @@ export default function AccountPage() {
                 </div>
               </div>
               {authError && <p className="text-sm text-neutral-300">{authError}</p>}
+              {authNotice && <p className="text-sm text-white">{authNotice}</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -655,6 +680,11 @@ export default function AccountPage() {
 
         <TabsContent value="orders" className="space-y-6 animate-rise">
           <OrderStatusSummary summary={summary} />
+          {orderNotice && (
+            <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs text-white">
+              {orderNotice}
+            </div>
+          )}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">Order History</CardTitle>
@@ -681,19 +711,21 @@ export default function AccountPage() {
                       {['pending', 'confirmed', 'processing', 'preparing'].includes(order.status) && (
                         <CancelOrderButton
                           orderId={order.orderNumber}
-                          onCancelled={() =>
+                          onCancelled={() => {
                             setOrders((current) =>
                               current.map((item) =>
                                 item.id === order.id ? { ...item, status: 'cancelled' } : item
                               )
-                            )
-                          }
+                            );
+                            setOrderNotice(`Order #${order.orderNumber} was cancelled.`);
+                            void refreshSummary().catch(() => undefined);
+                          }}
                         />
                       )}
                       <Button variant="ghost" size="icon" asChild>
-                        <a href={`/orders/${order.orderNumber}`}>
+                        <Link href={`/orders/${order.orderNumber}`} aria-label={`View order ${order.orderNumber}`}>
                           <ChevronRight className="h-5 w-5" />
-                        </a>
+                        </Link>
                       </Button>
                     </div>
                   </div>
@@ -712,24 +744,31 @@ export default function AccountPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {[
-                { label: 'Order Updates', description: 'Get notified about order status changes', enabled: true },
-                { label: 'Delivery Updates', description: 'Real-time delivery tracking notifications', enabled: true },
-                { label: 'Promotional Offers', description: 'Special deals and new product launches', enabled: false },
-                { label: 'Newsletter', description: 'Weekly wellness tips and recipes', enabled: true },
-              ].map((notification, i) => (
-                <div key={i} className="flex items-center justify-between">
+              {([
+                { key: 'orderUpdates', label: 'Order Updates', description: 'Get notified about order status changes' },
+                { key: 'deliveryUpdates', label: 'Delivery Updates', description: 'Real-time delivery tracking notifications' },
+                { key: 'promotionalOffers', label: 'Promotional Offers', description: 'Special deals and new product launches' },
+                { key: 'newsletter', label: 'Newsletter', description: 'Weekly wellness tips and recipes' },
+              ] as const).map((notification) => (
+                <div key={notification.key} className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">{notification.label}</p>
                     <p className="text-sm text-neutral-400">{notification.description}</p>
                   </div>
                   <input
                     type="checkbox"
-                    defaultChecked={notification.enabled}
+                    checked={notifPrefs[notification.key]}
+                    onChange={(e) => updateNotificationPreference(notification.key, e.target.checked)}
+                    aria-label={notification.label}
                     className="h-5 w-5 rounded border-white/15 text-white focus:ring-neutral-400"
                   />
                 </div>
               ))}
+              <p className="text-xs text-neutral-500">
+                {notifSavedNotice
+                  ? 'Notification preferences saved on this device.'
+                  : 'Preferences are stored locally on this device; email/SMS dispatch requires notification gateway integration.'}
+              </p>
             </CardContent>
           </Card>
 
@@ -745,11 +784,11 @@ export default function AccountPage() {
                 <Lock className="h-4 w-4" />
                 Change Password
               </Button>
-              <Button variant="outline" className="w-full justify-start gap-3">
+              <Button variant="outline" className="w-full justify-start gap-3" onClick={() => void openSecurityModal('mfa')}>
                 <Shield className="h-4 w-4" />
                 Two-Factor Authentication
               </Button>
-              <Button variant="outline" className="w-full justify-start gap-3">
+              <Button variant="outline" className="w-full justify-start gap-3" onClick={() => void openSecurityModal('sessions')}>
                 <User className="h-4 w-4" />
                 Manage Sessions
               </Button>
@@ -838,9 +877,15 @@ export default function AccountPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="deletePassword">Confirm with your password</Label>
-            <Input id="deletePassword" type="password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
-            {deleteError && <p className="text-sm text-neutral-300">{deleteError}</p>}
+            <PasswordField
+              id="deletePassword"
+              label="Confirm with your password"
+              value={deletePassword}
+              onChange={setDeletePassword}
+              autoComplete="current-password"
+              disabled={actionBusy}
+            />
+            {deleteError && <p className="text-sm text-red-300">{deleteError}</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
@@ -849,20 +894,83 @@ export default function AccountPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
-        <DialogContent>
+      <Dialog open={passwordDialogOpen} onOpenChange={(open) => { setPasswordDialogOpen(open); if (!open) { setPasswordError(null); setCurrentPassword(''); setNewPassword(''); setConfirmNewPassword(''); } }}>
+        <DialogContent className="border-white/10 bg-[#0b0b0b] text-white">
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
-            <DialogDescription>Enter a new password for your account.</DialogDescription>
+            <DialogDescription>
+              Confirm your current password and choose a strong new password. Other active sessions will be signed out.
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="newPassword">New Password</Label>
-            <Input id="newPassword" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} />
-            {passwordError && <p className="text-sm text-neutral-300">{passwordError}</p>}
+          <div className="space-y-4">
+            <PasswordField
+              id="currentPassword"
+              label="Current Password"
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              autoComplete="current-password"
+              disabled={passwordBusy}
+            />
+            <PasswordField
+              id="newPassword"
+              label="New Password"
+              value={newPassword}
+              onChange={setNewPassword}
+              autoComplete="new-password"
+              disabled={passwordBusy}
+              allowGenerate
+              onGenerate={(generated) => setConfirmNewPassword(generated)}
+              showStrength
+              showRequirements
+              strengthContext={{ email: user?.email, fullName: user?.name }}
+            />
+            <PasswordField
+              id="confirmNewPassword"
+              label="Confirm New Password"
+              value={confirmNewPassword}
+              onChange={setConfirmNewPassword}
+              autoComplete="new-password"
+              disabled={passwordBusy}
+            />
+            {confirmNewPassword.length > 0 && newPassword !== confirmNewPassword && (
+              <p className="text-xs text-red-300">Passwords do not match.</p>
+            )}
+            {passwordError && <p className="text-xs text-red-300">{passwordError}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
-            <Button variant="lime" onClick={() => void handlePasswordChange()}>Save Password</Button>
+            <Button variant="outline" disabled={passwordBusy} onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
+            <Button variant="lime" disabled={passwordBusy} onClick={() => void handlePasswordChange()}>
+              {passwordBusy ? 'Saving...' : 'Save Password'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={securityModal !== null} onOpenChange={(open) => !open && setSecurityModal(null)}>
+        <DialogContent className="border-white/10 bg-[#0b0b0b] text-white">
+          <DialogHeader>
+            <DialogTitle>
+              {securityModal === 'mfa' ? 'Two-Factor Authentication' : 'Manage Sessions'}
+            </DialogTitle>
+            {securityModal === 'sessions' && (
+              <DialogDescription>
+                {securityLoading ? 'Checking security status...' : securityDetail}
+              </DialogDescription>
+            )}
+            {securityModal === 'mfa' && (
+              <DialogDescription>
+                Protect your account with a 6-digit authenticator app code on sign-in.
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          {securityModal === 'mfa' && <MfaEnrollmentCard />}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSecurityModal(null)}>Close</Button>
+            {securityModal === 'sessions' && (
+              <Button variant="destructive" onClick={() => { setSecurityModal(null); void signOut(); }}>
+                Sign Out Current Session
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

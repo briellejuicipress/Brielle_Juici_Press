@@ -168,6 +168,7 @@ export default function ProductDetailPage() {
 
   const [quantity, setQuantity] = React.useState(1);
   const [added, setAdded] = React.useState(false);
+  const maxStock = product && product.stockQuantity > 0 ? product.stockQuantity : 99;
   const primaryImage = product.images[0];
 
   React.useEffect(() => {
@@ -379,7 +380,8 @@ export default function ProductDetailPage() {
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => setQuantity(quantity + 1)}
+                    onClick={() => setQuantity(Math.min(maxStock, quantity + 1))}
+                    disabled={quantity >= maxStock}
                     aria-label="Increase quantity"
                     className="border-white/10 text-white hover:bg-white/10"
                   >

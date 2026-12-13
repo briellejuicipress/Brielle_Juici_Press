@@ -29,8 +29,8 @@ export async function createLedgerEntry(input: CreateLedgerEntryInput): Promise<
   return id;
 }
 
-export async function deleteLedgerEntry(id: string, actorId: string): Promise<void> {
-  await callAnalyticsRpc<unknown>(
+export async function deleteLedgerEntry(id: string, actorId: string): Promise<boolean> {
+  const deleted = await callAnalyticsRpc<unknown>(
     'delete_financial_entry',
     {
       p_id: id,
@@ -38,4 +38,5 @@ export async function deleteLedgerEntry(id: string, actorId: string): Promise<vo
     },
     true
   );
+  return Boolean(deleted);
 }

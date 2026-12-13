@@ -99,7 +99,11 @@ export async function DELETE(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'products.delete' });
+    const auth = await authorizeApi({
+      permission: 'products.delete',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
 
     const parsed = deleteSchema.safeParse(await request.json());

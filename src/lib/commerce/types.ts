@@ -99,6 +99,7 @@ export interface OrderItemDetail {
 
 export interface CommerceOrder {
   id: string;
+  uuid?: string;
   orderNumber: string;
   customer: string;
   email: string;

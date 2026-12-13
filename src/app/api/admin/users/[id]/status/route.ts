@@ -18,7 +18,11 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   if (limited) return limited;
 
   try {
-    const auth = await authorizeApi({ permission: 'users.manage' });
+    const auth = await authorizeApi({
+      permission: 'users.manage',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
     if (!auth.ok) return auth.response;
 
     const parsed = statusSchema.safeParse(await request.json());

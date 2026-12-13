@@ -23,8 +23,10 @@ const KEY_PERMISSIONS: Readonly<Record<string, Permission>> = {
 
 function permissionForKey(key: string | null, prefix: string | null, reading: boolean): Permission {
   const target = key ?? prefix ?? '';
-  if (target.startsWith(ORDER_PREFIX)) return reading ? 'fulfil.read' : 'fulfil.update';
-  if (target === CONFIG_KEY) return 'settings.manage';
+  if (target.startsWith(ORDER_PREFIX) || target.startsWith('bjp_order_')) {
+    return reading ? 'fulfil.read' : 'fulfil.update';
+  }
+  if (target === CONFIG_KEY || target === 'bjp_config') return 'settings.manage';
   if (KEY_PERMISSIONS[target]) return KEY_PERMISSIONS[target]!;
   if (target.startsWith('brielle_all_orders') || target.startsWith('brielle:sales') || target.startsWith('brielle:expenses')) {
     return reading ? 'orders.read' : 'orders.update';
@@ -32,8 +34,15 @@ function permissionForKey(key: string | null, prefix: string | null, reading: bo
   return 'settings.manage';
 }
 
-async function denyUnless(permission: Permission): Promise<NextResponse | null> {
-  const auth = await authorizeApi({ permission });
+async function denyUnless(
+  permission: Permission,
+  requireRecentReauth = false
+): Promise<NextResponse | null> {
+  const auth = await authorizeApi({
+    permission,
+    requireOwner: true,
+    requireRecentReauth,
+  });
   return auth.ok ? null : auth.response;
 }
 
@@ -113,7 +122,7 @@ async function writeEntry(request: NextRequest): Promise<NextResponse> {
     const { key, value } = parsed.data;
     let denied: NextResponse | null;
 
-    if (key.startsWith(ORDER_PREFIX)) {
+    if (key.startsWith(ORDER_PREFIX) || key.startsWith('bjp_order_')) {
       const existing = await storeGet(key);
       if (existing.value === null) {
         const auth = await authorizeApi();
@@ -122,7 +131,10 @@ async function writeEntry(request: NextRequest): Promise<NextResponse> {
         denied = await denyUnless('fulfil.update');
       }
     } else {
-      denied = await denyUnless(permissionForKey(key, null, false));
+      denied = await denyUnless(
+        permissionForKey(key, null, false),
+        key === CONFIG_KEY || key === 'bjp_config'
+      );
     }
     if (denied) return denied;
 
@@ -163,8 +175,8 @@ export async function DELETE(request: NextRequest) {
     }
 
     const denied = key.startsWith(ORDER_PREFIX)
-      ? await denyUnless('fulfil.update')
-      : await denyUnless(permissionForKey(key, null, false));
+      ? await denyUnless('fulfil.update', true)
+      : await denyUnless(permissionForKey(key, null, false), true);
     if (denied) return denied;
 
     const ok = await storeDelete(key);

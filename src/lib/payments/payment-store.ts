@@ -245,10 +245,11 @@ export async function getAuthoritativeOrder(
   customerId: string | null
 ): Promise<AuthoritativeOrder | null> {
   const supabase = client();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
   let query = supabase
     .from('orders')
-    .select('id,order_number,customer_id,contact_email,contact_phone,total,currency,status,payment_status')
-    .eq('id', orderId);
+    .select('id,order_number,customer_id,contact_email,contact_phone,total,currency,status,payment_status');
+  query = isUuid ? query.eq('id', orderId) : query.eq('order_number', orderId);
   if (customerId) query = query.eq('customer_id', customerId);
 
   const { data, error } = await query.maybeSingle();
@@ -611,7 +612,29 @@ export async function createReconciliationFlag(input: {
   expected: Record<string, unknown>;
   actual: Record<string, unknown>;
   detail: string;
-}): Promise<void> {
+}): Promise<boolean> {
+  const { data: existing } = await client()
+    .from('payment_reconciliation_flags')
+    .select('id')
+    .eq('reference', input.reference)
+    .eq('flag_type', input.flagType)
+    .eq('status', 'open')
+    .maybeSingle();
+
+  if (existing && typeof (existing as { id?: unknown }).id === 'number') {
+    const { error } = await client()
+      .from('payment_reconciliation_flags')
+      .update({
+        severity: input.severity,
+        expected: input.expected,
+        actual: input.actual,
+        detail: input.detail,
+      })
+      .eq('id', (existing as { id: number }).id);
+    if (error) throw new PaymentError('AUDIT_WRITE_FAILED', 'Unable to update reconciliation flag', 503);
+    return false;
+  }
+
   const { error } = await client().from('payment_reconciliation_flags').insert({
     reference: input.reference,
     order_id: input.orderId,
@@ -625,6 +648,34 @@ export async function createReconciliationFlag(input: {
   });
 
   if (error) throw new PaymentError('AUDIT_WRITE_FAILED', 'Unable to create reconciliation flag', 503);
+  return true;
+}
+
+export async function resolveReconciliationFlag(
+  id: number,
+  status: 'resolved' | 'dismissed'
+): Promise<ReconciliationFlagRecord | null> {
+  const { data, error } = await client()
+    .from('payment_reconciliation_flags')
+    .update({ status })
+    .eq('id', id)
+    .select('id,reference,order_id,flag_type,severity,detail,status,created_at')
+    .maybeSingle();
+
+  if (error) throw new PaymentError('DATABASE_UNAVAILABLE', 'Unable to update reconciliation flag', 503);
+  if (!data) return null;
+
+  const row = data as Record<string, unknown>;
+  return {
+    id: numeric(row.id),
+    reference: typeof row.reference === 'string' ? row.reference : null,
+    orderId: typeof row.order_id === 'string' ? row.order_id : null,
+    flagType: String(row.flag_type ?? ''),
+    severity: row.severity === 'high' || row.severity === 'medium' ? row.severity : 'low',
+    detail: typeof row.detail === 'string' ? row.detail : null,
+    status: String(row.status ?? status),
+    createdAt: String(row.created_at ?? ''),
+  };
 }
 
 export interface ReconciliationFlagRecord {

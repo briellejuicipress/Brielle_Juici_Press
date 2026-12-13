@@ -31,6 +31,12 @@ export interface VerifyPaymentResult {
   providerStatus: string | null;
   reason: string | null;
   mode: 'test' | 'live' | null;
+  displayText: string | null;
+  channel: string | null;
+  amountPesewas: number;
+  currency: string;
+  paidAt: string | null;
+  updatedAt: string | null;
 }
 
 function toStoredStatus(status: PaymentStatus | null, fallback: PaymentRecord['status']): PaymentRecord['status'] {
@@ -113,6 +119,12 @@ export async function verifyPayment(options: VerifyPaymentOptions): Promise<Veri
       providerStatus: String(providerTransaction.status ?? ''),
       reason: 'ALREADY_SETTLED',
       mode,
+      displayText: payment.displayText,
+      channel: payment.channel,
+      amountPesewas: payment.amountPesewas,
+      currency: payment.currency,
+      paidAt: payment.paidAt,
+      updatedAt: payment.updatedAt,
     };
   }
 
@@ -142,6 +154,12 @@ export async function verifyPayment(options: VerifyPaymentOptions): Promise<Veri
           providerStatus: String(providerTransaction.status),
           reason: outcome.reason,
           mode,
+          displayText: payment.displayText,
+          channel: payment.channel,
+          amountPesewas: payment.amountPesewas,
+          currency: payment.currency,
+          paidAt: payment.paidAt,
+          updatedAt: new Date().toISOString(),
         };
       }
     }
@@ -185,6 +203,12 @@ export async function verifyPayment(options: VerifyPaymentOptions): Promise<Veri
       providerStatus: String(providerTransaction.status ?? ''),
       reason: outcome.reason,
       mode,
+      displayText: payment.displayText,
+      channel: payment.channel,
+      amountPesewas: payment.amountPesewas,
+      currency: payment.currency,
+      paidAt: payment.paidAt,
+      updatedAt: payment.updatedAt,
     };
   }
 
@@ -211,5 +235,11 @@ export async function verifyPayment(options: VerifyPaymentOptions): Promise<Veri
     providerStatus: outcome.providerStatus,
     reason: transition.stale ? 'STALE_EVENT_IGNORED' : null,
     mode,
+    displayText: payment.displayText,
+    channel: payment.channel,
+    amountPesewas: payment.amountPesewas,
+    currency: payment.currency,
+    paidAt: outcome.paidAt ?? payment.paidAt,
+    updatedAt: new Date().toISOString(),
   };
 }

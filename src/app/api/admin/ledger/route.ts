@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   const limited = await rateLimit(request, 'admin:ledger:write', 20, 60_000);
   if (limited) return secure(limited);
 
-  const auth = await authorizeApi({ permission: 'ledger.manage' });
+  const auth = await authorizeApi({ permission: 'ledger.manage', requireOwner: true, requireRecentReauth: true });
   if (!auth.ok) return secure(auth.response);
   if (!hasPermission(auth.context.roles, 'ledger.manage')) {
     return json({ error: 'Insufficient permissions' }, 403);
@@ -76,7 +76,7 @@ export async function DELETE(request: NextRequest) {
   const limited = await rateLimit(request, 'admin:ledger:write', 20, 60_000);
   if (limited) return secure(limited);
 
-  const auth = await authorizeApi({ permission: 'ledger.manage' });
+  const auth = await authorizeApi({ permission: 'ledger.manage', requireOwner: true, requireRecentReauth: true });
   if (!auth.ok) return secure(auth.response);
   if (!hasPermission(auth.context.roles, 'ledger.manage')) {
     return json({ error: 'Insufficient permissions' }, 403);
@@ -86,7 +86,10 @@ export async function DELETE(request: NextRequest) {
   if (!parsed.success) return json({ error: 'Invalid ledger entry id' }, 400);
 
   try {
-    await deleteLedgerEntry(parsed.data.id, auth.context.user.id);
+    const deleted = await deleteLedgerEntry(parsed.data.id, auth.context.user.id);
+    if (!deleted) {
+      return json({ error: 'Automatic order/payment ledger entries cannot be deleted' }, 409);
+    }
     return json({ success: true });
   } catch {
     return json({ error: 'Unable to delete ledger entry' }, 500);

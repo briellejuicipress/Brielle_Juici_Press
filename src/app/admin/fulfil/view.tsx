@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -163,6 +164,7 @@ export default function AdminFulfilPage() {
   const [savingSettings, setSavingSettings] = React.useState(false);
   const [settingsMsg, setSettingsMsg] = React.useState<{ text: string; ok: boolean } | null>(null);
   const [saveMsgOrderId, setSaveMsgOrderId] = React.useState<string | null>(null);
+  const [orderError, setOrderError] = React.useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -273,15 +275,17 @@ export default function AdminFulfilPage() {
   }
 
   async function updateStatus(order: OrderRecord, newStatus: string) {
+    setOrderError(null);
     const prev = order.status;
-    order.status = newStatus;
-    const ok = await storageSet(ORDER_PREFIX + order.id, JSON.stringify(order));
+    const updated = { ...order, status: newStatus };
+    const ok = await storageSet(ORDER_PREFIX + order.id, JSON.stringify(updated));
     if (ok) {
-      setOrders((list) => list.map((o) => (o.id === order.id ? order : o)));
+      setOrders((list) => list.map((o) => (o.id === order.id ? updated : o)));
       setSaveMsgOrderId(order.id);
       setTimeout(() => setSaveMsgOrderId(null), 2000);
     } else {
       order.status = prev;
+      setOrderError("Couldn't update order status. You may lack fulfilment permissions.");
     }
   }
 
@@ -310,7 +314,8 @@ export default function AdminFulfilPage() {
 
   function exportCSV() {
     const headers = ['Reference','Placed','Type','Name/Business','Contact Person','Business Type','Phone','Items','Total (GHS)','Fulfillment','Address','Frequency','Needed By','Payment','Status','Custom Request','Purpose','Est. Qty','Notes'];
-    const rows = orders.map((o) => [
+    const targetOrders = filteredOrders();
+    const rows = targetOrders.map((o) => [
       o.id,
       formatDateTime(o.createdAt),
       o.orderType,
@@ -463,7 +468,8 @@ export default function AdminFulfilPage() {
   ];
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pb-8 bg-[#050508] text-white">
+    <AdminPageShell placeholder="Search name, phone or reference..." onSearch={setSearch}>
+      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Fulfil orders</h1>
@@ -480,6 +486,7 @@ export default function AdminFulfilPage() {
           </Button>
         </div>
       </div>
+      {orderError && <p className="text-xs text-red-300">{orderError}</p>}
 
       <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -563,7 +570,7 @@ export default function AdminFulfilPage() {
                     Save settings
                   </Button>
                   {settingsMsg && (
-                    <p className={cn('text-sm font-semibold', settingsMsg.ok ? 'text-white' : 'text-white')}>{settingsMsg.text}</p>
+                    <p className={cn('text-sm font-semibold', settingsMsg.ok ? 'text-white' : 'text-red-300')}>{settingsMsg.text}</p>
                   )}
                   <p className="text-xs text-neutral-400">Orders placed on the customer order form use these prices and tiers instantly.</p>
                 </div>
@@ -624,6 +631,7 @@ export default function AdminFulfilPage() {
             </CardContent>
           </Card>
       </>
-    </div>
+      </main>
+    </AdminPageShell>
   );
 }

@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Trash2, Loader2 } from 'lucide-react';
+import { Trash2, Loader2, Download } from 'lucide-react';
+import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,13 +55,19 @@ const RANGE_LABELS: Record<string, string> = {
   year: 'This year',
 };
 
-const RANGE_PRESETS: Record<string, string> = {
-  all: '90d',
-  week: '7d',
-  month: '30d',
-  quarter: '90d',
-  year: '365d',
-};
+function buildLedgerQuery(rangeKey: string): string {
+  if (rangeKey === 'all') return 'preset=all';
+  if (rangeKey === 'week') return 'preset=7d';
+  if (rangeKey === 'month') return 'preset=30d';
+  if (rangeKey === 'quarter') return 'preset=90d';
+  if (rangeKey === 'year') {
+    const now = new Date();
+    const from = `${now.getFullYear()}-01-01`;
+    const to = now.toISOString().slice(0, 10);
+    return `preset=custom&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  }
+  return 'preset=30d';
+}
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -325,7 +332,10 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
 export default function AdminLedgerPage() {
   const [dateRange, setDateRange] = React.useState('month');
   const [activeTab, setActiveTab] = React.useState('overview');
+  const [searchQuery, setSearchQuery] = React.useState('');
   const [mutationError, setMutationError] = React.useState<string | null>(null);
+  const [savingEntry, setSavingEntry] = React.useState(false);
+  const [clearingAll, setClearingAll] = React.useState(false);
 
   const [saleForm, setSaleForm] = React.useState<{
     date: string;
@@ -362,7 +372,7 @@ export default function AdminLedgerPage() {
     error: fetchError,
     loading,
     refresh,
-  } = useAnalyticsData<LedgerResponse>(`/api/admin/analytics/ledger?preset=${RANGE_PRESETS[dateRange] ?? '30d'}`);
+  } = useAnalyticsData<LedgerResponse>(`/api/admin/analytics/ledger?${buildLedgerQuery(dateRange)}`, [dateRange]);
 
   const entries = data?.entries ?? data?.items ?? [];
   const kpis: NonNullable<LedgerResponse['kpis']> = data?.kpis ?? {};
@@ -379,8 +389,13 @@ export default function AdminLedgerPage() {
   const filteredSales = rangeStartStr ? sales.filter((s) => s.date.slice(0, 10) >= rangeStartStr) : sales;
   const filteredExpenses = rangeStartStr ? expenses.filter((e) => e.date.slice(0, 10) >= rangeStartStr) : expenses;
 
-  const sortedSales = [...sales].sort((a, b) => b.date.localeCompare(a.date));
-  const sortedExpenses = [...expenses].sort((a, b) => b.date.localeCompare(a.date));
+  const q = searchQuery.trim().toLowerCase();
+  const sortedSales = [...sales]
+    .filter((s) => !q || `${s.flavor} ${s.channel} ${s.buyer} ${s.date}`.toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const sortedExpenses = [...expenses]
+    .filter((e) => !q || `${e.category} ${e.description} ${e.date}`.toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   const derivedRevenue = filteredSales.reduce((sum, s) => sum + toNumber(s.total), 0);
   const derivedExpenses = filteredExpenses.reduce((sum, e) => sum + toNumber(e.amount), 0);
@@ -422,18 +437,24 @@ export default function AdminLedgerPage() {
     amount: number;
     reference?: string;
     occurredAt?: string;
-  }) {
+  }): Promise<boolean> {
     setMutationError(null);
+    setSavingEntry(true);
     try {
       const response = await fetch('/api/admin/ledger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error('Unable to save ledger entry');
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'Unable to save ledger entry');
       refresh();
-    } catch {
-      setMutationError('We could not save this entry. Please try again.');
+      return true;
+    } catch (err) {
+      setMutationError(err instanceof Error ? err.message : 'We could not save this entry. Please try again.');
+      return false;
+    } finally {
+      setSavingEntry(false);
     }
   }
 
@@ -449,13 +470,16 @@ export default function AdminLedgerPage() {
     });
   }
 
-  function handleAddSale(e: React.FormEvent) {
+  async function handleAddSale(e: React.FormEvent) {
     e.preventDefault();
     const qty = Number(saleForm.quantity) || 0;
     const price = Number(saleForm.unitPrice) || 0;
-    if (qty <= 0 || price <= 0) return;
+    if (qty <= 0 || price <= 0) {
+      setMutationError('Quantity and unit price must be greater than 0.');
+      return;
+    }
     const total = qty * price;
-    postLedger({
+    const ok = await postLedger({
       type: 'sale',
       category: saleForm.flavor,
       description: `${saleForm.size} ml ${saleForm.flavor}`,
@@ -463,77 +487,133 @@ export default function AdminLedgerPage() {
       reference: saleForm.buyer.trim() || saleForm.channel,
       occurredAt: saleForm.date,
     });
-    setSaleForm({
-      date: todayISO(),
-      flavor: FLAVORS[0].name,
-      size: 250,
-      quantity: 1,
-      unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
-      channel: CHANNELS[0],
-      buyer: '',
-    });
+    if (ok) {
+      setSaleForm({
+        date: todayISO(),
+        flavor: FLAVORS[0].name,
+        size: 250,
+        quantity: 1,
+        unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
+        channel: CHANNELS[0],
+        buyer: '',
+      });
+    }
   }
 
-  function handleAddExpense(e: React.FormEvent) {
+  async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(expenseForm.amount) || 0;
-    if (amount <= 0) return;
-    postLedger({
+    if (amount <= 0) {
+      setMutationError('Expense amount must be greater than 0.');
+      return;
+    }
+    const ok = await postLedger({
       type: 'expense',
       category: expenseForm.category,
-      description: expenseForm.description.trim(),
+      description: expenseForm.description.trim() || expenseForm.category,
       amount,
       occurredAt: expenseForm.date,
     });
-    setExpenseForm({ date: todayISO(), category: EXPENSE_CATEGORIES[0], description: '', amount: '' });
+    if (ok) {
+      setExpenseForm({ date: todayISO(), category: EXPENSE_CATEGORIES[0], description: '', amount: '' });
+    }
   }
 
-  async function deleteById(id: string) {
-    if (!id) return;
+  async function deleteById(id: string): Promise<'deleted' | 'protected' | 'rate_limited' | 'error'> {
+    if (!id) return 'error';
     setMutationError(null);
     try {
       const response = await fetch(`/api/admin/ledger?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Unable to delete ledger entry');
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (response.status === 429) {
+        setMutationError('Rate limit reached while deleting entries. Wait a minute and try again.');
+        return 'rate_limited';
+      }
+      if (response.status === 409) {
+        setMutationError(data.error || 'Automatic order/payment ledger entries cannot be deleted.');
+        return 'protected';
+      }
+      if (!response.ok) throw new Error(data.error || 'Unable to delete ledger entry');
       refresh();
-    } catch {
-      setMutationError('We could not delete this entry. Please try again.');
+      return 'deleted';
+    } catch (err) {
+      setMutationError(err instanceof Error ? err.message : 'We could not delete this entry. Please try again.');
+      return 'error';
     }
   }
 
   async function handleClearAll() {
-    if (!window.confirm("Delete all sales and expense records? This can't be undone.")) return;
-    for (const entry of entries) {
-      await deleteById(String(entry.id ?? ''));
+    const manualCandidates = entries.filter((entry) => Boolean(entry.id));
+    if (manualCandidates.length === 0) return;
+    if (manualCandidates.length > 20) {
+      setMutationError('Bulk clear is limited to 20 entries per minute to protect financial audit limits.');
+      return;
     }
+    if (!window.confirm('Delete manual sales and expense entries? Automatic order payments remain protected.')) return;
+    setClearingAll(true);
+    try {
+      for (const entry of manualCandidates) {
+        const outcome = await deleteById(String(entry.id ?? ''));
+        if (outcome === 'rate_limited' || outcome === 'error') break;
+      }
+    } finally {
+      setClearingAll(false);
+    }
+  }
+
+  function exportLedgerCsv() {
+    const header = ['Type', 'Date', 'Category', 'Description', 'Reference', 'Amount (GHS)'];
+    const rows = [
+      ...sortedSales.map((s) => ['Sale', s.date.slice(0, 10), s.flavor, `${s.size}ml`, s.channel, s.total.toFixed(2)]),
+      ...sortedExpenses.map((e) => ['Expense', e.date.slice(0, 10), e.category, e.description, '', e.amount.toFixed(2)]),
+    ];
+    const csv = [header, ...rows]
+      .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `brielle-ledger-${dateRange}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-white" />
-      </div>
+      <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-white" />
+        </div>
+      </AdminPageShell>
     );
   }
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pb-8 bg-[#050508] text-white">
+    <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
+      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Ledger</h1>
           <p className="text-neutral-400 mt-1">Sales and expenses ledger</p>
         </div>
-        <Select value={dateRange} onValueChange={setDateRange}>
-          <SelectTrigger className="w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All time</SelectItem>
-            <SelectItem value="week">This week</SelectItem>
-            <SelectItem value="month">This month</SelectItem>
-            <SelectItem value="quarter">This quarter</SelectItem>
-            <SelectItem value="year">This year</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={exportLedgerCsv}>
+            <Download className="h-4 w-4 mr-2" />
+            Export CSV
+          </Button>
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All time</SelectItem>
+              <SelectItem value="week">This week</SelectItem>
+              <SelectItem value="month">This month</SelectItem>
+              <SelectItem value="quarter">This quarter</SelectItem>
+              <SelectItem value="year">This year</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {error && <p className="text-xs text-neutral-400">{error}</p>}
@@ -726,8 +806,8 @@ export default function AdminLedgerPage() {
                     {formatCurrency((Number(saleForm.quantity) || 0) * (Number(saleForm.unitPrice) || 0))}
                   </span>
                 </div>
-                <Button type="submit" variant="lime" className="w-full">
-                  Add sale
+                <Button type="submit" variant="lime" className="w-full" disabled={savingEntry}>
+                  {savingEntry ? 'Saving...' : 'Add sale'}
                 </Button>
               </form>
             </CardContent>
@@ -833,8 +913,8 @@ export default function AdminLedgerPage() {
                     required
                   />
                 </Field>
-                <Button type="submit" variant="lime" className="w-full">
-                  Add expense
+                <Button type="submit" variant="lime" className="w-full" disabled={savingEntry}>
+                  {savingEntry ? 'Saving...' : 'Add expense'}
                 </Button>
               </form>
             </CardContent>
@@ -890,10 +970,17 @@ export default function AdminLedgerPage() {
       )}
 
       <div className="flex items-center justify-center">
-        <Button variant="ghost" size="sm" onClick={handleClearAll} className="text-xs text-neutral-500 hover:text-white">
-          Clear all data
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={clearingAll || entries.length === 0}
+          onClick={() => void handleClearAll()}
+          className="text-xs text-neutral-500 hover:text-white"
+        >
+          {clearingAll ? 'Clearing...' : 'Clear manual entries'}
         </Button>
       </div>
-    </div>
+      </main>
+    </AdminPageShell>
   );
 }

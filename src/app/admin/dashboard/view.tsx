@@ -4,6 +4,8 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import {
   Leaf, ShoppingCart, Users, DollarSign, Package, TrendingUp, ArrowUpRight, ArrowRight, MoreVertical, AlertCircle, Star, ChevronRight, Plus, Crown, Zap, BarChart2, ShieldCheck } from 'lucide-react';
 import {
@@ -168,6 +170,7 @@ export default function AdminDashboardPage() {
   const [thresholdDraft, setThresholdDraft] = React.useState<string | null>(null);
   const [savingSettings, setSavingSettings] = React.useState(false);
   const [settingsMessage, setSettingsMessage] = React.useState<string | null>(null);
+  const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
 
   const { data: overview, error, loading } = useAnalyticsData<Overview>(
     `/api/admin/analytics/overview?preset=${encodeURIComponent(preset)}`,
@@ -236,7 +239,12 @@ export default function AdminDashboardPage() {
           }),
         }),
       });
-      if (!response.ok) throw new Error('Unable to save settings');
+      const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (isReauthRequiredResponse(response.status, body)) {
+        promptReauth('save delivery fee settings', handleSaveQuickSettings);
+        return;
+      }
+      if (!response.ok) throw new Error(body.error || 'Unable to save settings');
       setSettingsMessage('Delivery rates updated.');
       refreshConfig();
     } catch {
@@ -1014,6 +1022,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         </main>
+        <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );
 }

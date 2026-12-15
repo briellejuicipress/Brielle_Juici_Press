@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import {
   campaignInputSchema,
@@ -167,4 +169,25 @@ test('payment transitions and strict delivery boundary stay consistent across cl
     }),
     false
   );
+});
+
+test('all reauth-protected admin mutation views mount AdminReauthDialog and handle REAUTH_REQUIRED', () => {
+  const guardedViews = [
+    'src/app/admin/customers/view.tsx',
+    'src/app/admin/dashboard/view.tsx',
+    'src/app/admin/ledger/view.tsx',
+    'src/app/admin/payments/view.tsx',
+    'src/app/admin/products/view.tsx',
+    'src/app/admin/settings/view.tsx',
+  ];
+
+  for (const relPath of guardedViews) {
+    const source = readFileSync(resolve(process.cwd(), relPath), 'utf8');
+    assert.match(source, /<AdminReauthDialog/, `${relPath} must mount <AdminReauthDialog />`);
+    assert.match(
+      source,
+      /REAUTH_REQUIRED|isReauthRequiredResponse/,
+      `${relPath} must handle REAUTH_REQUIRED responses`
+    );
+  }
 });

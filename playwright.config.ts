@@ -114,9 +114,11 @@ export default defineConfig({
     stderr: 'pipe',
     env: {
       ...process.env,
+      NEXT_DIST_DIR: '.next-e2e',
       NEXT_PUBLIC_SUPABASE_URL: supabaseStubURL,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'e2e-local-supabase-anon-key-000000',
       SUPABASE_SERVICE_ROLE_KEY: 'e2e-local-supabase-service-role-key-000000',
+      APP_OWNER_USER_ID: '',
       PAYSTACK_MODE: 'test',
       PAYSTACK_ALLOW_LIVE: 'false',
     } as Record<string, string>,

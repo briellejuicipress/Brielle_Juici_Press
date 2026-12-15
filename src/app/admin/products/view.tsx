@@ -3,6 +3,8 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import type { CatalogProduct, ProductInput } from '@/lib/commerce/types';
 import {
@@ -68,6 +70,7 @@ export default function ProductsManagementPage() {
   const [isSaving, setIsSaving] = React.useState(false);
   const [notification, setNotification] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
+  const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
 
   const showNotification = React.useCallback((message: string) => {
     setNotification(message);
@@ -306,8 +309,7 @@ export default function ProductsManagementPage() {
     }
   };
 
-  const handleDelete = async (product: CatalogProduct) => {
-    if (!product.id || !window.confirm(`Remove ${product.name}?`)) return;
+  const executeDeleteProduct = async (product: CatalogProduct) => {
     try {
       const response = await fetch(`/api/products/${encodeURIComponent(product.id)}`, {
         method: 'DELETE',
@@ -316,7 +318,12 @@ export default function ProductsManagementPage() {
         success?: boolean;
         archived?: boolean;
         error?: string;
+        code?: string;
       };
+      if (isReauthRequiredResponse(response.status, data)) {
+        promptReauth(`remove product ${product.name}`, () => executeDeleteProduct(product));
+        return;
+      }
       if (!response.ok || !data.success) throw new Error(data.error ?? 'Unable to remove product');
       setProducts((current) => current.filter((item) => item.id !== product.id));
       if (selectedProduct.id === product.id) setSelectedProduct(EMPTY_PRODUCT);
@@ -324,6 +331,11 @@ export default function ProductsManagementPage() {
     } catch (error) {
       showNotification(error instanceof Error ? error.message : 'Unable to remove product');
     }
+  };
+
+  const handleDelete = async (product: CatalogProduct) => {
+    if (!product.id || !window.confirm(`Remove ${product.name}?`)) return;
+    await executeDeleteProduct(product);
   };
 
   const categories = React.useMemo(() => {
@@ -1088,6 +1100,7 @@ export default function ProductsManagementPage() {
           {notification}
         </div>
       )}
+      <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );
 }

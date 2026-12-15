@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import {
   Dialog,
   DialogContent,
@@ -79,6 +81,7 @@ export default function AdminCustomersPage() {
   const [actionBusy, setActionBusy] = React.useState(false);
   const [actionNotice, setActionNotice] = React.useState<string | null>(null);
   const [userAccessMap, setUserAccessMap] = React.useState<Record<string, UserAccessEntry>>({});
+  const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
 
   const { data, error, loading, refresh } = useAnalyticsData<CustomersResponse>('/api/admin/analytics/customers?preset=7d');
 
@@ -140,20 +143,30 @@ export default function AdminCustomersPage() {
     setActionBusy(true);
     setActionNotice(null);
     try {
+      const isOwnerAccount = editRole === 'admin' || editRole === 'super_admin';
       const [roleRes, statusRes] = await Promise.all([
-        fetch(`/api/admin/users/${encodeURIComponent(selectedCustomer.id)}/role`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: editRole }),
-        }),
+        isOwnerAccount
+          ? Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+          : fetch(`/api/admin/users/${encodeURIComponent(selectedCustomer.id)}/role`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role: editRole }),
+            }),
         fetch(`/api/admin/users/${encodeURIComponent(selectedCustomer.id)}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: editStatus }),
         }),
       ]);
-      const roleData = (await roleRes.json().catch(() => ({}))) as { error?: string };
-      const statusData = (await statusRes.json().catch(() => ({}))) as { error?: string };
+      const roleData = (await roleRes.json().catch(() => ({}))) as { error?: string; code?: string };
+      const statusData = (await statusRes.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (
+        isReauthRequiredResponse(roleRes.status, roleData) ||
+        isReauthRequiredResponse(statusRes.status, statusData)
+      ) {
+        promptReauth('update customer access and status', handleSaveCustomerAccess);
+        return;
+      }
       if (!roleRes.ok && !statusRes.ok) {
         throw new Error(roleData.error || statusData.error || 'Unable to update account');
       }
@@ -394,16 +407,21 @@ export default function AdminCustomersPage() {
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label className="text-neutral-400">Role</label>
-                        <select
-                          value={editRole}
-                          onChange={(e) => setEditRole(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
-                        >
-                          <option value="customer">Customer</option>
-                          <option value="staff">Staff</option>
-                          <option value="manager">Manager</option>
-                          <option value="admin">Admin</option>
-                        </select>
+                        {editRole === 'admin' || editRole === 'super_admin' ? (
+                          <div className="h-9 rounded-lg border border-white/15 bg-white/5 px-2.5 flex items-center text-xs font-semibold text-white">
+                            Single Owner
+                          </div>
+                        ) : (
+                          <select
+                            value={editRole}
+                            onChange={(e) => setEditRole(e.target.value)}
+                            className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
+                          >
+                            <option value="customer">Customer</option>
+                            <option value="staff">Staff</option>
+                            <option value="manager">Manager</option>
+                          </select>
+                        )}
                       </div>
                       <div className="space-y-1">
                         <label className="text-neutral-400">Status</label>
@@ -434,6 +452,7 @@ export default function AdminCustomersPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );
 }

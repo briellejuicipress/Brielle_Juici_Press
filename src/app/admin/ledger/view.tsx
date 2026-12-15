@@ -4,6 +4,8 @@ import * as React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Trash2, Loader2, Download } from 'lucide-react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -336,6 +338,7 @@ export default function AdminLedgerPage() {
   const [mutationError, setMutationError] = React.useState<string | null>(null);
   const [savingEntry, setSavingEntry] = React.useState(false);
   const [clearingAll, setClearingAll] = React.useState(false);
+  const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
 
   const [saleForm, setSaleForm] = React.useState<{
     date: string;
@@ -430,14 +433,17 @@ export default function AdminLedgerPage() {
   const hasAnyData = entries.length > 0;
   const error = mutationError ?? fetchError;
 
-  async function postLedger(payload: {
-    type: string;
-    category: string;
-    description: string;
-    amount: number;
-    reference?: string;
-    occurredAt?: string;
-  }): Promise<boolean> {
+  async function postLedger(
+    payload: {
+      type: string;
+      category: string;
+      description: string;
+      amount: number;
+      reference?: string;
+      occurredAt?: string;
+    },
+    onSuccess?: () => void
+  ): Promise<boolean> {
     setMutationError(null);
     setSavingEntry(true);
     try {
@@ -446,8 +452,13 @@ export default function AdminLedgerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (isReauthRequiredResponse(response.status, data)) {
+        promptReauth('save a financial ledger entry', () => postLedger(payload, onSuccess));
+        return false;
+      }
       if (!response.ok) throw new Error(data.error || 'Unable to save ledger entry');
+      onSuccess?.();
       refresh();
       return true;
     } catch (err) {
@@ -479,25 +490,27 @@ export default function AdminLedgerPage() {
       return;
     }
     const total = qty * price;
-    const ok = await postLedger({
-      type: 'sale',
-      category: saleForm.flavor,
-      description: `${saleForm.size} ml ${saleForm.flavor}`,
-      amount: total,
-      reference: saleForm.buyer.trim() || saleForm.channel,
-      occurredAt: saleForm.date,
-    });
-    if (ok) {
-      setSaleForm({
-        date: todayISO(),
-        flavor: FLAVORS[0].name,
-        size: 250,
-        quantity: 1,
-        unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
-        channel: CHANNELS[0],
-        buyer: '',
-      });
-    }
+    await postLedger(
+      {
+        type: 'sale',
+        category: saleForm.flavor,
+        description: `${saleForm.size} ml ${saleForm.flavor}`,
+        amount: total,
+        reference: saleForm.buyer.trim() || saleForm.channel,
+        occurredAt: saleForm.date,
+      },
+      () => {
+        setSaleForm({
+          date: todayISO(),
+          flavor: FLAVORS[0].name,
+          size: 250,
+          quantity: 1,
+          unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
+          channel: CHANNELS[0],
+          buyer: '',
+        });
+      }
+    );
   }
 
   async function handleAddExpense(e: React.FormEvent) {
@@ -507,24 +520,35 @@ export default function AdminLedgerPage() {
       setMutationError('Expense amount must be greater than 0.');
       return;
     }
-    const ok = await postLedger({
-      type: 'expense',
-      category: expenseForm.category,
-      description: expenseForm.description.trim() || expenseForm.category,
-      amount,
-      occurredAt: expenseForm.date,
-    });
-    if (ok) {
-      setExpenseForm({ date: todayISO(), category: EXPENSE_CATEGORIES[0], description: '', amount: '' });
-    }
+    await postLedger(
+      {
+        type: 'expense',
+        category: expenseForm.category,
+        description: expenseForm.description.trim() || expenseForm.category,
+        amount,
+        occurredAt: expenseForm.date,
+      },
+      () => {
+        setExpenseForm({ date: todayISO(), category: EXPENSE_CATEGORIES[0], description: '', amount: '' });
+      }
+    );
   }
 
-  async function deleteById(id: string): Promise<'deleted' | 'protected' | 'rate_limited' | 'error'> {
+  async function deleteById(
+    id: string,
+    promptIfNeeded = true
+  ): Promise<'deleted' | 'protected' | 'rate_limited' | 'reauth' | 'error'> {
     if (!id) return 'error';
     setMutationError(null);
     try {
       const response = await fetch(`/api/admin/ledger?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (isReauthRequiredResponse(response.status, data)) {
+        if (promptIfNeeded) {
+          promptReauth('delete a manual ledger entry', () => deleteById(id, true));
+        }
+        return 'reauth';
+      }
       if (response.status === 429) {
         setMutationError('Rate limit reached while deleting entries. Wait a minute and try again.');
         return 'rate_limited';
@@ -542,6 +566,22 @@ export default function AdminLedgerPage() {
     }
   }
 
+  async function executeClearAll(candidates: typeof entries) {
+    setClearingAll(true);
+    try {
+      for (const entry of candidates) {
+        const outcome = await deleteById(String(entry.id ?? ''), false);
+        if (outcome === 'reauth') {
+          promptReauth('delete manual ledger entries', () => executeClearAll(candidates));
+          break;
+        }
+        if (outcome === 'rate_limited' || outcome === 'error') break;
+      }
+    } finally {
+      setClearingAll(false);
+    }
+  }
+
   async function handleClearAll() {
     const manualCandidates = entries.filter((entry) => Boolean(entry.id));
     if (manualCandidates.length === 0) return;
@@ -550,15 +590,7 @@ export default function AdminLedgerPage() {
       return;
     }
     if (!window.confirm('Delete manual sales and expense entries? Automatic order payments remain protected.')) return;
-    setClearingAll(true);
-    try {
-      for (const entry of manualCandidates) {
-        const outcome = await deleteById(String(entry.id ?? ''));
-        if (outcome === 'rate_limited' || outcome === 'error') break;
-      }
-    } finally {
-      setClearingAll(false);
-    }
+    await executeClearAll(manualCandidates);
   }
 
   function exportLedgerCsv() {
@@ -981,6 +1013,7 @@ export default function AdminLedgerPage() {
         </Button>
       </div>
       </main>
+      <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );
 }

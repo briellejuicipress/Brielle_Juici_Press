@@ -154,9 +154,19 @@ function generateOrderId() {
 
 export default function OrderPage() {
   const { user } = useAuth();
-  const [today] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [today, setToday] = React.useState('');
   const [config, setConfig] = React.useState<Config>(defaultConfig());
-  const [storageWarning] = React.useState(!storageAvailableFlag);
+  const [storageWarning, setStorageWarning] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setToday(new Date().toISOString().slice(0, 10));
+      if (!storageAvailableFlag) {
+        setStorageWarning(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const [orderType, setOrderType] = React.useState<OrderType>('retail');
   const [custName, setCustName] = React.useState('');

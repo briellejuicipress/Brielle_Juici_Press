@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,6 +55,7 @@ export default function AdminPaymentsPage() {
   const [error, setError] = React.useState('');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
   const [resolvingFlagId, setResolvingFlagId] = React.useState<number | null>(null);
 
   React.useEffect(() => {
@@ -92,7 +95,16 @@ export default function AdminPaymentsPage() {
     setError('');
     try {
       const res = await fetch('/api/payments/reconcile', { method: 'POST' });
-      const data = (await res.json()) as { success?: boolean; summary?: ReconciliationSummary; error?: string };
+      const data = (await res.json()) as {
+        success?: boolean;
+        summary?: ReconciliationSummary;
+        error?: string;
+        code?: string;
+      };
+      if (isReauthRequiredResponse(res.status, data)) {
+        promptReauth('run payment reconciliation', runReconciliation);
+        return;
+      }
       if (!res.ok || !data.success) throw new Error(data.error || 'Reconciliation failed');
       setSummary(data.summary ?? null);
       const adminRes = await fetch('/api/payments/admin');
@@ -114,7 +126,18 @@ export default function AdminPaymentsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: flagId, status }),
       });
-      const data = (await res.json().catch(() => ({}))) as { success?: boolean; flag?: FlagRow; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        flag?: FlagRow;
+        error?: string;
+        code?: string;
+      };
+      if (isReauthRequiredResponse(res.status, data)) {
+        promptReauth(`${status === 'resolved' ? 'resolve' : 'dismiss'} a reconciliation flag`, () =>
+          resolveFlag(flagId, status)
+        );
+        return;
+      }
       if (!res.ok || !data.success || !data.flag) {
         throw new Error(data.error || 'Unable to update reconciliation flag');
       }
@@ -358,6 +381,7 @@ export default function AdminPaymentsPage() {
           </div>
         </div>
       </main>
+      <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );
 }

@@ -16,12 +16,12 @@ test('unauthenticated /admin redirects to /admin/login without exposing client P
 });
 
 test('/admin/login fails closed when unprovisioned and /login renders interactive show/hide, generator, and strength meter', async ({ page }) => {
-  await page.goto('/admin/login', { waitUntil: 'domcontentloaded' });
+  await page.goto('/admin/login', { waitUntil: 'load' });
   await expect(page.getByText('Owner Provisioning Required')).toBeVisible();
   await expect(page.locator('#adminPassword')).toHaveAttribute('type', 'password');
   await expect(page.getByRole('button', { name: 'Show password' })).toBeVisible();
 
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'load' });
   const signInPw = page.locator('#customerPassword');
   await expect(signInPw).toHaveAttribute('type', 'password');
   await page.getByRole('button', { name: 'Show password' }).click();

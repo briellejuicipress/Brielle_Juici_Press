@@ -109,7 +109,7 @@ test('menu search, category filter, wishlist persistence, stock limits, and sing
   await expect(page.locator('h3', { hasText: 'Pineapple Ginger Boost' })).toBeVisible();
 
   const boostCard = page
-    .locator('div')
+    .locator('div.group')
     .filter({ has: page.locator('h3', { hasText: 'Pineapple Ginger Boost' }) })
     .filter({ has: page.getByRole('button', { name: 'Increase quantity' }) })
     .first();
@@ -137,7 +137,7 @@ test('navbar search palette fetches live catalog matches and closes with Escape'
   const paletteInput = page.getByPlaceholder('Search fresh cold-pressed juices...');
   await expect(paletteInput).toBeVisible();
   await paletteInput.fill('Detox');
-  await expect(page.getByRole('link', { name: /Detox Green Blend/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Detox Green Blend/i }).first()).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(paletteInput).toHaveCount(0);
@@ -171,14 +171,14 @@ test('contact form validates blank input and prepares honest mailto and WhatsApp
   await waitForNavbarHydration(page);
 
   await page.getByPlaceholder('Nana Kwame').fill('   ');
+  await page.getByPlaceholder('+233 24 000 0000').fill('0241234567');
   await page.getByPlaceholder('nana@example.com').fill('kwame@example.com');
   await page.getByPlaceholder("Tell us what you'd like to know...").fill('Please quote 20 bottles for Friday.');
   await page.getByRole('button', { name: /send message/i }).click();
-  await expect(page.getByText(/please enter your name/i)).toBeVisible();
+  await expect(page.getByText(/please complete all required fields/i)).toBeVisible();
   await expect(page.getByText(/message sent successfully/i)).toHaveCount(0);
 
   await page.getByPlaceholder('Nana Kwame').fill('Kwame Mensah');
-  await page.getByPlaceholder('+233 24 000 0000').fill('0241234567');
   await page.getByRole('button', { name: /send message/i }).click();
 
   await expect(page.getByText(/message draft opened for your email app/i)).toBeVisible();
@@ -359,15 +359,22 @@ test('confirmation page verifies Paystack return parameters cleanly', async ({ p
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        verified: true,
-        reference: 'brl-ret100-1234567890abcdef',
-        status: 'successful',
-        channel: 'mtn_momo',
-        amountPesewas: 9000,
-        currency: 'GHS',
-        displayText: 'Verified via Paystack',
-        paidAt: '2026-12-10T10:05:00Z',
-        updatedAt: '2026-12-10T10:05:00Z',
+        success: true,
+        payment: {
+          verified: true,
+          reference: 'brl-ret100-1234567890abcdef',
+          orderNumber: 'BRL-RET100',
+          status: 'successful',
+          providerStatus: 'success',
+          channel: 'mtn_momo',
+          method: 'mtn_momo',
+          amountPesewas: 9000,
+          currency: 'GHS',
+          mode: 'test',
+          displayText: 'Verified via Paystack',
+          paidAt: '2026-12-10T10:05:00Z',
+          updatedAt: '2026-12-10T10:05:00Z',
+        },
       }),
     });
   });
@@ -379,7 +386,7 @@ test('confirmation page verifies Paystack return parameters cleanly', async ({ p
   await waitForNavbarHydration(page);
 
   await expect.poll(() => verifyCalled).toBe(true);
-  await expect(page.getByText('PAYMENT CONFIRMED')).toBeVisible();
+  await expect(page.getByText('PAYMENT CONFIRMED', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Order Confirmed!' })).toBeVisible();
 });
 
@@ -412,14 +419,25 @@ test('orders page displays callback notice, retries failed fetch, and account sw
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(page.getByText('Temporary orders outage')).toHaveCount(0);
 
-  await page.goto('/account', { waitUntil: 'domcontentloaded' });
-  await waitForNavbarHydration(page);
+  await page.goto('/account', { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Create an account' }).click();
   await expect(page.getByRole('heading', { name: 'Create Account' })).toBeVisible();
   await page.getByRole('button', { name: 'Forgot password?' }).click();
   await expect(page.getByRole('heading', { name: 'Reset Password' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign in instead' }).click();
   await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+});
+
+test('legacy /auth/login redirects to /login and /auth/update-password shows expired recovery CTA when signed out', async ({
+  page,
+}) => {
+  await page.goto('/auth/login?next=/checkout', { waitUntil: 'load' });
+  await page.waitForURL(/\/login\?next=%2Fcheckout/);
+  await expect(page.getByRole('heading', { name: 'Customer Sign In' })).toBeVisible();
+
+  await page.goto('/auth/update-password', { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { name: 'Set New Password' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Return to Sign In' })).toHaveAttribute('href', '/login');
 });
 
 test('mobile viewport renders customer catalog, search, and cart sheet cleanly without horizontal overflow', async ({
@@ -438,7 +456,7 @@ test('mobile viewport renders customer catalog, search, and cart sheet cleanly w
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const paletteInput = page.getByPlaceholder('Search fresh cold-pressed juices...');
   await paletteInput.fill('Pineapple');
-  await expect(page.getByRole('link', { name: /Pineapple Ginger Boost/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Pineapple Ginger Boost/i }).first()).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Add to Cart' }).first().click();
@@ -484,6 +502,13 @@ test('admin ledger, inventory, delivery, campaign, and reconciliation mutations 
       url: '/api/payments/admin',
       data: { id: '00000000-0000-4000-8000-000000000001', status: 'resolved' },
     },
+    { method: 'POST', url: '/api/auth/admin/reauth', data: { method: 'totp', code: '000000' } },
+    {
+      method: 'POST',
+      url: '/api/auth/admin/password',
+      data: { currentPassword: 'old', newPassword: 'LongEnoughPassword1!' },
+    },
+    { method: 'POST', url: '/api/auth/admin/mfa/enroll' },
   ];
 
   for (const check of mutationChecks) {

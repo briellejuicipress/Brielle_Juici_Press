@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { AdminErrorBanner, AdminTableSkeletonRows } from '@/components/analytics/AdminChartPrimitives';
 import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import {
   Dialog,
@@ -207,17 +208,17 @@ export default function AdminCustomersPage() {
     URL.revokeObjectURL(url);
   };
 
-  const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
+  const errorLine = error ? <AdminErrorBanner message={error} onRetry={refresh} /> : null;
 
   return (
     <AdminPageShell placeholder="Search customers by name, email, phone..." onSearch={setSearchQuery}>
-        <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+        <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                 <Users className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Customers Directory</h1>
                 <p className="text-xs text-neutral-400">
                   Manage customer profiles, purchase frequency, and loyalty tiers.
@@ -225,14 +226,18 @@ export default function AdminCustomersPage() {
               </div>
             </div>
 
-            <button onClick={exportCsv} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-white shadow-[0_0_15px_rgba(255, 255, 255,0.3)]">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="cta-base cta-touch self-start sm:self-auto px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 shadow-[0_0_15px_rgba(255,255,255,0.3)]"
+            >
               <Download className="w-3.5 h-3.5" />
               <span>Export Customers (CSV)</span>
             </button>
           </div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
               <span className="text-xs text-neutral-400">Total Registered</span>
               <p className="text-2xl font-black text-white">{loading ? '—' : formatNumber(toNumber(kpis.total))}</p>
@@ -261,13 +266,13 @@ export default function AdminCustomersPage() {
 
           {/* Table */}
           <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
-            <div className="p-4 border-b border-white/8 flex items-center justify-between">
+            <div className="p-4 border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-white">All Customers ({loading ? 0 : filtered.length})</h3>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                    className={`cta-base cta-touch flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
                       tierFilter === 'all' ? 'bg-white/5 text-neutral-300 hover:text-white' : 'bg-white text-black font-semibold'
                     }`}
                   >
@@ -299,14 +304,12 @@ export default function AdminCustomersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {loading && (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-xs text-neutral-400">Loading customers...</td>
-                    </tr>
-                  )}
+                  {loading && <AdminTableSkeletonRows rows={6} cols={7} />}
                   {error && !loading && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-xs text-neutral-400"><span role="alert">{error}</span></td>
+                      <td colSpan={7} className="py-8 text-center text-xs text-neutral-400">
+                        <span role="alert">{error}</span>
+                      </td>
                     </tr>
                   )}
                   {!loading && !error && filtered.length === 0 && (
@@ -323,22 +326,22 @@ export default function AdminCustomersPage() {
                       className="hover:bg-white/[0.02] transition-colors cursor-pointer"
                     >
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-white/20 text-white font-bold flex items-center justify-center text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 shrink-0 rounded-full bg-white/20 text-white font-bold flex items-center justify-center text-xs">
                             {String(c.name ?? '—').charAt(0)}
                           </div>
-                          <div>
-                            <p className="font-bold text-white">{c.name ?? '—'}</p>
-                            <p className="text-[10px] text-neutral-400">{c.email ?? '—'}</p>
+                          <div className="min-w-0">
+                            <p className="font-bold text-white whitespace-nowrap">{c.name ?? '—'}</p>
+                            <p className="text-[10px] text-neutral-400 truncate max-w-[180px] sm:max-w-none">{c.email ?? '—'}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-300">{c.phone ?? '—'}</td>
-                      <td className="py-3.5 px-4 font-bold text-white">{formatNumber(toNumber(c.orders))} orders</td>
-                      <td className="py-3.5 px-4 font-bold text-white">
+                      <td className="py-3.5 px-4 text-neutral-300 whitespace-nowrap">{c.phone ?? '—'}</td>
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">{formatNumber(toNumber(c.orders))} orders</td>
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">
                         {formatCurrency(toNumber(c.totalSpent))}
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             tierKey === 'vip'
@@ -351,8 +354,8 @@ export default function AdminCustomersPage() {
                           {formatTierLabel(c.status)}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-400">{c.lastOrderAt ? formatDate(c.lastOrderAt) : '—'}</td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-neutral-400 whitespace-nowrap">{c.lastOrderAt ? formatDate(c.lastOrderAt) : '—'}</td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           aria-label={`Manage ${c.name ?? 'customer'}`}
@@ -360,7 +363,7 @@ export default function AdminCustomersPage() {
                             e.stopPropagation();
                             void openCustomerModal(c);
                           }}
-                          className="p-1 text-neutral-500 hover:text-white"
+                          className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5"
                         >
                           <MoreVertical className="w-4 h-4" />
                         </button>
@@ -384,19 +387,19 @@ export default function AdminCustomersPage() {
             </DialogHeader>
             {selectedCustomer && (
               <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-lg bg-white/5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-white/5 min-w-0">
                     <p className="text-neutral-400">Total Spent</p>
-                    <p className="text-base font-bold text-white">{formatCurrency(toNumber(selectedCustomer.totalSpent))}</p>
+                    <p className="text-base font-bold text-white break-words">{formatCurrency(toNumber(selectedCustomer.totalSpent))}</p>
                   </div>
-                  <div className="p-3 rounded-lg bg-white/5">
+                  <div className="p-3 rounded-lg bg-white/5 min-w-0">
                     <p className="text-neutral-400">Orders / Avg</p>
-                    <p className="text-base font-bold text-white">
+                    <p className="text-base font-bold text-white break-words">
                       {formatNumber(toNumber(selectedCustomer.orders))} · {formatCurrency(toNumber(selectedCustomer.averageOrderValue))}
                     </p>
                   </div>
                 </div>
-                <p className="text-neutral-400">
+                <p className="text-neutral-400 break-words">
                   Location: <span className="text-white">{selectedCustomer.location || 'Accra'}</span> · Tier:{' '}
                   <span className="text-white">{formatTierLabel(selectedCustomer.status)}</span>
                 </p>
@@ -404,18 +407,18 @@ export default function AdminCustomersPage() {
                 {UUID_REGEX.test(String(selectedCustomer.id ?? '')) && (
                   <div className="space-y-3 border-t border-white/10 pt-3">
                     <p className="font-semibold text-white">Account Role &amp; Status</p>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label className="text-neutral-400">Role</label>
                         {editRole === 'admin' || editRole === 'super_admin' ? (
-                          <div className="h-9 rounded-lg border border-white/15 bg-white/5 px-2.5 flex items-center text-xs font-semibold text-white">
+                          <div className="h-10 sm:h-9 rounded-lg border border-white/15 bg-white/5 px-2.5 flex items-center text-xs font-semibold text-white">
                             Single Owner
                           </div>
                         ) : (
                           <select
                             value={editRole}
                             onChange={(e) => setEditRole(e.target.value)}
-                            className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
+                            className="w-full h-10 sm:h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-base sm:text-xs text-white"
                           >
                             <option value="customer">Customer</option>
                             <option value="staff">Staff</option>
@@ -428,7 +431,7 @@ export default function AdminCustomersPage() {
                         <select
                           value={editStatus}
                           onChange={(e) => setEditStatus(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-white"
+                          className="w-full h-10 sm:h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 text-base sm:text-xs text-white"
                         >
                           <option value="active">Active</option>
                           <option value="suspended">Suspended</option>

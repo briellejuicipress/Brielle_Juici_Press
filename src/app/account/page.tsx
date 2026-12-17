@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Navbar } from '@/components/marketing/Navbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -461,51 +462,64 @@ export default function AccountPage() {
 
   if (isConfigured && isLoading) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
-          <p className="text-neutral-400 mt-1">Checking your session...</p>
-        </div>
+      <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+        <Navbar />
+        <main aria-busy="true" className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
+            <p className="text-neutral-400 mt-1">Checking your session...</p>
+          </div>
+          <div className="skeleton-shimmer h-12 rounded-xl border border-white/8" />
+          <div className="skeleton-shimmer h-64 rounded-2xl border border-white/8" />
+        </main>
       </div>
     );
   }
 
   if (!isConfigured) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
-          <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
-        </div>
-        <Card className="border-white/10 bg-[#0b0b0b]">
-          <CardContent className="p-6 space-y-3 text-sm text-neutral-300">
-            {authError && <p className="text-red-300">{authError}</p>}
-            <p>Customer authentication services are currently unavailable in this environment.</p>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+        <Navbar />
+        <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
+            <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
+          </div>
+          <Card className="border-white/10 bg-[#0b0b0b]">
+            <CardContent className="p-6 space-y-3 text-sm text-neutral-300">
+              {authError && <p className="text-red-300">{authError}</p>}
+              <p>Customer authentication services are currently unavailable in this environment.</p>
+            </CardContent>
+          </Card>
+        </main>
       </div>
     );
   }
 
   if (isConfigured && !isLoading && !isAuthenticated) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
-            <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
+      <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+        <Navbar />
+        <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
+              <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
+            </div>
           </div>
-        </div>
 
-        <Reveal variant="up">
-          <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
-        </Reveal>
+          <Reveal variant="up">
+            <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
+          </Reveal>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
+    <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+      <Navbar />
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">My Account</h1>
@@ -515,7 +529,7 @@ export default function AccountPage() {
 
       <Reveal variant="up">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4 sm:gap-0">
           <TabsTrigger value="profile" className="flex items-center gap-2">
             <User className="h-4 w-4" />
             Profile
@@ -547,25 +561,37 @@ export default function AccountPage() {
         <TabsContent value="profile" className="space-y-6 animate-rise">
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-24 w-24">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                <Avatar className="h-20 w-20 sm:h-24 sm:w-24">
                   {displayUser.avatar && <AvatarImage src={displayUser.avatar} alt={displayUser.name} />}
                   <AvatarFallback className="text-2xl font-bold">{displayUser.name.charAt(0)}</AvatarFallback>
                 </Avatar>
-                <div className="flex-1">
-                  <h2 className="text-2xl font-bold text-white">{displayUser.name}</h2>
-                  <p className="text-neutral-400">{displayUser.email}</p>
+                <div className="min-w-0 w-full flex-1">
+                  <h2 className="truncate text-2xl font-bold text-white">{displayUser.name}</h2>
+                  <p className="truncate text-neutral-400">{displayUser.email}</p>
                   <p className="text-sm text-neutral-400 mt-1">Member since {formatDate(displayUser.joinDate)}</p>
                 </div>
                 {isConfigured && (
                   <Button
                     variant="outline"
                     size="sm"
+                    state={
+                      editingProfile
+                        ? actionBusy
+                          ? 'loading'
+                          : authError
+                            ? 'error'
+                            : 'idle'
+                        : authNotice
+                          ? 'success'
+                          : 'idle'
+                    }
+                    loadingLabel="Saving..."
                     disabled={actionBusy}
                     onClick={editingProfile ? handleProfileSave : startEditingProfile}
                   >
-                    <Edit className="h-4 w-4 mr-2" />
-                    {editingProfile ? (actionBusy ? 'Saving...' : 'Save Profile') : 'Edit Profile'}
+                    {!actionBusy && (!authNotice || editingProfile) && <Edit className="h-4 w-4" />}
+                    <span>{editingProfile ? 'Save Profile' : 'Edit Profile'}</span>
                   </Button>
                 )}
                 {!isConfigured && (
@@ -641,33 +667,33 @@ export default function AccountPage() {
             )}
             {addresses.map((address) => (
               <Card key={address.id} className="relative transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-white/10 rounded-lg">
+                <CardContent className="p-4 sm:p-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+                      <div className="shrink-0 p-3 bg-white/10 rounded-lg">
                         <MapPin className="h-5 w-5 text-white" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium text-white">{address.name}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium text-white break-words">{address.name}</p>
                           {address.isDefault && <Badge variant="success" className="text-xs">Default</Badge>}
                           <Badge variant="outline" className="text-xs capitalize">{address.label}</Badge>
                         </div>
-                        <p className="text-sm text-neutral-400 mt-1">{address.line1}{address.line2 ? `, ${address.line2}` : ''}</p>
-                        <p className="text-sm text-neutral-400">{address.area}, {address.city}</p>
+                        <p className="text-sm text-neutral-400 mt-1 break-words">{address.line1}{address.line2 ? `, ${address.line2}` : ''}</p>
+                        <p className="text-sm text-neutral-400 break-words">{address.area}, {address.city}</p>
                         <p className="text-sm text-neutral-400">{address.phone}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon" onClick={() => openAddressDialog(address)}>
+                    <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${address.label} address`} onClick={() => openAddressDialog(address)}>
                         <Edit className="h-4 w-4" />
                       </Button>
                       {!address.isDefault && (
-                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/10" onClick={() => void setDefaultAddress(address.id)}>
+                        <Button variant="ghost" size="icon" aria-label={`Set ${address.label} as default address`} className="text-white hover:bg-white/10" onClick={() => void setDefaultAddress(address.id)}>
                           <Star className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="text-neutral-400 hover:bg-white/10" onClick={() => void deleteAddress(address.id)}>
+                      <Button variant="ghost" size="icon" aria-label={`Delete ${address.label} address`} className="text-neutral-400 hover:bg-white/10" onClick={() => void deleteAddress(address.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -693,17 +719,17 @@ export default function AccountPage() {
               <div className="space-y-4 p-4">
                 {orders.length === 0 && <p className="text-sm text-neutral-400">No orders yet.</p>}
                 {orders.map((order) => (
-                  <div key={order.id} className="flex items-center justify-between p-4 border-b border-white/5 last:border-0 hover:bg-white/5 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="p-2 bg-white/10 rounded-lg">
+                  <div key={order.id} className="flex flex-col gap-3 p-4 border-b border-white/5 last:border-0 hover:bg-white/5 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                      <div className="shrink-0 p-2 bg-white/10 rounded-lg">
                         <Package className="h-5 w-5 text-neutral-400" />
                       </div>
-                      <div>
-                        <p className="font-mono font-medium text-white">{order.orderNumber}</p>
+                      <div className="min-w-0">
+                        <p className="break-all font-mono font-medium text-white">{order.orderNumber}</p>
                         <p className="text-sm text-neutral-400">{formatDateTime(order.createdAt)}</p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
                       <Badge variant="outline" className={statusColors[order.status as keyof typeof statusColors]}>
                         {order.status.replace('_', ' ')}
                       </Badge>
@@ -750,18 +776,20 @@ export default function AccountPage() {
                 { key: 'promotionalOffers', label: 'Promotional Offers', description: 'Special deals and new product launches' },
                 { key: 'newsletter', label: 'Newsletter', description: 'Weekly wellness tips and recipes' },
               ] as const).map((notification) => (
-                <div key={notification.key} className="flex items-center justify-between">
-                  <div>
+                <div key={notification.key} className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium">{notification.label}</p>
                     <p className="text-sm text-neutral-400">{notification.description}</p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={notifPrefs[notification.key]}
-                    onChange={(e) => updateNotificationPreference(notification.key, e.target.checked)}
-                    aria-label={notification.label}
-                    className="h-5 w-5 rounded border-white/15 text-white focus:ring-neutral-400"
-                  />
+                  <label className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={notifPrefs[notification.key]}
+                      onChange={(e) => updateNotificationPreference(notification.key, e.target.checked)}
+                      aria-label={notification.label}
+                      className="h-5 w-5 rounded border-white/15 text-white focus:ring-neutral-400"
+                    />
+                  </label>
                 </div>
               ))}
               <p className="text-xs text-neutral-500">
@@ -855,15 +883,23 @@ export default function AccountPage() {
               <Label htmlFor="addressArea">Area</Label>
               <Input id="addressArea" value={addressForm.area} onChange={(event) => setAddressForm({ ...addressForm, area: event.target.value })} />
             </div>
-            <label className="flex items-center gap-3 text-sm text-neutral-300 self-end pb-2">
-              <input type="checkbox" checked={addressForm.isDefault} onChange={(event) => setAddressForm({ ...addressForm, isDefault: event.target.checked })} className="h-4 w-4" />
+            <label className="flex min-h-[44px] items-center gap-3 text-sm text-neutral-300 sm:self-end sm:pb-1">
+              <input type="checkbox" checked={addressForm.isDefault} onChange={(event) => setAddressForm({ ...addressForm, isDefault: event.target.checked })} className="h-5 w-5" />
               Set as default
             </label>
           </div>
           {addressError && <p className="text-sm text-neutral-300">{addressError}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAddressDialogOpen(false)}>Cancel</Button>
-            <Button variant="lime" disabled={actionBusy} onClick={() => void saveAddress()}>Save Address</Button>
+            <Button variant="outline" disabled={actionBusy} onClick={() => setAddressDialogOpen(false)}>Cancel</Button>
+            <Button
+              variant="lime"
+              state={actionBusy ? 'loading' : addressError ? 'error' : 'idle'}
+              loadingLabel="Saving Address..."
+              disabled={actionBusy}
+              onClick={() => void saveAddress()}
+            >
+              Save Address
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -888,8 +924,16 @@ export default function AccountPage() {
             {deleteError && <p className="text-sm text-red-300">{deleteError}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-            <Button variant="destructive" disabled={actionBusy} onClick={() => void deleteAccount()}>Delete Account</Button>
+            <Button variant="outline" disabled={actionBusy} onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              state={actionBusy ? 'loading' : deleteError ? 'error' : 'idle'}
+              loadingLabel="Deleting Account..."
+              disabled={actionBusy}
+              onClick={() => void deleteAccount()}
+            >
+              Delete Account
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -939,8 +983,14 @@ export default function AccountPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={passwordBusy} onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
-            <Button variant="lime" disabled={passwordBusy} onClick={() => void handlePasswordChange()}>
-              {passwordBusy ? 'Saving...' : 'Save Password'}
+            <Button
+              variant="lime"
+              state={passwordBusy ? 'loading' : passwordError ? 'error' : 'idle'}
+              loadingLabel="Saving..."
+              disabled={passwordBusy}
+              onClick={() => void handlePasswordChange()}
+            >
+              Save Password
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -974,6 +1024,7 @@ export default function AccountPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      </main>
     </div>
   );
 }

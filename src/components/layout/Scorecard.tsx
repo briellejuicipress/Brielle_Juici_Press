@@ -70,13 +70,29 @@ export function Scorecard({
   const getStatusConfig = () => {
     switch (resolvedStatus) {
       case 'Exceeding Target':
-        return { label: 'Exceeding Target', color: 'text-white bg-neutral-100', icon: CheckCircle };
+        return {
+          label: 'Exceeding Target',
+          color: 'text-black bg-white border border-white/20',
+          icon: CheckCircle,
+        };
       case 'On Track':
-        return { label: 'On Track', color: 'text-white bg-neutral-100', icon: TrendingUp };
+        return {
+          label: 'On Track',
+          color: 'text-white bg-white/15 border border-white/20',
+          icon: TrendingUp,
+        };
       case 'Needs Attention':
-        return { label: 'Needs Attention', color: 'text-white bg-neutral-100', icon: AlertCircle };
+        return {
+          label: 'Needs Attention',
+          color: 'text-neutral-200 bg-white/10 border border-white/15',
+          icon: AlertCircle,
+        };
       case 'Below Target':
-        return { label: 'Below Target', color: 'text-white bg-neutral-100', icon: TrendingDown };
+        return {
+          label: 'Below Target',
+          color: 'text-neutral-400 bg-white/5 border border-white/10',
+          icon: TrendingDown,
+        };
     }
   };
 
@@ -113,31 +129,31 @@ export function Scorecard({
 
   return (
     <Card className={cn('group lift-sm animate-rise overflow-hidden transition-shadow hover:shadow-md', className)}>
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between gap-4">
+      <CardContent className="p-4 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-neutral-400 truncate">{label}</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <p className="text-2xl font-bold text-white"><CountUp value={value} format={formatValue} /></p>
-              {unit && <span className="text-neutral-400">{unit}</span>}
+            <p className="text-xs sm:text-sm font-medium text-neutral-400 truncate">{label}</p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-2">
+              <p className="text-xl sm:text-2xl font-bold text-white break-words"><CountUp value={value} format={formatValue} /></p>
+              {unit && <span className="text-xs sm:text-sm text-neutral-400">{unit}</span>}
             </div>
-            <div className="mt-2 flex items-center gap-2">
-              <StatusIcon className={cn('h-4 w-4', statusColor.replace('bg-', '').replace('text-', ''))} aria-hidden="true" />
-              <span className={cn('text-sm font-medium px-2 py-0.5 rounded-full', statusColor)}>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusIcon className={cn('h-4 w-4 shrink-0', statusColor.replace('bg-', '').replace('text-', ''))} aria-hidden="true" />
+              <span className={cn('text-xs sm:text-sm font-medium px-2 py-0.5 rounded-full whitespace-nowrap', statusColor)}>
                 {statusLabel}
               </span>
               {changePercentage !== undefined && TrendIcon && (
-                <span className={cn('text-sm font-medium', trendColor)}>
+                <span className={cn('text-xs sm:text-sm font-medium whitespace-nowrap', trendColor)}>
                   <TrendIcon className="h-3.5 w-3.5 inline" aria-hidden="true" />
                   {trend === 'up' ? '+' : ''}{changePercentage.toFixed(1)}%
                 </span>
               )}
             </div>
           </div>
-          <div className="w-16 flex-shrink-0">
+          <div className="w-full sm:w-28 flex-shrink-0">
             {metricKey ? (
-              <label className="text-xs text-neutral-400 text-right block">
-                Target:{' '}
+              <label className="text-xs text-neutral-400 sm:text-right flex sm:block items-center justify-between gap-2 mb-1.5">
+                <span className="shrink-0">Target:</span>
                 <input
                   type="number"
                   min={0}
@@ -149,13 +165,13 @@ export function Scorecard({
                     if (event.key === 'Enter') event.currentTarget.blur();
                   }}
                   disabled={savingTarget}
-                  className="w-full bg-transparent text-right text-white focus:outline-none"
+                  className="w-24 sm:w-full bg-transparent text-right text-white focus:outline-none border-b border-white/10 focus:border-white/40 pb-0.5"
                 />
               </label>
             ) : (
-              <p className="text-xs text-neutral-400 text-right mb-1">Target: {formatValue(target)}</p>
+              <p className="text-xs text-neutral-400 sm:text-right mb-1.5 break-words">Target: {formatValue(target)}</p>
             )}
-            {targetError && <p className="text-[10px] text-neutral-400 text-right">{targetError}</p>}
+            {targetError && <p className="text-[10px] text-neutral-400 sm:text-right mb-1">{targetError}</p>}
             <Progress value={progressPercentage} className="h-2" />
           </div>
         </div>

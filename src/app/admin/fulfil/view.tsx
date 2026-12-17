@@ -11,7 +11,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { storageGet, storageSet, storageList, storageDelete } from '@/lib/storage';
 import { formatDateTime } from '@/lib/utils';
-import { Loader2, RefreshCw, Download, Search } from 'lucide-react';
+import { RefreshCw, Download, Search, ChevronDown } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AdminConfirmDialog } from '@/components/analytics/AdminChartPrimitives';
 
 const FLAVORS = [
   { name: 'Golden Passion', blend: 'Pineapple & Passion' },
@@ -166,6 +168,8 @@ export default function AdminFulfilPage() {
   const [saveMsgOrderId, setSaveMsgOrderId] = React.useState<string | null>(null);
   const [orderError, setOrderError] = React.useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = React.useState<string | null>(null);
+  const [confirmDeleteOrder, setConfirmDeleteOrder] = React.useState<OrderRecord | null>(null);
+  const [deletingOrder, setDeletingOrder] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
@@ -289,13 +293,24 @@ export default function AdminFulfilPage() {
     }
   }
 
-  async function deleteOrder(order: OrderRecord) {
-    if (!window.confirm(`Delete order ${order.id}? This can't be undone.`)) return;
-    const ok = await storageDelete(ORDER_PREFIX + order.id);
+  function requestDeleteOrder(order: OrderRecord) {
+    setOrderError(null);
+    setConfirmDeleteOrder(order);
+  }
+
+  async function confirmExecuteDeleteOrder() {
+    if (!confirmDeleteOrder) return;
+    setDeletingOrder(true);
+    const target = confirmDeleteOrder;
+    const ok = await storageDelete(ORDER_PREFIX + target.id);
+    setDeletingOrder(false);
     if (ok) {
-      setOrders((list) => list.filter((o) => o.id !== order.id));
+      setOrders((list) => list.filter((o) => o.id !== target.id));
+      if (expandedOrderId === target.id) setExpandedOrderId(null);
+      setConfirmDeleteOrder(null);
     } else {
-      window.alert("Couldn't delete this order. Try again.");
+      setConfirmDeleteOrder(null);
+      setOrderError("Couldn't delete this order. Try again.");
     }
   }
 
@@ -377,30 +392,31 @@ export default function AdminFulfilPage() {
     const detailRows: React.ReactNode[] = [];
     if (o.orderType === 'custom') {
       detailRows.push(
-        <div key="what" className="col-span-2"><strong>Looking for</strong><span>{o.customWhat}</span></div>,
-        <div key="purpose"><strong>Purpose</strong><span>{purposeLabel(o.customPurpose)}</span></div>,
-        o.customQty ? <div key="qty"><strong>Est. quantity</strong><span>{o.customQty}</span></div> : null,
-        <div key="phone"><strong>Phone</strong><span>{o.phone}</span></div>,
-        <div key="placed"><strong>Placed</strong><span>{formatDateTime(o.createdAt)}</span></div>,
-        o.notes ? <div key="notes" className="col-span-2"><strong>Notes</strong><span>{o.notes}</span></div> : null
+        <div key="what" className="sm:col-span-2 break-words"><strong>Looking for</strong> <span>{o.customWhat}</span></div>,
+        <div key="purpose" className="break-words"><strong>Purpose</strong> <span>{purposeLabel(o.customPurpose)}</span></div>,
+        o.customQty ? <div key="qty" className="break-words"><strong>Est. quantity</strong> <span>{o.customQty}</span></div> : null,
+        <div key="phone" className="break-words"><strong>Phone</strong> <span>{o.phone}</span></div>,
+        <div key="placed" className="break-words"><strong>Placed</strong> <span>{formatDateTime(o.createdAt)}</span></div>,
+        o.notes ? <div key="notes" className="sm:col-span-2 break-words"><strong>Notes</strong> <span>{o.notes}</span></div> : null
       );
     } else {
       detailRows.push(
-        <div key="type"><strong>Type</strong><span>{(o.orderType === 'wholesale' ? 'Wholesale' : 'Individual')}{o.businessType ? ` · ${o.businessType}` : ''}</span></div>,
-        <div key="phone"><strong>Phone</strong><span>{o.phone}</span></div>,
-        <div key="fulfillment"><strong>Fulfillment</strong><span>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</span></div>,
-        o.address ? <div key="address" className="col-span-2"><strong>Address</strong><span>{o.address}</span></div> : null,
-        o.orderType === 'wholesale' ? <div key="freq"><strong>Frequency</strong><span>{o.frequency}</span></div> : null,
-        <div key="payment"><strong>Payment</strong><span>{paymentLabel(o.paymentMethod)}</span></div>,
-        <div key="placed"><strong>Placed</strong><span>{formatDateTime(o.createdAt)}</span></div>,
-        o.notes ? <div key="notes" className="col-span-2"><strong>Notes</strong><span>{o.notes}</span></div> : null
+        <div key="type" className="break-words"><strong>Type</strong> <span>{(o.orderType === 'wholesale' ? 'Wholesale' : 'Individual')}{o.businessType ? ` · ${o.businessType}` : ''}</span></div>,
+        <div key="phone" className="break-words"><strong>Phone</strong> <span>{o.phone}</span></div>,
+        <div key="fulfillment" className="break-words"><strong>Fulfillment</strong> <span>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</span></div>,
+        o.address ? <div key="address" className="sm:col-span-2 break-words"><strong>Address</strong> <span>{o.address}</span></div> : null,
+        o.orderType === 'wholesale' ? <div key="freq" className="break-words"><strong>Frequency</strong> <span>{o.frequency}</span></div> : null,
+        <div key="payment" className="break-words"><strong>Payment</strong> <span>{paymentLabel(o.paymentMethod)}</span></div>,
+        <div key="placed" className="break-words"><strong>Placed</strong> <span>{formatDateTime(o.createdAt)}</span></div>,
+        o.notes ? <div key="notes" className="sm:col-span-2 break-words"><strong>Notes</strong> <span>{o.notes}</span></div> : null
       );
     }
 
     return (
-      <div key={o.id} className="rounded-xl border border-white/8 bg-[#0b0b0b] overflow-hidden">
+      <div key={o.id} className="rounded-xl border border-white/8 hover:border-white/20 bg-[#0b0b0b] overflow-hidden transition-colors">
         <button
           type="button"
+          aria-expanded={isOpen}
           onClick={() => setExpandedOrderId(isOpen ? null : o.id)}
           className="w-full text-left px-4 py-3 flex flex-col gap-1.5 hover:bg-white/5 transition-colors"
         >
@@ -409,7 +425,13 @@ export default function AdminFulfilPage() {
               {statusLabel(o.status)}
             </Badge>
             <span className="font-medium flex-1 text-sm">{orderWho(o)}</span>
-            <span className="font-mono text-sm font-semibold">{displayTotal(o)}</span>
+            <span className="font-mono text-sm font-semibold tabular-nums">{displayTotal(o)}</span>
+            <ChevronDown
+              className={cn(
+                'h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200',
+                isOpen && 'rotate-180 text-white'
+              )}
+            />
           </div>
           <div className="flex gap-2 flex-wrap text-xs text-neutral-400">
             <span className="font-mono">{o.id}</span>
@@ -425,21 +447,21 @@ export default function AdminFulfilPage() {
             {o.items && o.items.length > 0 && (
               <div className="border-t border-dashed border-white/8 pt-2 mb-2.5 space-y-1">
                 {o.items.map((i, idx) => (
-                  <div key={idx} className="flex items-center gap-2 text-sm">
+                  <div key={idx} className="flex items-center gap-2 text-sm min-w-0">
                     <Badge variant="lime" className="h-6 w-6 rounded-full text-[9px] shrink-0">{getInitials(i.flavor)}</Badge>
-                    <span className="flex-1 text-neutral-400">{i.qty} &times; {i.flavor} {i.size}ml</span>
-                    <span className="font-mono">{formatCedi(i.lineTotal)}</span>
+                    <span className="flex-1 min-w-0 break-words text-neutral-400">{i.qty} &times; {i.flavor} {i.size}ml</span>
+                    <span className="font-mono shrink-0">{formatCedi(i.lineTotal)}</span>
                   </div>
                 ))}
               </div>
             )}
-            <div className="flex items-center gap-4 flex-wrap border-t border-white/5 pt-2.5">
+            <div className="flex items-center gap-3 flex-wrap border-t border-white/5 pt-2.5">
               <label className="text-sm font-bold flex items-center gap-2">
                 Status
                 <select
                   value={o.status}
                   onChange={(e) => updateStatus(o, e.target.value)}
-                  className="rounded-lg border border-white/15 bg-[#0b0b0b] px-2 py-1 text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                  className="h-10 sm:h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-2.5 py-1 text-base sm:text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                 >
                   <option value="new">New</option>
                   <option value="confirmed">Confirmed</option>
@@ -447,7 +469,11 @@ export default function AdminFulfilPage() {
                   <option value="cancelled">Cancelled</option>
                 </select>
               </label>
-              <button type="button" onClick={() => deleteOrder(o)} className="text-sm text-white underline bg-transparent border-none cursor-pointer">
+              <button
+                type="button"
+                onClick={() => requestDeleteOrder(o)}
+                className="cta-base cta-touch min-h-[44px] sm:min-h-0 px-2 text-sm text-neutral-300 hover:text-white underline bg-transparent border-none cursor-pointer transition-colors"
+              >
                 Delete order
               </button>
               {saveMsgOrderId === o.id && (
@@ -469,13 +495,13 @@ export default function AdminFulfilPage() {
 
   return (
     <AdminPageShell placeholder="Search name, phone or reference..." onSearch={setSearch}>
-      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
+      <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Fulfil orders</h1>
           <p className="text-neutral-400 mt-1">Fulfil and manage orders placed through the order form</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" size="sm" onClick={refreshOrders}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
@@ -486,10 +512,10 @@ export default function AdminFulfilPage() {
           </Button>
         </div>
       </div>
-      {orderError && <p className="text-xs text-red-300">{orderError}</p>}
+      {orderError && <p className="text-xs text-red-300 break-words">{orderError}</p>}
 
       <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {statCards.map((s) => (
               <button
                 key={s.label}
@@ -517,37 +543,39 @@ export default function AdminFulfilPage() {
                     const tierDefs = pickTierDefs(f.name);
                     return (
                       <div key={f.name} className="border-b border-white/5 pb-3 last:border-0 last:pb-0">
-                        <div className="flex items-baseline justify-between mb-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
                           <h4 className="text-sm font-semibold">{f.name}</h4>
                           <span className="text-xs text-neutral-400">{f.blend}</span>
                         </div>
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="text-neutral-400 text-[10px] uppercase text-center">
-                              <th className="text-left font-semibold">Tier</th>
-                              {SIZES.map((s) => <th key={s} className="font-semibold">{s}ml</th>)}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {tierDefs.map((t) => (
-                              <tr key={t.key}>
-                                <td className="text-left font-semibold py-1 pr-2 whitespace-nowrap">{t.label}</td>
-                                {SIZES.map((s) => (
-                                  <td key={s} className="py-1 px-0.5">
-                                    <Input
-                                      type="number"
-                                      min={0}
-                                      step={0.5}
-                                      value={priceValue(f.name, t.key, s)}
-                                      onChange={(e) => setPriceValue(f.name, t.key, s, e.target.value)}
-                                      className="h-8 px-1.5 text-center font-mono text-xs"
-                                    />
-                                  </td>
-                                ))}
+                        <div className="overflow-x-auto -mx-1 px-1">
+                          <table className="w-full min-w-[320px] text-xs">
+                            <thead>
+                              <tr className="text-neutral-400 text-[10px] uppercase text-center">
+                                <th className="text-left font-semibold whitespace-nowrap pr-2">Tier</th>
+                                {SIZES.map((s) => <th key={s} className="font-semibold min-w-[68px]">{s}ml</th>)}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody>
+                              {tierDefs.map((t) => (
+                                <tr key={t.key}>
+                                  <td className="text-left font-semibold py-1 pr-2 whitespace-nowrap">{t.label}</td>
+                                  {SIZES.map((s) => (
+                                    <td key={s} className="py-1 px-0.5 min-w-[68px]">
+                                      <Input
+                                        type="number"
+                                        min={0}
+                                        step={0.5}
+                                        value={priceValue(f.name, t.key, s)}
+                                        onChange={(e) => setPriceValue(f.name, t.key, s, e.target.value)}
+                                        className="h-10 sm:h-8 px-1.5 text-center font-mono text-base sm:text-xs"
+                                      />
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     );
                   })}
@@ -565,8 +593,24 @@ export default function AdminFulfilPage() {
                     />
                     <p className="text-xs text-neutral-400 mt-1">Used to give customers a one-tap confirmation link after they order.</p>
                   </div>
-                  <Button variant="lime" onClick={handleSaveSettings} disabled={savingSettings}>
-                    {savingSettings && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <Button
+                    type="button"
+                    variant="lime"
+                    size="sm"
+                    state={
+                      savingSettings
+                        ? 'loading'
+                        : settingsMsg?.ok
+                          ? 'success'
+                          : settingsMsg && !settingsMsg.ok
+                            ? 'error'
+                            : 'idle'
+                    }
+                    loadingLabel="Saving..."
+                    successLabel="Saved!"
+                    onClick={handleSaveSettings}
+                    disabled={savingSettings}
+                  >
                     Save settings
                   </Button>
                   {settingsMsg && (
@@ -616,8 +660,10 @@ export default function AdminFulfilPage() {
               </div>
 
               {loadingOrders ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-white" />
+                <div className="space-y-2 py-2">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <Skeleton key={`fulfil-skel-${idx}`} className="h-16 w-full rounded-xl" />
+                  ))}
                 </div>
               ) : visibleOrders.length === 0 ? (
                 <p className="text-sm text-neutral-400 py-6 text-center">
@@ -628,6 +674,18 @@ export default function AdminFulfilPage() {
               ) : (
                 <div className="space-y-2">{visibleOrders.map(renderOrderCard)}</div>
               )}
+
+              <AdminConfirmDialog
+                open={confirmDeleteOrder !== null}
+                onOpenChange={(open) => {
+                  if (!open) setConfirmDeleteOrder(null);
+                }}
+                title={confirmDeleteOrder ? `Delete order ${confirmDeleteOrder.id}?` : 'Delete order?'}
+                description="This removes the stored fulfilment record permanently and cannot be undone."
+                confirmLabel="Delete Order"
+                busy={deletingOrder}
+                onConfirm={confirmExecuteDeleteOrder}
+              />
             </CardContent>
           </Card>
       </>

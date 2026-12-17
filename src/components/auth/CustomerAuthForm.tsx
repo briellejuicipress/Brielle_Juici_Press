@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -224,14 +224,20 @@ export function CustomerAuthForm({
               </p>
             )}
 
-            <Button type="submit" variant="lime" className="w-full" disabled={submitting}>
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {submitting ? 'Verifying...' : 'Verify & Sign In'}
+            <Button
+              type="submit"
+              variant="lime"
+              className="w-full"
+              state={submitting ? 'loading' : displayError ? 'error' : 'idle'}
+              loadingLabel="Verifying..."
+              disabled={submitting}
+            >
+              Verify & Sign In
             </Button>
             <button
               type="button"
               onClick={() => { setMfaStep(null); setError(null); }}
-              className="text-xs text-neutral-400 hover:text-white underline-offset-4 hover:underline"
+              className="cta-base cta-touch px-1 text-xs text-neutral-400 hover:text-white underline-offset-4 hover:underline"
             >
               Back to password sign-in
             </button>
@@ -355,22 +361,26 @@ export function CustomerAuthForm({
             </p>
           )}
 
-          <Button type="submit" variant="lime" className="w-full" disabled={submitting}>
-            {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {submitting
-              ? 'Please wait...'
-              : mode === 'signin'
-                ? 'Sign In'
-                : mode === 'register'
-                  ? 'Create Account'
-                  : 'Send Reset Link'}
+          <Button
+            type="submit"
+            variant="lime"
+            className="w-full"
+            state={submitting ? 'loading' : displayError ? 'error' : notice ? 'success' : 'idle'}
+            loadingLabel="Please wait..."
+            disabled={submitting}
+          >
+            {mode === 'signin'
+              ? 'Sign In'
+              : mode === 'register'
+                ? 'Create Account'
+                : 'Send Reset Link'}
           </Button>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-400">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-neutral-400">
             {mode !== 'signin' && (
               <button
                 type="button"
-                className="underline-offset-4 hover:text-white hover:underline"
+                className="cta-base cta-touch px-1 underline-offset-4 hover:text-white hover:underline"
                 onClick={() => switchMode('signin')}
               >
                 Sign in instead
@@ -379,7 +389,7 @@ export function CustomerAuthForm({
             {mode !== 'register' && (
               <button
                 type="button"
-                className="underline-offset-4 hover:text-white hover:underline"
+                className="cta-base cta-touch px-1 underline-offset-4 hover:text-white hover:underline"
                 onClick={() => switchMode('register')}
               >
                 Create an account
@@ -388,7 +398,7 @@ export function CustomerAuthForm({
             {mode !== 'reset' && (
               <button
                 type="button"
-                className="underline-offset-4 hover:text-white hover:underline"
+                className="cta-base cta-touch px-1 underline-offset-4 hover:text-white hover:underline"
                 onClick={() => switchMode('reset')}
               >
                 Forgot password?

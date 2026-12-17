@@ -199,12 +199,16 @@ export default function OrderConfirmationPage() {
     return (
       <div className="min-h-screen bg-[#050508] text-white">
         <Navbar />
-        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-          <div className="w-16 h-16 rounded-full bg-white/10 border border-white/30 flex items-center justify-center text-white animate-breathe">
-            <Loader2 className="w-8 h-8 animate-spin" />
+        <main aria-busy="true" className="mx-auto max-w-4xl space-y-6 px-4 py-12 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <div className="flex flex-col items-center justify-center gap-3 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white animate-breathe">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+            <p className="text-sm text-neutral-400">Loading your order receipt&hellip;</p>
           </div>
-          <p className="text-sm text-neutral-400">Loading your order receipt&hellip;</p>
-        </div>
+          <div className="skeleton-shimmer h-36 rounded-3xl border border-white/8" />
+          <div className="skeleton-shimmer h-52 rounded-3xl border border-white/8" />
+        </main>
       </div>
     );
   }
@@ -286,12 +290,12 @@ export default function OrderConfirmationPage() {
     <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
       <Navbar />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-[calc(6.75rem+env(safe-area-inset-bottom))] space-y-8 md:pb-12">
         <Reveal className="text-center space-y-3">
           <div
             className={`w-16 h-16 rounded-full border flex items-center justify-center mx-auto animate-breathe ${
               isPaid || isCod
-                ? 'bg-white/10 border-white/30 text-white shadow-[0_0_30px_rgba(255, 255, 255,0.3)]'
+                ? 'bg-white/10 border-white/30 text-white shadow-[0_0_30px_rgba(255,255,255,0.3)]'
                 : isFailed || isReversed
                 ? 'bg-red-500/10 border-red-500/30 text-red-200'
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
@@ -311,8 +315,8 @@ export default function OrderConfirmationPage() {
           <p className="text-sm text-neutral-400 max-w-md mx-auto">{headerDescription}</p>
 
           {payment && (
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-              <span className="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2 max-w-full">
+              <span className="max-w-full break-all px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
                 {payment.reference}
               </span>
               <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-neutral-300">
@@ -321,16 +325,24 @@ export default function OrderConfirmationPage() {
             </div>
           )}
 
-          <div className="pt-2 flex items-center justify-center gap-2">
-            <span className="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2 max-w-full">
+            <span className="max-w-full break-all px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
               #{order.orderNumber}
             </span>
             <button
               onClick={copyOrderId}
-              className="press rounded-lg border border-white/10 bg-white/5 p-1.5 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Copy Order ID"
+              className="cta-base cta-touch inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
               title="Copy Order ID"
             >
-              {copied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-white" />
+                  <span className="text-[11px] font-semibold text-white">Copied</span>
+                </>
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
             </button>
           </div>
 
@@ -396,7 +408,7 @@ export default function OrderConfirmationPage() {
         </Reveal>
 
         <Reveal delay={80} className="p-6 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-white" />
               <h3 className="font-bold text-sm text-white">Live Cold-Chain Tracking</h3>
@@ -420,7 +432,7 @@ export default function OrderConfirmationPage() {
                   st.done
                     ? 'bg-white/10 border-white/30 text-white'
                     : st.active
-                    ? 'bg-white/10 border-white/20 text-white shadow-[0_0_15px_rgba(255, 255, 255,0.2)]'
+                    ? 'bg-white/10 border-white/20 text-white shadow-[0_0_15px_rgba(255,255,255,0.2)]'
                     : 'bg-white/[0.02] border-white/5 text-neutral-500'
                 }`}
               >
@@ -459,7 +471,7 @@ export default function OrderConfirmationPage() {
               href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${whatsappMessage}`}
               target="_blank"
               rel="noreferrer"
-              className="press inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)] hover:shadow-[0_0_24px_rgba(255, 255, 255,0.45)]"
+              className="cta-base cta-touch-always w-full py-3 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs shadow-[0_0_15px_rgba(255,255,255,0.3)] hover:shadow-[0_0_24px_rgba(255,255,255,0.45)]"
             >
               <MessageSquare className="w-4 h-4" />
               <span>Open WhatsApp Order Thread</span>
@@ -488,22 +500,22 @@ export default function OrderConfirmationPage() {
           </div>
         </Reveal>
 
-        <Reveal delay={240} className="p-6 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
-          <div className="flex items-center justify-between pb-4 border-b border-white/8">
+        <Reveal delay={240} className="p-5 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/8">
             <h3 className="font-bold text-base text-white">Order Items</h3>
             <span className="text-xs text-neutral-400">{order.date} • {order.time}</span>
           </div>
 
           <div className="divide-y divide-white/5">
             {order.itemDetails.map((item, idx) => (
-              <div key={idx} className="py-3 first:pt-0 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-bold text-white text-sm">{item.name}</p>
+              <div key={idx} className="py-3 first:pt-0 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-white text-sm break-words">{item.name}</p>
                   <p className="text-neutral-400 text-[11px] mt-0.5">
                     {item.qty} × GH₵ {item.price.toFixed(2)}
                   </p>
                 </div>
-                <span className="font-bold text-white text-sm">
+                <span className="shrink-0 font-bold text-white text-sm">
                   GH₵ {(item.qty * item.price).toFixed(2)}
                 </span>
               </div>
@@ -536,7 +548,7 @@ export default function OrderConfirmationPage() {
           <div className="pt-4 border-t border-white/8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               href="/menu"
-              className="text-xs text-neutral-400 hover:text-white flex items-center gap-1.5"
+              className="cta-nav min-h-[44px] sm:min-h-0 text-xs text-neutral-400 hover:text-white flex items-center gap-1.5"
             >
               <span>Order More Juices</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -544,7 +556,7 @@ export default function OrderConfirmationPage() {
 
             <Link
               href="/orders"
-              className="shine press px-5 py-2.5 rounded-full bg-white text-black text-xs font-bold hover:bg-neutral-300 transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+              className="cta-base cta-touch-always shine px-5 py-2.5 rounded-full bg-white text-black text-xs font-bold hover:bg-neutral-200 shadow-[0_0_15px_rgba(255,255,255,0.3)]"
             >
               View My Orders
             </Link>

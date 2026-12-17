@@ -13,6 +13,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import {
+  AdminErrorBanner,
+  AdminTableSkeletonRows,
+} from '@/components/analytics/AdminChartPrimitives';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -224,17 +228,17 @@ export default function AdminInventoryPage() {
 
   const loading = isLoading || analyticsLoading;
   const error = loadError ?? analyticsError;
-  const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
+  const errorLine = error ? <AdminErrorBanner message={error} onRetry={refresh} /> : null;
 
   return (
     <AdminPageShell placeholder="Search inventory by product name, category, batch..." onSearch={setSearchQuery}>
-        <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+        <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                 <Warehouse className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Cold-Press Inventory</h1>
                 <p className="text-xs text-neutral-400">
                   Daily batch production levels, bottle counts, and low-stock replenishment alerts.
@@ -242,7 +246,7 @@ export default function AdminInventoryPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -254,7 +258,7 @@ export default function AdminInventoryPage() {
                   }
                   setRestockModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white"
+                className="cta-base cta-touch flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Restock All</span>
@@ -262,7 +266,7 @@ export default function AdminInventoryPage() {
               <button
                 type="button"
                 onClick={() => openBatchModal()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-white shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+                className="cta-base cta-touch flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 transition-colors shadow-[0_0_15px_rgba(255,255,255,0.3)]"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Batch Log</span>
@@ -271,7 +275,7 @@ export default function AdminInventoryPage() {
           </div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
               <span className="text-xs text-neutral-400">Total Bottles In Stock</span>
               <p className="text-2xl font-black text-white">{loading ? '—' : formatNumber(totalStock)}</p>
@@ -302,13 +306,13 @@ export default function AdminInventoryPage() {
 
           {/* Table */}
           <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
-            <div className="p-4 border-b border-white/8 flex items-center justify-between">
+            <div className="p-4 border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-white">Active Stock Table</h3>
               <button
                 type="button"
                 onClick={() => setLowStockOnly((current) => !current)}
                 aria-pressed={lowStockOnly}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                className={`cta-base cta-touch flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
                   lowStockOnly ? 'bg-white text-black font-semibold' : 'bg-white/5 text-neutral-300 hover:text-white'
                 }`}
               >
@@ -331,13 +335,7 @@ export default function AdminInventoryPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {loading && (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-xs text-neutral-400">
-                        Loading inventory...
-                      </td>
-                    </tr>
-                  )}
+                  {loading && <AdminTableSkeletonRows rows={6} cols={7} />}
                   {!loading && filtered.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-xs text-neutral-400">
@@ -356,16 +354,16 @@ export default function AdminInventoryPage() {
                               <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-400">•</div>
                             )}
                           </div>
-                          <div>
-                            <p className="font-bold text-white">{item.name}</p>
-                            <p className="text-[10px] text-neutral-400">{item.subtitle}</p>
+                          <div className="min-w-0">
+                            <p className="font-bold text-white whitespace-nowrap">{item.name}</p>
+                            <p className="text-[10px] text-neutral-400 truncate max-w-[180px] sm:max-w-none">{item.subtitle}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-300">{item.category}</td>
-                      <td className="py-3.5 px-4 font-bold text-white">{item.price > 0 ? `GH₵ ${item.price.toFixed(2)}` : '—'}</td>
-                      <td className="py-3.5 px-4 font-bold text-white">{formatNumber(item.stock)} bottles</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 text-neutral-300 whitespace-nowrap">{item.category}</td>
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">{item.price > 0 ? `GH₵ ${item.price.toFixed(2)}` : '—'}</td>
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">{formatNumber(item.stock)} bottles</td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             item.stock === 0
@@ -378,23 +376,25 @@ export default function AdminInventoryPage() {
                           {item.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-400">—</td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openBatchModal(item, 'restock')}
-                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 text-xs font-semibold mr-1"
-                        >
-                          Log Batch
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openBatchModal(item, 'adjustment')}
-                          aria-label={`Adjust stock for ${item.name}`}
-                          className="p-1 text-neutral-500 hover:text-white"
-                        >
-                          <MoreVertical className="w-4 h-4 inline" />
-                        </button>
+                      <td className="py-3.5 px-4 text-neutral-400 whitespace-nowrap">—</td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openBatchModal(item, 'restock')}
+                            className="cta-base cta-touch px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 text-xs font-semibold"
+                          >
+                            Log Batch
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openBatchModal(item, 'adjustment')}
+                            aria-label={`Adjust stock for ${item.name}`}
+                            className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5"
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -422,7 +422,7 @@ export default function AdminInventoryPage() {
                   id="invProduct"
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                  className="w-full h-11 sm:h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                 >
                   {enriched.map((entry) => (
                     <option key={entry.id} value={entry.id}>
@@ -431,14 +431,14 @@ export default function AdminInventoryPage() {
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="invType">Movement Type</Label>
                   <select
                     id="invType"
                     value={movementType}
                     onChange={(e) => setMovementType(e.target.value as typeof movementType)}
-                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                    className="w-full h-11 sm:h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                   >
                     <option value="restock">Restock (Add Batch)</option>
                     <option value="adjustment">Adjustment</option>

@@ -32,14 +32,14 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px] origin-left bg-gradient-to-r from-white via-neutral-300 to-white shadow-[0_0_12px_rgba(255, 255, 255,0.8)]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px] origin-left bg-gradient-to-r from-white via-neutral-300 to-white shadow-[0_0_12px_rgba(255,255,255,0.8)]"
         style={{
           transform: `scaleX(${progress / 100})`,
           opacity: visible ? 1 : 0,
           transition: 'transform 420ms cubic-bezier(0.22,1,0.36,1), opacity 260ms ease',
         }}
       />
-      <div key={pathname} className="animate-page-enter min-h-screen w-full">
+      <div key={pathname} className="animate-page-enter min-h-dvh w-full">
         {children}
       </div>
     </>

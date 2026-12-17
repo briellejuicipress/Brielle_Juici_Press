@@ -6,6 +6,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
+import { Navbar } from '@/components/marketing/Navbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -170,31 +171,42 @@ export default function OrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white" />
-          <p className="text-sm text-neutral-400">Loading order&hellip;</p>
-        </div>
+      <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+        <Navbar />
+        <main aria-busy="true" className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <div className="flex items-center gap-2 text-sm text-neutral-400">
+            <Loader2 className="h-4 w-4 animate-spin text-white" />
+            <span>Loading order&hellip;</span>
+          </div>
+          <div className="skeleton-shimmer h-64 rounded-xl border border-white/8" />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="skeleton-shimmer h-48 rounded-xl border border-white/8" />
+            <div className="skeleton-shimmer h-48 rounded-xl border border-white/8" />
+          </div>
+        </main>
       </div>
     );
   }
 
   if (!order) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-        <Button variant="ghost" size="sm" asChild className="ml-2">
-          <Link href="/orders">
-            <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
-          </Link>
-        </Button>
-        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-10 text-center">
-          <AlertCircle className="h-8 w-8 text-neutral-500" />
-          <h1 className="text-2xl font-bold text-white">Order Not Found</h1>
-          <p className="text-sm text-neutral-400">{error || 'We could not find this order.'}</p>
-          <Button variant="outline" asChild>
-            <Link href="/orders">Back to Orders</Link>
+      <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+        <Navbar />
+        <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+          <Button variant="ghost" size="sm" asChild className="-ml-2">
+            <Link href="/orders">
+              <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+            </Link>
           </Button>
-        </div>
+          <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-white/8 bg-[#0b0b0b] p-10 text-center">
+            <AlertCircle className="h-8 w-8 text-neutral-500" />
+            <h1 className="text-2xl font-bold text-white">Order Not Found</h1>
+            <p className="text-sm text-neutral-400">{error || 'We could not find this order.'}</p>
+            <Button variant="outline" asChild>
+              <Link href="/orders">Back to Orders</Link>
+            </Button>
+          </div>
+        </main>
       </div>
     );
   }
@@ -203,28 +215,30 @@ export default function OrderDetailPage() {
   const isCancelled = order.status === 'cancelled';
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pb-8 max-w-4xl mx-auto bg-[#050508] text-white">
-      <Button variant="ghost" size="sm" asChild className="ml-2">
-        <Link href="/orders">
-          <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
-        </Link>
-      </Button>
+    <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+      <Navbar />
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
+        <Button variant="ghost" size="sm" asChild className="-ml-2">
+          <Link href="/orders">
+            <ChevronLeft className="h-4 w-4 mr-1" /> Back to Orders
+          </Link>
+        </Button>
 
-      {cancelMessage && (
-        <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
-          {cancelMessage}
-        </div>
-      )}
+        {cancelMessage && (
+          <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
+            {cancelMessage}
+          </div>
+        )}
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">{order.orderNumber}</h1>
-          <p className="text-neutral-400 mt-1">Placed {formatDateTime(order.createdAt)}</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="break-all text-2xl md:text-3xl font-bold text-white">{order.orderNumber}</h1>
+            <p className="text-neutral-400 mt-1">Placed {formatDateTime(order.createdAt)}</p>
+          </div>
+          <Badge variant="outline" className={`self-start sm:self-auto text-sm px-3 py-1 ${['confirmed', 'preparing', 'out_for_delivery'].includes(order.status) ? 'border-white/20 bg-white/10 text-white' : order.status === 'delivered' ? 'border-white bg-white text-black' : order.status === 'cancelled' ? 'border-white/15 bg-transparent text-neutral-500' : 'border-white/15 bg-white/5 text-neutral-300'}`}>
+            {order.status === 'pending' ? 'Pending' : order.status.replace('_', ' ')}
+          </Badge>
         </div>
-        <Badge variant="outline" className={`text-sm px-3 py-1 ${['confirmed', 'preparing', 'out_for_delivery'].includes(order.status) ? 'border-white/20 bg-white/10 text-white' : order.status === 'delivered' ? 'border-white bg-white text-black' : order.status === 'cancelled' ? 'border-white/15 bg-transparent text-neutral-500' : 'border-white/15 bg-white/5 text-neutral-300'}`}>
-          {order.status === 'pending' ? 'Pending' : order.status.replace('_', ' ')}
-        </Badge>
-      </div>
 
       <Card>
         <CardHeader className="pb-3">
@@ -305,20 +319,20 @@ export default function OrderDetailPage() {
             )}
             <div className="space-y-3">
               <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
-                <MapPinIcon className="h-5 w-5 text-neutral-400" />
-                <div>
-                  <p className="font-medium">{order.shippingAddress.name}</p>
+                <MapPinIcon className="h-5 w-5 shrink-0 text-neutral-400" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium break-words">{order.shippingAddress.name}</p>
                   <p className="text-sm text-neutral-400">{order.shippingAddress.phone}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3 p-3 bg-white/5 rounded-lg">
-                <MapPin className="h-5 w-5 text-neutral-400 mt-0.5" />
-                <p className="text-sm text-neutral-400">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}, {order.shippingAddress.area}, {order.shippingAddress.city}</p>
+                <MapPin className="h-5 w-5 shrink-0 text-neutral-400 mt-0.5" />
+                <p className="min-w-0 flex-1 break-words text-sm text-neutral-400">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}, {order.shippingAddress.area}, {order.shippingAddress.city}</p>
               </div>
               {order.deliveryInstructions && (
                 <div className="flex items-start gap-3 p-3 bg-white/5 rounded-lg">
-                  <AlertCircle className="h-5 w-5 text-neutral-400 mt-0.5" />
-                  <p className="text-sm text-neutral-400">{order.deliveryInstructions}</p>
+                  <AlertCircle className="h-5 w-5 shrink-0 text-neutral-400 mt-0.5" />
+                  <p className="min-w-0 flex-1 break-words text-sm text-neutral-400">{order.deliveryInstructions}</p>
                 </div>
               )}
             </div>
@@ -333,18 +347,20 @@ export default function OrderDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
-              {order.paymentMethod === 'mobile_money' ? <Smartphone className="h-5 w-5 text-white" /> : order.paymentMethod === 'card' ? <CreditCard className="h-5 w-5 text-white" /> : <Truck className="h-5 w-5 text-white" />}
-              <div>
+            <div className="flex flex-wrap items-center gap-3 p-3 bg-white/5 rounded-lg">
+              <span className="shrink-0">
+                {order.paymentMethod === 'mobile_money' ? <Smartphone className="h-5 w-5 text-white" /> : order.paymentMethod === 'card' ? <CreditCard className="h-5 w-5 text-white" /> : <Truck className="h-5 w-5 text-white" />}
+              </span>
+              <div className="min-w-0 flex-1">
                 <p className="font-medium">{(order.paymentMethod ?? 'cash_on_delivery').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}</p>
-                <p className="text-sm text-neutral-400">
+                <p className="text-sm text-neutral-400 break-words">
                   {order.paymentMethod === 'mobile_money' && 'MTN MoMo / Vodafone Cash / AirtelTigo'}
                   {order.paymentMethod === 'card' && 'Visa, Mastercard, Verve (Paystack)'}
                   {order.paymentMethod === 'bank_transfer' && 'Direct bank transfer'}
                   {order.paymentMethod === 'cash_on_delivery' && 'Pay on delivery'}
                 </p>
               </div>
-              <Badge variant={order.paymentStatus === 'paid' ? 'success' : order.paymentStatus === 'pending' ? 'warning' : 'destructive'} className="ml-auto">
+              <Badge variant={order.paymentStatus === 'paid' ? 'success' : order.paymentStatus === 'pending' ? 'warning' : 'destructive'} className="shrink-0 sm:ml-auto">
                 {order.paymentStatus.replace('_', ' ')}
               </Badge>
             </div>
@@ -383,11 +399,15 @@ export default function OrderDetailPage() {
           <div className="space-y-3">
             {order.items.map((item, i) => (
               <div key={i} className="flex items-center gap-4 p-3 bg-white/5 rounded-lg">
-                <div className="h-12 w-12 rounded-lg bg-white/10 flex-shrink-0 overflow-hidden">
-                  <Image src={item.productImage ?? '/products/watermelon-bliss.jpg'} alt={item.productName} width={48} height={48} className="h-full w-full object-cover" />
+                <div className="h-12 w-12 rounded-lg bg-white/10 flex-shrink-0 overflow-hidden flex items-center justify-center text-neutral-500">
+                  {item.productImage ? (
+                    <Image src={item.productImage} alt={item.productName} width={48} height={48} className="h-full w-full object-cover" />
+                  ) : (
+                    <Package className="h-5 w-5" />
+                  )}
                 </div>
-                <div className="flex-1">
-                  <p className="font-medium">{item.productName}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{item.productName}</p>
                   <p className="text-sm text-neutral-400">Qty: {item.quantity} × {formatCurrency(item.price)}</p>
                 </div>
                 <p className="font-medium">{formatCurrency(item.total)}</p>
@@ -415,6 +435,7 @@ export default function OrderDetailPage() {
           <Link href="/catalog">Continue Shopping</Link>
         </Button>
       </div>
+      </main>
     </div>
   );
 }

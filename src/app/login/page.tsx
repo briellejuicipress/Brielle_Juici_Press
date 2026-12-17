@@ -39,7 +39,7 @@ export default function LoginPage() {
   }, [isAuthenticated, isConfigured, isLoading, router]);
 
   return (
-    <div className="min-h-screen bg-[#050508] text-white px-4 py-12 flex flex-col items-center justify-center">
+    <div className="min-h-dvh bg-[#050508] text-white px-4 py-12 pb-[max(3rem,env(safe-area-inset-bottom))] flex flex-col items-center justify-center">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
           <Link

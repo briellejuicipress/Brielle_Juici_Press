@@ -1,21 +1,21 @@
 'use client';
 
 import * as React from 'react';
-import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { StoreConfigProvider } from '@/lib/commerce/store-config-context';
+import { SmoothScroll } from '@/components/motion/SmoothScroll';
+import { BrielleAssistantLauncher } from '@/components/support/BrielleAssistantLauncher';
+import { CustomerMobileNav } from '@/components/customer/CustomerMobileNav';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <NextThemesProvider
-      attribute="class"
-      defaultTheme="dark"
-      forcedTheme="dark"
-      disableTransitionOnChange
-    >
-      <AuthProvider>
-        <StoreConfigProvider>{children}</StoreConfigProvider>
-      </AuthProvider>
-    </NextThemesProvider>
+    <AuthProvider>
+      <StoreConfigProvider>
+        <SmoothScroll />
+        {children}
+        <BrielleAssistantLauncher />
+        <CustomerMobileNav />
+      </StoreConfigProvider>
+    </AuthProvider>
   );
 }

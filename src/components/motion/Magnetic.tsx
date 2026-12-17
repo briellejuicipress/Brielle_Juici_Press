@@ -2,17 +2,20 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { useReducedMotion } from '@/lib/motion/cta';
 
 interface MagneticProps extends React.HTMLAttributes<HTMLSpanElement> {
   children: React.ReactNode;
   strength?: number;
+  disabled?: boolean;
 }
 
-export function Magnetic({ children, className, strength = 8, ...props }: MagneticProps) {
+export function Magnetic({ children, className, strength = 8, disabled = false, ...props }: MagneticProps) {
   const ref = React.useRef<HTMLSpanElement | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const onMove = (event: React.PointerEvent<HTMLSpanElement>) => {
-    if (event.pointerType !== 'mouse') return;
+    if (disabled || reducedMotion || event.pointerType !== 'mouse') return;
     const node = ref.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();

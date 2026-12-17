@@ -43,10 +43,14 @@ export function BrielleLogo({ size = 'md', href = '/', className = '', light = f
 
       {/* Brand Name */}
       <span
-        className={`font-extrabold tracking-[0.25em] leading-none ${
+        className={`font-extrabold leading-none ${
           light ? 'text-black' : 'text-white'
         } ${
-          size === 'sm' ? 'text-sm' : size === 'lg' ? 'text-2xl' : 'text-lg'
+          size === 'sm'
+            ? 'text-sm tracking-[0.18em]'
+            : size === 'lg'
+              ? 'text-2xl tracking-[0.22em] sm:tracking-[0.25em]'
+              : 'text-base sm:text-lg tracking-[0.16em] sm:tracking-[0.25em]'
         }`}
         style={{ fontFamily: 'var(--font-sans), sans-serif' }}
       >
@@ -54,16 +58,16 @@ export function BrielleLogo({ size = 'md', href = '/', className = '', light = f
       </span>
 
       {/* Sub-tagline */}
-      <div className="flex items-center gap-1.5 mt-0.5">
-        <span className="w-2.5 h-[1px] bg-white/60" />
+      <div className="flex items-center gap-1 sm:gap-1.5 mt-0.5">
+        <span className="w-2 sm:w-2.5 h-[1px] bg-white/60" />
         <span
-          className={`font-medium tracking-[0.22em] text-[8px] uppercase ${
+          className={`font-medium tracking-[0.16em] sm:tracking-[0.22em] text-[7.5px] sm:text-[8px] uppercase ${
             light ? 'text-neutral-700' : 'text-neutral-300'
           }`}
         >
           JUICI PRESS
         </span>
-        <span className="w-2.5 h-[1px] bg-white/60" />
+        <span className="w-2 sm:w-2.5 h-[1px] bg-white/60" />
       </div>
     </div>
   );

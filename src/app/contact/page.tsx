@@ -4,6 +4,8 @@ import * as React from 'react';
 import { Navbar } from '@/components/marketing/Navbar';
 import { MapPin, Phone, Clock, Send, MessageSquare, Check, AlertCircle } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
+import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { Button } from '@/components/ui/button';
 
 const SUPPORT_EMAIL = 'orders@briellejuicipress.com';
 const SUPPORT_WHATSAPP = '233593953835';
@@ -50,7 +52,7 @@ export default function ContactPage() {
     <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-[calc(6.75rem+env(safe-area-inset-bottom))] space-y-12 overflow-x-clip md:pb-12">
         <Reveal className="text-center max-w-2xl mx-auto space-y-3">
           <span className="text-white text-xs font-bold tracking-[0.25em] uppercase">
             REACH OUT TO US
@@ -61,10 +63,10 @@ export default function ContactPage() {
           </p>
         </Reveal>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start overflow-x-clip">
           {/* Info cards */}
           <Reveal variant="left" className="lg:col-span-5 space-y-4">
-            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+            <SpotlightCard className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
               <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
                 <MapPin className="w-5 h-5" />
               </div>
@@ -72,9 +74,9 @@ export default function ContactPage() {
               <p className="text-xs text-neutral-400 leading-relaxed">
                 Janelle Apartment, Adjei-Kojo, Accra, Ghana
               </p>
-            </div>
+            </SpotlightCard>
 
-            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+            <SpotlightCard className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
               <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
                 <Phone className="w-5 h-5" />
               </div>
@@ -89,24 +91,24 @@ export default function ContactPage() {
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Chat on WhatsApp</span>
               </a>
-            </div>
+            </SpotlightCard>
 
-            <div className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
+            <SpotlightCard className="p-6 rounded-2xl bg-[#0b0b0b] border border-white/8 space-y-3 transition-all duration-500 hover:-translate-y-1 hover:border-white/30">
               <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
                 <Clock className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-white text-base">Fresh Press & Delivery Hours</h3>
               <p className="text-xs text-neutral-400">Monday - Sunday 8:00am - 8:00pm</p>
-            </div>
+            </SpotlightCard>
           </Reveal>
 
           {/* Form */}
-          <Reveal variant="right" delay={120} className="lg:col-span-7 p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
+          <Reveal variant="right" delay={120} className="lg:col-span-7 p-5 sm:p-8 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5">
             <h3 className="text-xl font-bold text-white">Send Us a Direct Message</h3>
-            <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-neutral-400 font-medium">Your Full Name</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-neutral-400 font-medium">Your Full Name</label>
                   <input
                     type="text"
                     required
@@ -116,11 +118,11 @@ export default function ContactPage() {
                       setError(null);
                     }}
                     placeholder="Nana Kwame"
-                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                    className="w-full min-h-[44px] h-11 sm:h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-base sm:text-sm text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-neutral-400 font-medium">Phone Number</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-neutral-400 font-medium">Phone Number</label>
                   <input
                     type="tel"
                     required
@@ -130,13 +132,13 @@ export default function ContactPage() {
                       setError(null);
                     }}
                     placeholder="+233 24 000 0000"
-                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                    className="w-full min-h-[44px] h-11 sm:h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-base sm:text-sm text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-neutral-400 font-medium">Email Address</label>
+              <div className="space-y-1.5">
+                <label className="text-xs text-neutral-400 font-medium">Email Address</label>
                 <input
                   type="email"
                   required
@@ -146,16 +148,16 @@ export default function ContactPage() {
                     setError(null);
                   }}
                   placeholder="nana@example.com"
-                  className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  className="w-full min-h-[44px] h-11 sm:h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-base sm:text-sm text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-neutral-400 font-medium">Subject</label>
+              <div className="space-y-1.5">
+                <label className="text-xs text-neutral-400 font-medium">Subject</label>
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-[#0c0c0c] border border-white/10 text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40"
+                  className="w-full min-h-[44px] h-11 sm:h-10 px-3 rounded-xl bg-[#0c0c0c] border border-white/10 text-base sm:text-sm text-white transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40"
                 >
                   <option>Home / Office Juice Delivery</option>
                   <option>Corporate Weekly Subscription</option>
@@ -164,8 +166,8 @@ export default function ContactPage() {
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-neutral-400 font-medium">Your Message</label>
+              <div className="space-y-1.5">
+                <label className="text-xs text-neutral-400 font-medium">Your Message</label>
                 <textarea
                   rows={4}
                   required
@@ -175,7 +177,7 @@ export default function ContactPage() {
                     setError(null);
                   }}
                   placeholder="Tell us what you'd like to know..."
-                  className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
+                  className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-base sm:text-sm text-white placeholder-neutral-600 transition-all duration-300 focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/40 focus:bg-white/[0.07]"
                 />
               </div>
 
@@ -203,15 +205,17 @@ export default function ContactPage() {
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
-                className="shine w-full py-3.5 rounded-xl bg-white hover:bg-neutral-300 text-black font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(255, 255, 255,0.35)] hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95"
+                variant="lime"
+                size="lg"
+                state={error ? 'error' : prepared ? 'success' : 'idle'}
+                showStateIcon={Boolean(error || prepared)}
+                className="w-full text-xs"
               >
-                <span className="flex items-center gap-2">
-                  <Send className="w-4 h-4" />
-                  <span>Send Message</span>
-                </span>
-              </button>
+                {!error && !prepared && <Send className="w-4 h-4" aria-hidden="true" />}
+                <span>Send Message</span>
+              </Button>
             </form>
           </Reveal>
         </div>

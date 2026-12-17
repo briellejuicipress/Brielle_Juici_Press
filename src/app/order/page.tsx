@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { Navbar } from '@/components/marketing/Navbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { storageGet, storageSet, storageAvailableFlag } from '@/lib/storage';
 import { useAuth } from '@/lib/auth/auth-context';
-import { ChevronLeft, CheckCircle2, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 
 const FLAVORS = [
   { name: 'Golden Passion', blend: 'Pineapple & Passion' },
@@ -415,13 +416,15 @@ export default function OrderPage() {
   const waHref = `https://wa.me/${(config.whatsapp || '233593953835').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 sm:px-6 py-8 pb-24 min-h-screen bg-[#050508] text-white">
-      <div className="flex items-center justify-between mb-6">
-        <div>
+    <div className="min-h-screen bg-[#050508] text-white selection:bg-white selection:text-black">
+      <Navbar />
+      <div className="mx-auto max-w-2xl px-4 sm:px-6 py-8 pb-[calc(6.75rem+env(safe-area-inset-bottom))] md:pb-16">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Order form</h1>
           <p className="text-sm text-neutral-400 mt-1">Cold-pressed in small batches. No added sugar.</p>
         </div>
-        <Link href="/catalog" className="text-sm text-white hover:text-white font-medium inline-flex items-center gap-1">
+        <Link href="/catalog" className="cta-nav min-h-[44px] shrink-0 text-sm text-white hover:text-white font-medium inline-flex items-center gap-1">
           <ChevronLeft className="h-4 w-4" /> Catalog
         </Link>
       </div>
@@ -496,7 +499,7 @@ export default function OrderPage() {
                       type="button"
                       onClick={() => setOrderType(opt.key)}
                       className={cn(
-                        'flex-1 rounded-full py-2 text-xs font-bold transition-colors',
+                        'cta-base min-h-[44px] sm:min-h-[38px] flex-1 rounded-full py-2 text-xs font-bold transition-colors',
                         orderType === opt.key ? 'bg-white text-black' : 'text-neutral-400 hover:text-neutral-200'
                       )}
                     >
@@ -537,7 +540,7 @@ export default function OrderPage() {
                       value={bizType}
                       onChange={(e) => setBizType(e.target.value)}
                       required
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                      className="mt-1 min-h-[44px] h-11 sm:h-10 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                     >
                       <option value="" disabled>Select business type</option>
                       <option>Supermarket</option>
@@ -561,7 +564,7 @@ export default function OrderPage() {
                       id="frequency"
                       value={frequency}
                       onChange={(e) => setFrequency(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                      className="mt-1 min-h-[44px] h-11 sm:h-10 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                     >
                       <option value="one-time">One-time</option>
                       <option value="weekly">Weekly</option>
@@ -579,7 +582,7 @@ export default function OrderPage() {
               </div>
               <div>
                 <Label htmlFor="neededBy">Needed by</Label>
-                <Input id="neededBy" type="date" min={today} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} required className="mt-1" />
+                <Input id="neededBy" type="date" min={today} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} required className="mt-1 min-w-0" />
               </div>
             </CardContent>
           </Card>
@@ -598,7 +601,7 @@ export default function OrderPage() {
                       type="button"
                       onClick={() => setFulfillment(opt.key)}
                       className={cn(
-                        'flex-1 rounded-full py-2 text-xs font-bold transition-colors',
+                        'cta-base min-h-[44px] sm:min-h-[38px] flex-1 rounded-full py-2 text-xs font-bold transition-colors',
                         fulfillment === opt.key ? 'bg-white text-black' : 'text-neutral-400 hover:text-neutral-200'
                       )}
                     >
@@ -615,7 +618,7 @@ export default function OrderPage() {
                       onChange={(e) => setAddress(e.target.value)}
                       required
                       placeholder="Street, area, landmark"
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm min-h-[64px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm min-h-[72px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                     />
                   </div>
                 )}
@@ -651,7 +654,7 @@ export default function OrderPage() {
                                 type="button"
                                 onClick={() => setPickSizes((prev) => ({ ...prev, [flavor.name]: s }))}
                                 className={cn(
-                                  'px-3 py-1.5 text-xs font-semibold transition-colors',
+                                  'cta-touch px-3 py-1.5 text-xs font-semibold transition-colors',
                                   size === s ? 'bg-white text-black' : 'text-neutral-400 hover:text-neutral-200'
                                 )}
                               >
@@ -664,7 +667,7 @@ export default function OrderPage() {
                               type="button"
                               aria-label={`Decrease ${flavor.name} quantity`}
                               onClick={() => setPickQtys((prev) => ({ ...prev, [flavor.name]: Math.max(1, qty - 1) }))}
-                              className="w-8 h-8 text-neutral-500 hover:bg-white/10 rounded-full flex items-center justify-center"
+                              className="cta-touch w-9 h-9 sm:w-8 sm:h-8 text-neutral-500 hover:bg-white/10 rounded-full flex items-center justify-center"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -673,7 +676,7 @@ export default function OrderPage() {
                               type="button"
                               aria-label={`Increase ${flavor.name} quantity`}
                               onClick={() => setPickQtys((prev) => ({ ...prev, [flavor.name]: Math.min(999, qty + 1) }))}
-                              className="w-8 h-8 text-neutral-500 hover:bg-white/10 rounded-full flex items-center justify-center"
+                              className="cta-touch w-9 h-9 sm:w-8 sm:h-8 text-neutral-500 hover:bg-white/10 rounded-full flex items-center justify-center"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -714,13 +717,13 @@ export default function OrderPage() {
                       const unitPrice = getUnitPrice(prices, item.flavor, item.size, orderType, totalQty);
                       return (
                         <div key={`${item.flavor}-${item.size}-${idx}`} className="flex items-center gap-2 py-1.5 text-sm">
-                          <span className="text-neutral-400 flex-1">{item.qty} &times; {item.flavor} {item.size}ml</span>
-                          <span className="font-mono">{formatCedi(unitPrice * item.qty)}</span>
+                          <span className="min-w-0 flex-1 truncate text-neutral-400">{item.qty} &times; {item.flavor} {item.size}ml</span>
+                          <span className="shrink-0 font-mono">{formatCedi(unitPrice * item.qty)}</span>
                           <button
                             type="button"
                             onClick={() => removeOrderItem(idx)}
                             aria-label={`Remove ${item.flavor} ${item.size}ml`}
-                            className="text-neutral-400 hover:text-white transition-colors"
+                            className="cta-base cta-touch h-9 w-9 shrink-0 rounded-md text-neutral-400 hover:bg-white/5 hover:text-white"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -754,7 +757,7 @@ export default function OrderPage() {
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     required
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                    className="mt-1 min-h-[44px] h-11 sm:h-10 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                   >
                     <option value="" disabled>Select payment method</option>
                     <option value="cash">Cash</option>
@@ -784,7 +787,7 @@ export default function OrderPage() {
                     onChange={(e) => setCustomWhat(e.target.value)}
                     required
                     placeholder="e.g. private-label bottles with our own logo, a custom flavor blend, personalised labels for an event..."
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm min-h-[72px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm min-h-[72px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -793,7 +796,7 @@ export default function OrderPage() {
                     id="customPurpose"
                     value={customPurpose}
                     onChange={(e) => setCustomPurpose(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                    className="mt-1 min-h-[44px] h-11 sm:h-10 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
                   >
                     <option value="" disabled>Select purpose</option>
                     <option value="private-label">Private label / resale</option>
@@ -819,7 +822,7 @@ export default function OrderPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Optional"
-                className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-sm min-h-[64px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b0b0b] px-3 py-2 text-base sm:text-sm min-h-[64px] focus:border-neutral-400 focus:ring-2 focus:ring-neutral-400/30 focus:outline-none"
               />
               {formError && <p className="text-white text-sm font-semibold mt-3">{formError}</p>}
               {needsSignIn && (
@@ -829,14 +832,22 @@ export default function OrderPage() {
                   </Link>
                 </p>
               )}
-              <Button type="submit" variant="lime" size="lg" className="w-full mt-4" disabled={submitting}>
-                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {submitting ? 'Placing order…' : 'Place order'}
+              <Button
+                type="submit"
+                variant="lime"
+                size="lg"
+                className="w-full mt-4"
+                state={submitting ? 'loading' : formError ? 'error' : 'idle'}
+                loadingLabel="Placing order…"
+                disabled={submitting}
+              >
+                Place order
               </Button>
             </CardContent>
           </Card>
         </form>
       )}
+      </div>
     </div>
   );
 }

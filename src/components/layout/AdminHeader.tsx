@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, Bell, MessageSquare, ChevronDown, Store, LogOut, Settings, ShoppingBag } from 'lucide-react';
+import { Search, Bell, MessageSquare, ChevronDown, Store, LogOut, Settings, ShoppingBag, Menu } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +13,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/lib/auth/auth-context';
+import { TourTrigger } from '@/components/onboarding/GuidedTour';
 
 interface AdminHeaderProps {
   placeholder?: string;
   onSearch?: (query: string) => void;
+  onOpenMobileMenu?: () => void;
 }
 
 interface PendingOrderItem {
@@ -26,7 +28,11 @@ interface PendingOrderItem {
   total: number;
 }
 
-export function AdminHeader({ placeholder = 'Search anything...', onSearch }: AdminHeaderProps) {
+export function AdminHeader({
+  placeholder = 'Search anything...',
+  onSearch,
+  onOpenMobileMenu,
+}: AdminHeaderProps) {
   const router = useRouter();
   const { user, role, signOut } = useAuth();
   const [searchVal, setSearchVal] = React.useState('');
@@ -98,9 +104,19 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
       .slice(0, 2) || 'AD';
 
   return (
-    <header className="h-16 w-full bg-[#0a0a0a] border-b border-white/8 px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-40">
+    <header className="h-16 w-full shrink-0 bg-[#0a0a0a] border-b border-white/8 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-40">
+      {onOpenMobileMenu && (
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Open admin navigation"
+          className="lg:hidden cta-base flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      )}
       {/* Search Bar matching Image 5 & 2 */}
-      <form onSubmit={handleSubmit} className="flex-1 min-w-0 max-w-xl">
+      <form onSubmit={handleSubmit} data-tour="admin-search" className="flex-1 min-w-0 max-w-xl">
         <div className="group relative">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors duration-300 group-focus-within:text-white" />
           <input
@@ -110,7 +126,7 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
             onChange={handleChange}
             placeholder={placeholder}
             aria-label={placeholder}
-            className="h-10 w-full rounded-xl border border-white/10 bg-white/5 pl-10 pr-12 text-xs text-white placeholder-neutral-500 transition-all duration-300 focus:border-white/50 focus:bg-white/[0.07] focus:outline-none focus:ring-1 focus:ring-white/50 sm:text-sm"
+            className="h-10 w-full rounded-xl border border-white/10 bg-white/5 pl-10 pr-3 sm:pr-12 text-base sm:text-sm text-white placeholder-neutral-500 transition-all duration-300 focus:border-white/50 focus:bg-white/[0.07] focus:outline-none focus:ring-1 focus:ring-white/50"
           />
           <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-medium text-neutral-500 sm:block">
             /
@@ -130,18 +146,22 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
         <Link
           href="/"
           title="Back to Customer Storefront"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+          className="cta-nav cta-touch hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10"
         >
           <Store className="w-3.5 h-3.5 text-white" />
           <span>Customer View</span>
         </Link>
+
+        {/* Admin Guided Tour */}
+        <TourTrigger scope="admin" className="hidden sm:inline-flex rounded-lg" />
 
         {/* Notification Bell */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="group relative rounded-lg p-2 text-neutral-400 transition-colors hover:bg-white/5 hover:text-white"
+              data-tour="admin-notifications"
+              className="cta-base h-11 w-11 sm:h-10 sm:w-10 group relative rounded-lg p-2 text-neutral-400 hover:bg-white/5 hover:text-white"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-12" />
@@ -152,7 +172,7 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
               )}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
             <DropdownMenuLabel className="text-xs font-semibold">
               Pending Orders ({pendingTotal})
             </DropdownMenuLabel>
@@ -185,7 +205,7 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
           href="/admin/orders"
           aria-label="Orders & customer dispatch"
           title="View orders and customer delivery notes"
-          className="hidden sm:block p-2 text-neutral-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
+          className="cta-nav cta-touch hidden sm:inline-flex p-2 text-neutral-400 hover:text-white rounded-lg hover:bg-white/5"
         >
           <MessageSquare className="w-4 h-4" />
         </Link>
@@ -196,7 +216,7 @@ export function AdminHeader({ placeholder = 'Search anything...', onSearch }: Ad
             <button
               type="button"
               aria-label="Admin account menu"
-              className="flex items-center gap-2.5 pl-2 border-l border-white/10 text-left hover:opacity-90 transition-opacity"
+              className="cta-base min-h-[44px] flex items-center gap-2 pl-2 pr-1 rounded-lg border-l border-white/10 text-left hover:opacity-90"
             >
               <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-white to-neutral-900 text-xs font-extrabold text-black ring-2 ring-transparent transition-all duration-300 hover:ring-white/40">
                 {initials}

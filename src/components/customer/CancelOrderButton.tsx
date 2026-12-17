@@ -68,6 +68,7 @@ export function CancelOrderButton({
         type="button"
         variant="destructive"
         size={size}
+        state={notice?.type === 'error' ? 'error' : notice?.type === 'success' ? 'success' : 'idle'}
         className={cn('w-full sm:w-auto', className)}
         onClick={() => setOpen(true)}
       >
@@ -99,6 +100,7 @@ export function CancelOrderButton({
               variant="destructive"
               className="w-full sm:w-auto"
               loading={pending}
+              loadingLabel="Cancelling..."
               onClick={() => void confirmCancel()}
             >
               Yes, Cancel Order
@@ -111,7 +113,7 @@ export function CancelOrderButton({
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-in fixed bottom-24 left-1/2 z-[80] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-2 rounded-xl border border-white/15 bg-[#121212] px-4 py-3 text-sm text-white shadow-2xl sm:bottom-8"
+          className="animate-toast-in fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[80] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-2 rounded-xl border border-white/15 bg-[#121212] px-4 py-3 text-sm text-white shadow-2xl md:bottom-8"
         >
           {notice.type === 'success' ? (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />

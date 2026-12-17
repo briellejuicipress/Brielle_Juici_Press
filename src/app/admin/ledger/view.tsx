@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Trash2, Loader2, Download } from 'lucide-react';
+import { Trash2, Download } from 'lucide-react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
 import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
@@ -12,6 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AdminChartTooltip,
+  AdminConfirmDialog,
+  AdminErrorBanner,
+} from '@/components/analytics/AdminChartPrimitives';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 
 const FLAVORS = [
@@ -78,7 +84,7 @@ const TABS = [
 ];
 
 const inputClass =
-  'w-full border border-white/15 px-3 py-2 text-sm focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 bg-[#0b0b0b] text-white';
+  'w-full border border-white/15 px-3 py-2 text-base sm:text-sm focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 bg-[#0b0b0b] text-white';
 
 type LedgerEntry = {
   id?: string;
@@ -283,9 +289,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function KPICard({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
   return (
-    <div className="rounded-xl bg-[#0b0b0b] p-5 md:p-6 border border-white/8">
-      <div className="text-sm text-neutral-500 mb-2">{label}</div>
-      <div className={cn('text-2xl md:text-3xl font-bold', negative ? 'text-neutral-300' : 'text-white')}>{value}</div>
+    <div className="rounded-xl bg-[#0b0b0b] p-4 sm:p-5 md:p-6 border border-white/8 min-w-0">
+      <div className="text-xs sm:text-sm text-neutral-500 mb-1.5 sm:mb-2">{label}</div>
+      <div className={cn('text-xl sm:text-2xl md:text-3xl font-bold break-words', negative ? 'text-neutral-300' : 'text-white')}>{value}</div>
     </div>
   );
 }
@@ -316,21 +322,6 @@ function RankedBarList({ data, formatValue }: { data: { label: string; value: nu
   );
 }
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ name?: string; value?: number }>; label?: string }) {
-  if (!active || !payload || !payload.length) return null;
-  return (
-    <div className="bg-[#0b0b0b] border border-white px-3 py-2 text-xs rounded-lg shadow">
-      <div className="font-medium mb-1">{label}</div>
-      {payload.map((p, i) => (
-        <div key={i} className="flex justify-between gap-4">
-          <span>{p.name}</span>
-          <span className="tabular-nums">{formatCurrency(toNumber(p.value))}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export default function AdminLedgerPage() {
   const [dateRange, setDateRange] = React.useState('month');
   const [activeTab, setActiveTab] = React.useState('overview');
@@ -338,6 +329,7 @@ export default function AdminLedgerPage() {
   const [mutationError, setMutationError] = React.useState<string | null>(null);
   const [savingEntry, setSavingEntry] = React.useState(false);
   const [clearingAll, setClearingAll] = React.useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = React.useState(false);
   const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
 
   const [saleForm, setSaleForm] = React.useState<{
@@ -582,15 +574,14 @@ export default function AdminLedgerPage() {
     }
   }
 
-  async function handleClearAll() {
+  function handleClearAll() {
     const manualCandidates = entries.filter((entry) => Boolean(entry.id));
     if (manualCandidates.length === 0) return;
     if (manualCandidates.length > 20) {
       setMutationError('Bulk clear is limited to 20 entries per minute to protect financial audit limits.');
       return;
     }
-    if (!window.confirm('Delete manual sales and expense entries? Automatic order payments remain protected.')) return;
-    await executeClearAll(manualCandidates);
+    setConfirmClearOpen(true);
   }
 
   function exportLedgerCsv() {
@@ -613,28 +604,40 @@ export default function AdminLedgerPage() {
   if (loading) {
     return (
       <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
-        <div className="flex-1 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white" />
-        </div>
+        <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-7 w-44" />
+              <Skeleton className="h-4 w-72 max-w-full" />
+            </div>
+            <Skeleton className="h-9 w-48 max-w-full" />
+          </div>
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <Skeleton key={`ledger-kpi-skel-${idx}`} className="h-28 w-full rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-80 w-full rounded-xl" />
+        </main>
       </AdminPageShell>
     );
   }
 
   return (
     <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
-      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
+      <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Ledger</h1>
           <p className="text-neutral-400 mt-1">Sales and expenses ledger</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={exportLedgerCsv}>
             <Download className="h-4 w-4 mr-2" />
             Export CSV
           </Button>
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-44">
+            <SelectTrigger className="w-full sm:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -648,15 +651,15 @@ export default function AdminLedgerPage() {
         </div>
       </div>
 
-      {error && <p className="text-xs text-neutral-400">{error}</p>}
+      {error && <AdminErrorBanner message={error} onRetry={refresh} />}
 
-      <div className="border-b border-white/8 flex gap-6">
+      <div className="border-b border-white/8 flex gap-6 overflow-x-auto scrollbar-hide">
         {TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
             className={cn(
-              'py-3 text-sm border-b-2 -mb-px transition-colors',
+              'cta-touch py-3 text-sm border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0',
               activeTab === tab.key
                 ? 'border-white text-white font-medium'
                 : 'border-transparent text-neutral-400 hover:text-neutral-200'
@@ -677,7 +680,7 @@ export default function AdminLedgerPage() {
           </Card>
         ) : (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <KPICard label="Revenue" value={formatCurrency(totalRevenue)} />
               <KPICard label="Expenses" value={formatCurrency(totalExpenses)} />
               <KPICard label="Net profit" value={formatCurrency(netProfit)} negative={netProfit < 0} />
@@ -706,9 +709,9 @@ export default function AdminLedgerPage() {
                       <CartesianGrid vertical={false} stroke="#262626" />
                       <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#a3a3a3' }} axisLine={{ stroke: '#262626' }} tickLine={false} />
                       <YAxis tick={{ fontSize: 12, fill: '#a3a3a3' }} axisLine={false} tickLine={false} width={60} tickFormatter={(v) => formatAxis(toNumber(v))} />
-                      <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.06)' }} />
-                      <Bar dataKey="revenue" name="Revenue" fill="#FFFFFF" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="expenses" name="Expenses" fill="#262626" stroke="#a3a3a3" strokeWidth={1.5} radius={[0, 0, 0, 0]} />
+                      <Tooltip content={<AdminChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.06)' }} />
+                      <Bar dataKey="revenue" name="Revenue" fill="#FFFFFF" radius={[2, 2, 0, 0]} isAnimationActive animationDuration={450} />
+                      <Bar dataKey="expenses" name="Expenses" fill="#262626" stroke="#a3a3a3" strokeWidth={1.5} radius={[2, 2, 0, 0]} isAnimationActive animationDuration={450} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -749,7 +752,7 @@ export default function AdminLedgerPage() {
         ))}
 
       {activeTab === 'sales' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">Log a sale</CardTitle>
@@ -783,7 +786,7 @@ export default function AdminLedgerPage() {
                     </SelectContent>
                   </Select>
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Field label="Quantity">
                     <Input
                       type="number"
@@ -845,8 +848,8 @@ export default function AdminLedgerPage() {
             </CardContent>
           </Card>
 
-          <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">
                 All sales <span className="text-neutral-400 text-base">({sortedSales.length})</span>
               </h2>
@@ -881,7 +884,7 @@ export default function AdminLedgerPage() {
                           <td className="py-2 pr-3 text-right tabular-nums">{s.quantity || '—'}</td>
                           <td className="py-2 pr-3 text-right tabular-nums font-medium">{formatCurrency(s.total)}</td>
                           <td className="py-2 text-right pr-3">
-                            <button onClick={() => deleteById(s.id)} aria-label="Delete sale" className="text-neutral-500 hover:text-white transition-colors">
+                            <button onClick={() => deleteById(s.id)} aria-label="Delete sale" className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5 transition-colors">
                               <Trash2 size={16} />
                             </button>
                           </td>
@@ -897,7 +900,7 @@ export default function AdminLedgerPage() {
       )}
 
       {activeTab === 'expenses' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">Log an expense</CardTitle>
@@ -952,8 +955,8 @@ export default function AdminLedgerPage() {
             </CardContent>
           </Card>
 
-          <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">
                 All expenses <span className="text-neutral-400 text-base">({sortedExpenses.length})</span>
               </h2>
@@ -985,7 +988,7 @@ export default function AdminLedgerPage() {
                             <button
                               onClick={() => deleteById(ex.id)}
                               aria-label="Delete expense"
-                              className="text-neutral-500 hover:text-white transition-colors"
+                              className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -1006,13 +1009,28 @@ export default function AdminLedgerPage() {
           variant="ghost"
           size="sm"
           disabled={clearingAll || entries.length === 0}
-          onClick={() => void handleClearAll()}
+          onClick={handleClearAll}
           className="text-xs text-neutral-500 hover:text-white"
         >
           {clearingAll ? 'Clearing...' : 'Clear manual entries'}
         </Button>
       </div>
       </main>
+      <AdminConfirmDialog
+        open={confirmClearOpen}
+        onOpenChange={(open) => {
+          if (!open && !clearingAll) setConfirmClearOpen(false);
+        }}
+        title="Clear manual ledger entries?"
+        description="Deletes manual sales and expense entries in this view. Automatic verified order payments remain protected."
+        confirmLabel="Clear Manual Entries"
+        busy={clearingAll}
+        onConfirm={async () => {
+          const manualCandidates = entries.filter((entry) => Boolean(entry.id));
+          setConfirmClearOpen(false);
+          await executeClearAll(manualCandidates);
+        }}
+      />
       <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );

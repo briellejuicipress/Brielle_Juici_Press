@@ -18,32 +18,84 @@ import {
   Truck,
   ClipboardList,
   Receipt,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
+  Store,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-context';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
-const baseNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
-  { href: '/admin/fulfil', label: 'Fulfil', icon: ClipboardList },
-  { href: '/admin/delivery', label: 'Delivery', icon: Truck },
-  { href: '/admin/customers', label: 'Customers', icon: Users },
-  { href: '/admin/products', label: 'Products', icon: Package },
-  { href: '/admin/inventory', label: 'Inventory', icon: Warehouse },
-  { href: '/admin/ledger', label: 'Ledger', icon: Receipt },
-  { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
-  { href: '/admin/payments', label: 'Payments', icon: CreditCard },
-  { href: '/admin/settings', label: 'Settings', icon: Settings },
+interface AdminNavGroup {
+  id: string;
+  label: string;
+  items: Array<{
+    href: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
+}
+
+const navGroups: AdminNavGroup[] = [
+  {
+    id: 'operations',
+    label: 'Core Operations',
+    items: [
+      { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+      { href: '/admin/fulfil', label: 'Fulfil', icon: ClipboardList },
+      { href: '/admin/delivery', label: 'Delivery', icon: Truck },
+    ],
+  },
+  {
+    id: 'catalog',
+    label: 'Catalog & CRM',
+    items: [
+      { href: '/admin/customers', label: 'Customers', icon: Users },
+      { href: '/admin/products', label: 'Products', icon: Package },
+      { href: '/admin/inventory', label: 'Inventory', icon: Warehouse },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Growth',
+    items: [
+      { href: '/admin/ledger', label: 'Ledger', icon: Receipt },
+      { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+      { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
+      { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'System',
+    items: [{ href: '/admin/settings', label: 'Settings', icon: Settings }],
+  },
 ];
 
 interface AdminSidebarProps {
   collapsed?: boolean;
+  mobile?: boolean;
+  onToggleCollapse?: () => void;
+  onNavigate?: () => void;
 }
 
-export function AdminSidebar({ collapsed = false }: AdminSidebarProps) {
+export function AdminSidebar({
+  collapsed = false,
+  mobile = false,
+  onToggleCollapse,
+  onNavigate,
+}: AdminSidebarProps) {
   const pathname = usePathname();
   const { user, role } = useAuth();
   const [pendingCount, setPendingCount] = React.useState<number | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -58,100 +110,249 @@ export function AdminSidebar({ collapsed = false }: AdminSidebarProps) {
     return () => controller.abort();
   }, []);
 
-  const adminNavItems = React.useMemo(
-    () =>
-      baseNavItems.map((item) => ({
-        ...item,
-        badge: item.href === '/admin/orders' && pendingCount && pendingCount > 0 ? pendingCount : null,
-      })),
-    [pendingCount]
-  );
-
   const displayName = user?.name || 'Admin';
   const roleLabel = role.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const avatarInitial = displayName.charAt(0).toUpperCase() || 'A';
 
+  const isCompact = collapsed && !mobile;
+
+  const isItemActive = React.useCallback(
+    (href: string) =>
+      pathname === href || (href !== '/admin/dashboard' && pathname.startsWith(href)),
+    [pathname]
+  );
+
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
+
   return (
     <div
       className={cn(
-        'flex h-full flex-col bg-[#050508] transition-all duration-300 ease-in-out',
-        collapsed ? 'w-[72px]' : 'w-[72px] lg:w-[220px]'
+        'flex h-full shrink-0 flex-col bg-[#050508] transition-all duration-300 ease-in-out',
+        mobile
+          ? 'w-full'
+          : cn(
+              'hidden md:flex border-r border-white/8',
+              isCompact ? 'w-[72px]' : 'w-[72px] lg:w-[220px]'
+            )
       )}
     >
       {/* Logo */}
-      <div className="flex h-16 items-center justify-center border-b border-white/8 px-4">
-        {!collapsed ? (
-          <div className="flex items-center gap-2">
-            <div className="relative flex h-8 w-8 items-center justify-center">
+      <div
+        className={cn(
+          'flex h-16 shrink-0 items-center border-b border-white/8',
+          mobile
+            ? 'justify-between px-4'
+            : isCompact
+              ? 'justify-center px-3'
+              : 'justify-center px-3 lg:justify-between lg:px-4'
+        )}
+      >
+        {!isCompact ? (
+          <Link
+            href="/admin/dashboard"
+            onClick={() => onNavigate?.()}
+            className="flex min-h-[44px] items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
               <Leaf className="h-6 w-6 animate-breathe text-white" />
             </div>
-            <div className="hidden lg:block">
+            <div className={mobile ? 'block' : 'hidden lg:block'}>
               <p className="font-bold text-white text-sm tracking-widest">BRIELLE</p>
               <p className="text-white text-[10px] tracking-widest font-medium">JUICI PRESS</p>
             </div>
-          </div>
+          </Link>
         ) : (
-          <Leaf className="h-6 w-6 text-white" />
+          <Link
+            href="/admin/dashboard"
+            aria-label="BRIELLE Admin Dashboard"
+            className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/5"
+          >
+            <Leaf className="h-6 w-6 text-white" />
+          </Link>
+        )}
+
+        {mobile && onNavigate && (
+          <button
+            type="button"
+            onClick={onNavigate}
+            aria-label="Close admin navigation"
+            className="cta-base min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+
+        {!mobile && onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={cn(
+              'cta-base hidden lg:inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white',
+              isCompact && 'mx-auto'
+            )}
+          >
+            {isCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
         )}
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 p-3 space-y-0.5" aria-label="Admin navigation">
-        {adminNavItems.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            pathname === item.href ||
-            (item.href !== '/admin/dashboard' && pathname.startsWith(item.href));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-300',
-                isActive
-                  ? 'bg-white text-black shadow-[0_8px_24px_-10px_rgba(255, 255, 255,0.9)]'
-                  : 'text-white/60 hover:translate-x-0.5 hover:bg-white/8 hover:text-white',
-                collapsed
-                  ? 'justify-center px-2'
-                  : 'justify-center px-2 lg:justify-start lg:px-3'
-              )}
-              title={item.label}
-            >
-              {isActive && (
-                <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-black/60" />
-              )}
-              <Icon
-                className={cn(
-                  'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-110',
-                  isActive ? 'text-black' : ''
+      <TooltipProvider delayDuration={150}>
+        <nav
+          data-tour="admin-sidebar"
+          data-lenis-prevent="true"
+          className="flex-1 overflow-y-auto scrollbar-hide p-3 space-y-3"
+          aria-label="Admin navigation"
+        >
+          {navGroups.map((group) => {
+            const groupHasActive = group.items.some((item) => isItemActive(item.href));
+            const isGroupExpanded = !collapsedGroups[group.id] || groupHasActive;
+
+            return (
+              <div key={group.id} className="space-y-1">
+                {!isCompact && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={isGroupExpanded}
+                    className={cn(
+                      'cta-base w-full items-center justify-between rounded-lg px-2.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400 hover:bg-white/5 hover:text-white',
+                      mobile ? 'flex min-h-[44px]' : 'hidden lg:flex py-1.5'
+                    )}
+                  >
+                    <span>{group.label}</span>
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform duration-200',
+                        !isGroupExpanded && '-rotate-90'
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
                 )}
-              />
-              {!collapsed && <span className="hidden lg:block flex-1">{item.label}</span>}
-              {!collapsed && item.badge && (
-                <span
-                  key={item.badge}
+
+                {isCompact && group.id !== 'operations' && (
+                  <div className="mx-2 my-1 h-px bg-white/8" aria-hidden="true" />
+                )}
+
+                <div
                   className={cn(
-                    'animate-badge-pop ml-auto hidden h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold lg:flex',
-                    isActive ? 'bg-black/20 text-black' : 'bg-white text-black'
+                    'space-y-0.5',
+                    !isCompact && !isGroupExpanded && (mobile ? 'hidden' : 'lg:hidden')
                   )}
                 >
-                  {item.badge}
-                </span>
-              )}
-              {!isActive && (
-                <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/5 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-              )}
-            </Link>
-          );
-        })}
-      </nav>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = isItemActive(item.href);
+                    const badge =
+                      item.href === '/admin/orders' && pendingCount && pendingCount > 0
+                        ? pendingCount
+                        : null;
 
-      {/* Bottom promo */}
-      {!collapsed && (
-        <div className="hidden lg:block p-3 border-t border-white/8">
-          <div className="rounded-xl bg-gradient-to-br from-neutral-900/40 to-neutral-900/20 border border-white/20 p-3 mb-3">
-            <div className="flex items-center gap-2 mb-1">
-              <Leaf className="h-4 w-4 text-white" />
+                    const linkNode = (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => onNavigate?.()}
+                        aria-label={item.label}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={cn(
+                          'cta-nav cta-touch group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2 text-sm font-medium',
+                          isActive
+                            ? 'bg-white text-black shadow-[0_8px_24px_-10px_rgba(255,255,255,0.45)]'
+                            : 'text-white/60 hover:translate-x-0.5 hover:bg-white/8 hover:text-white',
+                          isCompact
+                            ? 'min-h-[44px] justify-center px-2'
+                            : mobile
+                              ? 'min-h-[44px] justify-start px-3'
+                              : 'min-h-[44px] justify-center px-2 lg:min-h-[40px] lg:justify-start lg:px-3'
+                        )}
+                        title={mobile ? undefined : item.label}
+                      >
+                        {isActive && (
+                          <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-black/60" />
+                        )}
+                        <Icon
+                          className={cn(
+                            'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-110',
+                            isActive ? 'text-black' : ''
+                          )}
+                        />
+                        {!isCompact && (
+                          <span className={cn('flex-1 truncate', !mobile && 'hidden lg:block')}>
+                            {item.label}
+                          </span>
+                        )}
+                        {!isCompact && badge && (
+                          <span
+                            key={badge}
+                            className={cn(
+                              'animate-badge-pop ml-auto h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold',
+                              mobile ? 'flex' : 'hidden lg:flex',
+                              isActive ? 'bg-black/20 text-black' : 'bg-white text-black'
+                            )}
+                          >
+                            {badge}
+                          </span>
+                        )}
+                        {!isActive && (
+                          <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/5 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                        )}
+                      </Link>
+                    );
+
+                    if (!mobile) {
+                      return (
+                        <Tooltip key={item.href}>
+                          <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
+                          <TooltipContent
+                            side="right"
+                            className={cn('text-xs font-medium', !isCompact && 'lg:hidden')}
+                          >
+                            <span>{item.label}</span>
+                            {badge ? ` (${badge})` : ''}
+                          </TooltipContent>
+                        </Tooltip>
+                      );
+                    }
+
+                    return linkNode;
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </nav>
+      </TooltipProvider>
+
+      {/* Bottom promo + mobile quick links */}
+      {!isCompact ? (
+        <div
+          className={cn(
+            'shrink-0 border-t border-white/8 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3',
+            !mobile && 'hidden lg:block'
+          )}
+        >
+          {mobile && (
+            <Link
+              href="/"
+              onClick={() => onNavigate?.()}
+              className="cta-nav flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"
+            >
+              <Store className="h-4 w-4" />
+              <span>Customer Storefront</span>
+            </Link>
+          )}
+          <div className="rounded-xl bg-gradient-to-br from-neutral-900/40 to-neutral-900/20 border border-white/20 p-3">
+            <div className="flex items-center gap-2">
+              <Leaf className="h-4 w-4 shrink-0 text-white" />
               <span className="text-xs font-semibold text-white">Real Fruit. Real Impact.</span>
             </div>
           </div>
@@ -164,6 +365,15 @@ export function AdminSidebar({ collapsed = false }: AdminSidebarProps) {
               <p className="text-xs font-semibold text-white truncate">{displayName}</p>
               <p className="text-[10px] text-white/40 truncate">{roleLabel}</p>
             </div>
+          </div>
+        </div>
+      ) : (
+        <div className="hidden lg:flex justify-center py-3 border-t border-white/8 shrink-0">
+          <div
+            title={`${displayName} · ${roleLabel}`}
+            className="h-8 w-8 rounded-full bg-white flex items-center justify-center text-black font-bold text-sm"
+          >
+            {avatarInitial}
           </div>
         </div>
       )}

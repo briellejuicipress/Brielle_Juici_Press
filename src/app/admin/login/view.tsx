@@ -240,7 +240,7 @@ export function AdminLoginView({
   };
 
   return (
-    <div className="min-h-screen bg-[#050508] text-white px-4 py-12 flex flex-col items-center justify-center">
+    <div className="min-h-dvh bg-[#050508] text-white px-4 py-12 pb-[max(3rem,env(safe-area-inset-bottom))] flex flex-col items-center justify-center">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2.5">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold tracking-widest text-white">
@@ -271,8 +271,29 @@ export function AdminLoginView({
                   </>
                 )}
               </CardTitle>
-              <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-300">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-300">
                 Single Owner
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap sm:flex-nowrap items-center gap-2 text-[10px] font-medium">
+              <span
+                className={
+                  step === 'credentials'
+                    ? 'whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 font-semibold text-black'
+                    : 'whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-neutral-300'
+                }
+              >
+                1. Owner Credentials
+              </span>
+              <span className="hidden min-[360px]:block h-px flex-1 bg-white/10" aria-hidden="true" />
+              <span
+                className={
+                  step !== 'credentials'
+                    ? 'whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 font-semibold text-black'
+                    : 'whitespace-nowrap rounded-full border border-white/10 bg-transparent px-2.5 py-0.5 text-neutral-500'
+                }
+              >
+                2. AAL2 Verification
               </span>
             </div>
           </CardHeader>
@@ -413,7 +434,7 @@ export function AdminLoginView({
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleResetToCredentials()}
-                  className="text-xs text-neutral-400 underline-offset-4 hover:text-white hover:underline"
+                  className="cta-base cta-touch px-1 text-xs text-neutral-400 underline-offset-4 hover:text-white hover:underline"
                 >
                   Sign out and start over
                 </button>
@@ -450,7 +471,7 @@ export function AdminLoginView({
                           <button
                             type="button"
                             onClick={() => setShowEnrollSecret((prev) => !prev)}
-                            className="inline-flex items-center gap-1 hover:text-white"
+                            className="cta-base cta-touch inline-flex items-center gap-1 px-2 hover:text-white"
                           >
                             {showEnrollSecret ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                             <span>{showEnrollSecret ? 'Hide' : 'Reveal'}</span>
@@ -458,7 +479,7 @@ export function AdminLoginView({
                           <button
                             type="button"
                             onClick={() => void copyEnrollSecret()}
-                            className="inline-flex items-center gap-1 hover:text-white"
+                            className="cta-base cta-touch inline-flex items-center gap-1 px-2 hover:text-white"
                           >
                             {copiedSecret ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                             <span>{copiedSecret ? 'Copied' : 'Copy'}</span>
@@ -486,7 +507,7 @@ export function AdminLoginView({
                         onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                         required
                         disabled={submitting}
-                        className="border-white/15 bg-[#050508] text-center font-mono text-lg tracking-[0.35em] text-white"
+                        className="border-white/15 bg-[#050508] text-center font-mono text-base sm:text-lg tracking-[0.35em] text-white"
                       />
                     </div>
 
@@ -513,14 +534,14 @@ export function AdminLoginView({
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleResetToCredentials()}
-                  className="text-xs text-neutral-400 underline-offset-4 hover:text-white hover:underline"
+                  className="cta-base cta-touch px-1 text-xs text-neutral-400 underline-offset-4 hover:text-white hover:underline"
                 >
                   Cancel and sign out
                 </button>
               </div>
             )}
 
-            <div className="border-t border-white/5 pt-3 text-[11px] text-neutral-500 flex items-center justify-between">
+            <div className="border-t border-white/5 pt-3 text-[11px] text-neutral-500 flex flex-wrap items-center justify-between gap-2">
               <span>15m idle · 8h max session</span>
               <Link href="/" className="hover:text-neutral-300 transition">
                 Return to storefront

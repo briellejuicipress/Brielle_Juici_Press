@@ -58,7 +58,8 @@ const soldOutProduct = {
 };
 
 async function waitForNavbarHydration(page: Page) {
-  await expect(page.getByRole('button', { name: 'Toggle theme' })).toBeVisible();
+  await expect(page.locator('header[data-hydrated="true"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /toggle theme/i })).toHaveCount(0);
 }
 
 async function mockCatalog(page: Page, products = [stockedProduct, detoxProduct, soldOutProduct]) {
@@ -518,4 +519,119 @@ test('admin ledger, inventory, delivery, campaign, and reconciliation mutations 
     });
     expect([401, 403, 503]).toContain(response.status());
   }
+});
+
+test('guided tour, assistant-ui concierge, and theme-free dark branding work on desktop and mobile', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await mockCatalog(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await waitForNavbarHydration(page);
+
+  await expect(page.locator('h1')).toContainText('100% Cold-Pressed');
+  await expect(page.locator('h3', { hasText: 'Pineapple Ginger Boost' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Start guided tour' }).click();
+  const tourPopover = page.locator('.driver-popover');
+  await expect(tourPopover).toBeVisible();
+  await page.locator('.driver-popover-close-btn').click();
+  await expect(tourPopover).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Open BRIELLE juice concierge' }).click();
+  const conciergeDialog = page.getByRole('dialog');
+  await expect(conciergeDialog.getByText('Brielle Press Concierge')).toBeVisible();
+  await conciergeDialog.getByRole('button', { name: 'What is the delivery fee in Accra?' }).click();
+  await expect(conciergeDialog.getByText(/Free delivery threshold/i)).toBeVisible();
+  await conciergeDialog.getByRole('button', { name: 'Close concierge' }).click();
+  await expect(conciergeDialog).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileNav = page.getByRole('navigation', { name: 'Customer mobile navigation' });
+  await expect(mobileNav).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  await expect(mobileNav.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/menu');
+  await expect(mobileNav.getByRole('link', { name: 'Orders' })).toHaveAttribute('href', '/orders');
+  await expect(mobileNav.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
+
+  const overflowHome = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 1
+  );
+  expect(overflowHome).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('product detail gallery tabs, related blends, mobile nav drawer, and checkout obstruction guard work end-to-end', async ({
+  page,
+}) => {
+  await page.route('**/api/products*', async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname === '/api/products') {
+      const slug = reqUrl.searchParams.get('slug');
+      if (slug) {
+        const match = [stockedProduct, detoxProduct, soldOutProduct].find((p) => p.slug === slug);
+        await route.fulfill({
+          status: match ? 200 : 404,
+          contentType: 'application/json',
+          body: JSON.stringify(match ? { product: match } : { error: 'Not found' }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ products: [stockedProduct, detoxProduct, soldOutProduct] }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/catalog/pineapple-ginger-boost', { waitUntil: 'domcontentloaded' });
+  await waitForNavbarHydration(page);
+  await expect(page.getByRole('heading', { name: 'Pineapple Ginger Boost' })).toBeVisible();
+
+  await page.getByRole('tab', { name: /craft & blend/i }).click();
+  await expect(page.getByText('Batch Breakdown')).toBeVisible();
+  await expect(page.getByText('Pineapple', { exact: true }).first()).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'More Cold-Pressed Blends' })).toBeVisible();
+  await page.getByRole('button', { name: 'Increase quantity' }).click();
+  await expect(page.getByText(/Subtotal \(2 bottles\)/i)).toBeVisible();
+  await page.getByRole('button', { name: 'Add to Cart' }).click();
+  await expect(page.getByRole('button', { name: /shopping cart, 2 items/i })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  await expect(page.getByRole('navigation', { name: 'Mobile drawer navigation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/checkout', { waitUntil: 'domcontentloaded' });
+  await waitForNavbarHydration(page);
+  await expect(page.getByRole('navigation', { name: 'Customer mobile navigation' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Checkout progress' })).toBeVisible();
+});
+
+test('admin login step indicators render without horizontal overflow and protected console redirects safely', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/admin/login', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('1. Owner Credentials')).toBeVisible();
+  await expect(page.getByText('2. AAL2 Verification')).toBeVisible();
+  await expect(page.getByRole('button', { name: /toggle theme/i })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 1
+  );
+  expect(mobileOverflow).toBe(false);
+
+  await page.goto('/admin/dashboard', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/admin\/login/);
+  expect(pageErrors).toEqual([]);
 });

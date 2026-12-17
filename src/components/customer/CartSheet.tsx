@@ -4,9 +4,10 @@ import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Trash2, Plus, Minus, ShoppingBag, X, ArrowRight } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingBag, X, Leaf } from 'lucide-react';
 import { useCartStore } from '@/hooks/store';
 import { useStoreConfig } from '@/lib/commerce/store-config-context';
+import { NavigationCtaLink } from '@/components/motion/CtaButtons';
 
 interface CartSheetProps {
   open: boolean;
@@ -36,10 +37,11 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
       <SheetContent
         side="right"
         hideCloseButton
-        className="flex w-full max-w-md flex-col justify-between border-l border-white/10 bg-[#0c0c0c] p-0 text-white"
+        data-lenis-prevent="true"
+        className="flex h-dvh max-h-dvh w-full max-w-md flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0c0c0c] p-0 text-white"
       >
-        <div>
-          <SheetHeader className="flex flex-row items-center justify-between border-b border-white/10 px-6 py-5">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <SheetHeader className="flex shrink-0 flex-row items-center justify-between border-b border-white/10 px-4 py-4 sm:px-6 sm:py-5">
             <div>
               <SheetTitle className="flex items-center gap-2 text-lg font-bold text-white">
                 <ShoppingBag className="h-5 w-5 text-white" />
@@ -58,15 +60,19 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
               </SheetDescription>
             </div>
             <button
+              type="button"
               onClick={() => onOpenChange(false)}
-              className="rounded-lg p-2 text-neutral-400 transition-colors hover:bg-white/5 hover:text-white active:scale-90"
+              className="cta-base h-11 w-11 shrink-0 rounded-xl text-neutral-400 hover:bg-white/5 hover:text-white"
               aria-label="Close cart"
             >
               <X className="h-4 w-4" />
             </button>
           </SheetHeader>
 
-          <div className="scrollbar-hide max-h-[calc(100vh-300px)] space-y-4 overflow-y-auto p-6">
+          <div
+            data-lenis-prevent="true"
+            className="scrollbar-hide min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6"
+          >
             {items.length === 0 ? (
               <div className="animate-scale-in flex flex-col items-center justify-center space-y-3 py-16 text-center text-neutral-400">
                 <div className="animate-breathe flex h-16 w-16 items-center justify-center rounded-full bg-white/5 text-neutral-500 ring-1 ring-white/5">
@@ -76,14 +82,15 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                 <p className="max-w-xs text-xs text-neutral-500">
                   Discover our 100% cold-pressed juices and add pure goodness to your day.
                 </p>
-                <Link
+                <NavigationCtaLink
                   href="/menu"
+                  variant="primary"
+                  size="sm"
                   onClick={() => onOpenChange(false)}
-                  className="shine mt-2 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-xs font-bold text-black transition-all hover:bg-neutral-300 active:scale-95"
+                  className="mt-2"
                 >
-                  <span>Explore Menu</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                  Explore Menu
+                </NavigationCtaLink>
               </div>
             ) : (
               items.map((item, index) => (
@@ -96,30 +103,44 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                   }`}
                   style={{ animationDelay: `${index * 45}ms` }}
                 >
-                  <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-black/40">
-                    <Image
-                      src={
-                        item.product.images[0]?.url ||
-                        'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=200'
-                      }
-                      alt={item.product.name}
-                      fill
-                      sizes="64px"
-                      className="object-cover transition-transform duration-500 hover:scale-110"
-                    />
-                  </div>
+                  <Link
+                    href={`/catalog/${item.product.slug}`}
+                    onClick={() => onOpenChange(false)}
+                    className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                  >
+                    {item.product.images[0]?.url ? (
+                      <Image
+                        src={item.product.images[0].url}
+                        alt={item.product.name}
+                        fill
+                        sizes="64px"
+                        className="object-cover transition-transform duration-500 hover:scale-110"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-white/[0.03] text-neutral-600">
+                        <Leaf className="h-5 w-5" />
+                      </div>
+                    )}
+                  </Link>
 
                   <div className="min-w-0 flex-1">
-                    <h4 className="truncate text-sm font-bold text-white">{item.product.name}</h4>
+                    <Link
+                      href={`/catalog/${item.product.slug}`}
+                      onClick={() => onOpenChange(false)}
+                      className="block truncate text-sm font-bold text-white transition-colors hover:text-neutral-200"
+                    >
+                      {item.product.name}
+                    </Link>
                     <p className="text-xs font-semibold text-white">
                       GH₵ {item.product.price.toFixed(2)}
                     </p>
 
-                    <div className="mt-2 flex items-center gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       <div className="flex items-center rounded-md border border-white/10 bg-white/5">
                         <button
+                          type="button"
                           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          className="px-2 py-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90"
+                          className="cta-base cta-touch flex h-9 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-l-md text-neutral-400 hover:text-white"
                           aria-label={`Decrease ${item.product.name} quantity`}
                         >
                           <Minus className="h-3 w-3" />
@@ -131,13 +152,14 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
                           disabled={
                             item.product.trackInventory &&
                             item.product.stockQuantity > 0 &&
                             item.quantity >= item.product.stockQuantity
                           }
-                          className="px-2 py-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="cta-base cta-touch flex h-9 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-r-md text-neutral-400 hover:text-white disabled:opacity-40"
                           aria-label={`Increase ${item.product.name} quantity`}
                         >
                           <Plus className="h-3 w-3" />
@@ -149,8 +171,9 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                       </span>
 
                       <button
+                        type="button"
                         onClick={() => handleRemove(item.id)}
-                        className="ml-auto p-1 text-neutral-500 transition-colors hover:text-white active:scale-90"
+                        className="cta-base cta-touch ml-auto flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md text-neutral-500 hover:bg-white/5 hover:text-white"
                         title="Remove item"
                         aria-label={`Remove ${item.product.name}`}
                       >
@@ -165,7 +188,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
         </div>
 
         {items.length > 0 && (
-          <div className="space-y-4 border-t border-white/10 bg-[#0b0b0b] p-6">
+          <div className="space-y-4 border-t border-white/10 bg-[#0b0b0b] p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:p-6">
             {/* Free delivery progress */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
@@ -212,14 +235,14 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
               </div>
             </div>
 
-            <Link
+            <NavigationCtaLink
               href="/checkout"
+              variant="checkout"
               onClick={() => onOpenChange(false)}
-              className="shine flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-xs font-bold text-black shadow-[0_0_20px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95"
+              className="w-full rounded-xl py-3 text-xs font-bold"
             >
-              <span>Proceed to Checkout</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+              Proceed to Checkout
+            </NavigationCtaLink>
           </div>
         )}
       </SheetContent>

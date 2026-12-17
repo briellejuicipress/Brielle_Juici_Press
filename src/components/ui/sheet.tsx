@@ -32,18 +32,22 @@ const SheetContent = React.forwardRef<
     <SheetPrimitive.Content
       ref={ref}
       data-side={side}
+      data-lenis-prevent="true"
       className={cn(
-        'sheet-panel fixed z-50 gap-4 bg-[#0c0c0c] p-6 text-white shadow-2xl',
-        side === 'top' && 'inset-x-0 top-0 border-b border-white/10',
-        side === 'bottom' && 'inset-x-0 bottom-0 border-t border-white/10',
-        side === 'left' && 'inset-y-0 left-0 h-full w-3/4 border-r border-white/10 sm:max-w-sm',
-        side === 'right' && 'inset-y-0 right-0 h-full w-3/4 border-l border-white/10 sm:max-w-sm',
+        'sheet-panel fixed z-50 gap-4 bg-[#0c0c0c] p-4 sm:p-6 text-white shadow-2xl',
+        side === 'top' && 'inset-x-0 top-0 max-h-[85dvh] overflow-y-auto border-b border-white/10',
+        side === 'bottom' &&
+          'inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto border-t border-white/10 pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+        side === 'left' &&
+          'inset-y-0 left-0 h-dvh max-h-dvh w-[88vw] max-w-sm border-r border-white/10 sm:w-3/4',
+        side === 'right' &&
+          'inset-y-0 right-0 h-dvh max-h-dvh w-[88vw] max-w-sm border-l border-white/10 sm:w-3/4',
         className
       )}
       {...props}
     >
       {!hideCloseButton && (
-        <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-[#050508] transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-neutral-400 focus:ring-offset-2">
+        <SheetPrimitive.Close className="cta-base absolute right-2 top-2 sm:right-3 sm:top-3 min-h-[44px] min-w-[44px] rounded-xl opacity-75 ring-offset-[#050508] transition-opacity hover:bg-white/5 hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-neutral-400 focus:ring-offset-2">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>
@@ -65,7 +69,7 @@ const SheetFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
+    className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-2', className)}
     {...props}
   />
 ));

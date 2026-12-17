@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   XCircle,
   Search,
-  Filter,
   MoreVertical,
   Calendar,
   MessageSquare,
@@ -24,9 +23,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowUpRight,
+  ArrowUpDown,
   Check,
-  Loader2,
 } from 'lucide-react';
+import {
+  AdminConfirmDialog,
+  AdminErrorBanner,
+  AdminTableSkeletonRows,
+} from '@/components/analytics/AdminChartPrimitives';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -126,6 +130,8 @@ export default function OrdersManagementPage() {
   const [loading, setLoading] = React.useState(true);
   const [updatingStatus, setUpdatingStatus] = React.useState(false);
   const [detailSheetOpen, setDetailSheetOpen] = React.useState(false);
+  const [confirmCancelOrder, setConfirmCancelOrder] = React.useState<AdminOrder | null>(null);
+  const [actionError, setActionError] = React.useState<string | null>(null);
 
   const {
     data: analytics,
@@ -178,14 +184,11 @@ export default function OrdersManagementPage() {
     setSelectedCheckboxes((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const updateStatus = async (status: OrderStatus) => {
-    if (!selectedOrder || updatingStatus) return;
-    if (status === 'Cancelled' && !window.confirm(`Cancel order #${selectedOrder.orderNumber}?`)) {
-      return;
-    }
-    const previousOrder = selectedOrder;
+  const performStatusUpdate = async (targetOrder: AdminOrder, status: OrderStatus) => {
+    const previousOrder = targetOrder;
     const previousList = orderList;
     setUpdatingStatus(true);
+    setActionError(null);
 
     try {
       const response = await fetch('/api/orders', {
@@ -199,14 +202,25 @@ export default function OrdersManagementPage() {
 
       setOrderList((prev) => prev.map((order) => (order.id === previousOrder.id ? updatedOrder : order)));
       setSelectedOrder(updatedOrder);
+      setConfirmCancelOrder(null);
       refreshAnalytics();
     } catch (err) {
       setOrderList(previousList);
       setSelectedOrder(previousOrder);
-      alert(err instanceof Error ? err.message : 'Unable to update order status');
+      setActionError(err instanceof Error ? err.message : 'Unable to update order status');
     } finally {
       setUpdatingStatus(false);
     }
+  };
+
+  const updateStatus = async (status: OrderStatus) => {
+    if (!selectedOrder || updatingStatus) return;
+    if (status === 'Cancelled') {
+      setActionError(null);
+      setConfirmCancelOrder(selectedOrder);
+      return;
+    }
+    await performStatusUpdate(selectedOrder, status);
   };
 
   const copyAddress = () => {
@@ -279,6 +293,11 @@ export default function OrdersManagementPage() {
     }
   };
 
+  const selectedCount = React.useMemo(
+    () => Object.values(selectedCheckboxes).filter(Boolean).length,
+    [selectedCheckboxes]
+  );
+
   const totalPages = Math.max(1, Math.ceil(tableTotal / PAGE_SIZE));
   const startPage = Math.max(1, Math.min(page - 2, totalPages - 4));
   const visiblePages = Array.from({ length: Math.min(5, totalPages) }, (_, index) => startPage + index);
@@ -288,16 +307,19 @@ export default function OrdersManagementPage() {
   return (
     <AdminPageShell placeholder="Search orders, customers, products..." onSearch={(value) => { setSearchQuery(value); setPage(1); }}>
         {/* Orders Layout: Left Table + Right Order Details Panel */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex min-h-0 overflow-hidden">
           {/* Main Table Area */}
-          <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+          <main
+            data-lenis-prevent="true"
+            className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-6 scrollbar-hide"
+          >
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                   <ShoppingCart className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                     Orders Management
                   </h1>
@@ -308,20 +330,24 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Date Filter Dropdown */}
-              <div className="flex items-center gap-2 bg-[#0b0b0b] border border-white/10 px-3 py-1.5 rounded-xl text-xs text-neutral-300">
+              <div className="flex items-center gap-2 self-start sm:self-auto bg-[#0b0b0b] border border-white/10 px-3 py-1.5 rounded-xl text-xs text-neutral-300">
                 <Calendar className="w-3.5 h-3.5 text-neutral-400" />
                 <span>{dateLabel}</span>
               </div>
             </div>
 
-            {(analyticsError || analyticsLoading) && (
-              <p className="text-[10px] text-neutral-400">
-                {analyticsLoading ? 'Loading analytics...' : analyticsError}
-              </p>
+            {analyticsError && (
+              <AdminErrorBanner message={analyticsError} onRetry={refreshAnalytics} />
+            )}
+            {actionError && (
+              <AdminErrorBanner message={actionError} onRetry={() => setActionError(null)} />
+            )}
+            {analyticsLoading && !analyticsError && (
+              <p className="text-[10px] text-neutral-400">Syncing order metrics...</p>
             )}
 
             {/* 5 Summary KPI Cards (Exact replica of Image 2) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
               {/* Total Orders */}
               <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
@@ -423,7 +449,7 @@ export default function OrdersManagementPage() {
                   <button
                     key={tab.name}
                     onClick={() => { setActiveTab(tab.name); setPage(1); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                    className={`cta-touch px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                       activeTab === tab.name
                         ? 'bg-white text-black font-bold'
                         : 'bg-white/5 text-neutral-300 hover:bg-white/10'
@@ -446,22 +472,27 @@ export default function OrdersManagementPage() {
                       setSearchQuery(e.target.value);
                       setPage(1);
                     }}
-                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-neutral-500 focus:outline-none"
+                    className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg bg-white/5 border border-white/10 text-base sm:text-xs text-white placeholder-neutral-500 focus:outline-none"
                   />
                 </div>
                 <button
-                  onClick={() => setDirection((current) => (current === 'asc' ? 'desc' : 'asc'))}
-                  className="flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-neutral-300 hover:text-white"
+                  type="button"
+                  onClick={() => {
+                    setDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+                    setPage(1);
+                  }}
+                  aria-label={`Sort orders (${direction === 'desc' ? 'newest first' : 'oldest first'})`}
+                  className="cta-base cta-touch flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white transition-colors"
                 >
-                  <Filter className="w-3.5 h-3.5" />
-                  <span>Filter</span>
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  <span>{direction === 'desc' ? 'Newest' : 'Oldest'}</span>
                 </button>
               </div>
             </div>
 
             {/* Orders Table */}
             <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" data-lenis-prevent="true">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-white/[0.02] border-b border-white/8 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                     <tr>
@@ -486,14 +517,7 @@ export default function OrdersManagementPage() {
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {loading && orderList.length === 0 && (
-                      <tr>
-                        <td colSpan={9} className="py-10 text-center text-xs text-neutral-400">
-                          <span className="inline-flex items-center gap-2">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            Loading orders...
-                          </span>
-                        </td>
-                      </tr>
+                      <AdminTableSkeletonRows rows={6} cols={9} />
                     )}
                     {filteredOrders.map((order) => {
                       const isSelected = activeOrder.id === order.id;
@@ -585,7 +609,7 @@ export default function OrdersManagementPage() {
                                 setSelectedOrder(order);
                                 setDetailSheetOpen(true);
                               }}
-                              className="p-1 text-neutral-500 hover:text-white"
+                              className="cta-base cta-touch h-9 w-9 rounded-lg text-neutral-500 hover:bg-white/5 hover:text-white"
                             >
                               <MoreVertical className="w-4 h-4" />
                             </button>
@@ -598,21 +622,40 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Pagination */}
-              <div className="flex items-center justify-between px-4 py-3 border-t border-white/8 text-xs text-neutral-400">
-                <span>Showing {showingFrom}-{showingTo} of {tableTotal} orders</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-white/8 text-xs text-neutral-400">
+                <div className="flex items-center gap-3">
+                  <span>Showing {showingFrom}-{showingTo} of {tableTotal} orders</span>
+                  {selectedCount > 0 && (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                      {selectedCount} selected
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCheckboxes({})}
+                        className="text-neutral-400 hover:text-white underline"
+                      >
+                        Clear
+                      </button>
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
+                    aria-label="Previous page"
                     onClick={() => setPage((current) => Math.max(1, current - 1))}
                     disabled={page === 1}
-                    className={`p-1 rounded hover:bg-white/5 text-neutral-500 ${page === 1 ? 'opacity-40' : ''}`}
+                    className={`cta-base cta-touch h-9 w-9 rounded-lg hover:bg-white/5 text-neutral-400 transition-colors ${page === 1 ? 'opacity-40 cursor-not-allowed' : 'hover:text-white'}`}
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   {visiblePages.map((pageNumber) => (
                     <button
+                      type="button"
                       key={pageNumber}
+                      aria-label={`Page ${pageNumber}`}
+                      aria-current={page === pageNumber ? 'page' : undefined}
                       onClick={() => setPage(pageNumber)}
-                      className={`w-6 h-6 rounded flex items-center justify-center text-xs ${
+                      className={`cta-base cta-touch h-9 min-w-[36px] px-2 rounded-lg flex items-center justify-center text-xs transition-colors ${
                         page === pageNumber ? 'bg-white text-black font-bold' : 'hover:bg-white/5 text-neutral-400'
                       }`}
                     >
@@ -620,9 +663,11 @@ export default function OrdersManagementPage() {
                     </button>
                   ))}
                   <button
+                    type="button"
+                    aria-label="Next page"
                     onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                     disabled={page >= totalPages}
-                    className={`p-1 rounded hover:bg-white/5 text-neutral-500 ${page >= totalPages ? 'opacity-40' : ''}`}
+                    className={`cta-base cta-touch h-9 w-9 rounded-lg hover:bg-white/5 text-neutral-400 transition-colors ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:text-white'}`}
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -632,7 +677,10 @@ export default function OrdersManagementPage() {
           </main>
 
           {/* Right Panel: Order Details - Exact replica of Image 2 */}
-          <aside className="hidden lg:flex w-80 xl:w-96 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto">
+          <aside
+            data-lenis-prevent="true"
+            className="hidden lg:flex w-80 xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto"
+          >
             <div className="space-y-6">
               {/* Header */}
               <div className="flex items-center justify-between">
@@ -687,14 +735,18 @@ export default function OrdersManagementPage() {
                     activeOrder.itemDetails.map((item: OrderItemDetail, idx: number) => (
                       <div key={idx} className="flex items-center justify-between text-xs py-1">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-black/40 relative flex-shrink-0">
-                            <Image
-                              src={item.img || 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=60'}
-                              alt={item.name}
-                              fill
-                              sizes="32px"
-                              className="object-cover"
-                            />
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-white/5 border border-white/10 relative flex-shrink-0 flex items-center justify-center">
+                            {item.img ? (
+                              <Image
+                                src={item.img}
+                                alt={item.name}
+                                fill
+                                sizes="32px"
+                                className="object-cover"
+                              />
+                            ) : (
+                              <Package className="w-3.5 h-3.5 text-neutral-400" />
+                            )}
                           </div>
                           <div>
                             <p className="font-semibold text-white">{item.name}</p>
@@ -768,9 +820,11 @@ export default function OrdersManagementPage() {
             <div className="pt-6 space-y-2">
               {selectedOrder && nextStatus && (
                 <button
-                  onClick={() => updateStatus(nextStatus)}
+                  type="button"
+                  onClick={() => void updateStatus(nextStatus)}
                   disabled={updatingStatus}
-                  className="w-full py-2.5 px-4 rounded-xl bg-neutral-700 hover:bg-neutral-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)] active:scale-95 disabled:opacity-50"
+                  aria-busy={updatingStatus || undefined}
+                  className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs shadow-[0_0_15px_rgba(255,255,255,0.28)]"
                 >
                   <NextStatusIcon className="w-4 h-4" />
                   <span>{updatingStatus ? 'Updating...' : nextStatusLabel}</span>
@@ -778,8 +832,9 @@ export default function OrdersManagementPage() {
               )}
 
               <button
+                type="button"
                 onClick={() => window.print()}
-                className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+                className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Invoice</span>
@@ -787,9 +842,10 @@ export default function OrdersManagementPage() {
 
               {selectedOrder && canCancel && (
                 <button
-                  onClick={() => updateStatus('Cancelled')}
+                  type="button"
+                  onClick={() => void updateStatus('Cancelled')}
                   disabled={updatingStatus}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                  className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-100 font-semibold text-xs"
                 >
                   <Ban className="w-4 h-4" />
                   <span>Cancel Order</span>
@@ -800,18 +856,18 @@ export default function OrdersManagementPage() {
         </div>
 
         <Sheet open={detailSheetOpen} onOpenChange={setDetailSheetOpen}>
-          <SheetContent side="right" className="w-full max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-6 lg:hidden">
-            <SheetHeader className="text-left pb-4">
-              <SheetTitle>Order Details #{activeOrder.id}</SheetTitle>
+          <SheetContent side="right" data-lenis-prevent="true" className="w-full max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden">
+            <SheetHeader className="text-left pb-4 pr-10">
+              <SheetTitle className="break-all">Order Details #{activeOrder.id}</SheetTitle>
               <SheetDescription>
                 {activeOrder.status} • {activeOrder.createdAt ? formatDate(activeOrder.createdAt) : activeOrder.date || '—'}
               </SheetDescription>
             </SheetHeader>
             {selectedOrder && (
               <div className="space-y-5 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
-                  <div>
-                    <p className="font-bold text-white">{activeOrder.customer}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/5 border border-white/5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-white truncate">{activeOrder.customer}</p>
                     <p className="text-[11px] text-neutral-400">{activeOrder.phone}</p>
                   </div>
                   <a
@@ -820,7 +876,7 @@ export default function OrdersManagementPage() {
                     )}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3 py-1 rounded-lg bg-neutral-700/60 hover:bg-neutral-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                    className="cta-nav cta-touch shrink-0 px-3 py-1.5 rounded-lg bg-neutral-700/60 hover:bg-neutral-700 text-white text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <MessageSquare className="w-3 h-3" />
                     Chat
@@ -829,9 +885,9 @@ export default function OrdersManagementPage() {
                 <div className="space-y-2">
                   <p className="font-bold text-neutral-400 uppercase tracking-wider">Items</p>
                   {(activeOrder.itemDetails ?? []).map((item, idx) => (
-                    <div key={idx} className="flex justify-between py-1 border-b border-white/5">
-                      <span className="text-white">{item.qty}x {item.name}</span>
-                      <span className="font-bold text-white">{formatCurrency((item.qty || 1) * (item.price || 0))}</span>
+                    <div key={idx} className="flex justify-between gap-2 py-1 border-b border-white/5">
+                      <span className="min-w-0 text-white break-words">{item.qty}x {item.name}</span>
+                      <span className="shrink-0 font-bold text-white">{formatCurrency((item.qty || 1) * (item.price || 0))}</span>
                     </div>
                   ))}
                   <div className="flex justify-between pt-2 font-bold text-sm text-white">
@@ -839,35 +895,39 @@ export default function OrdersManagementPage() {
                     <span>{formatCurrency(activeOrder.total ?? 0)}</span>
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white/5 text-neutral-300 flex items-center justify-between">
-                  <span className="truncate">{activeOrder.address}{activeOrder.area ? `, ${activeOrder.area}` : ''}</span>
-                  <button onClick={copyAddress} className="text-neutral-400 hover:text-white ml-2" aria-label="Copy address">
+                <div className="p-2.5 rounded-xl bg-white/5 text-neutral-300 flex items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 break-words">{activeOrder.address}{activeOrder.area ? `, ${activeOrder.area}` : ''}</span>
+                  <button onClick={copyAddress} className="cta-base cta-touch h-9 w-9 shrink-0 rounded-lg text-neutral-400 hover:bg-white/5 hover:text-white" aria-label="Copy address">
                     {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
                 <div className="space-y-2 pt-2">
                   {nextStatus && (
                     <button
+                      type="button"
                       onClick={() => void updateStatus(nextStatus)}
                       disabled={updatingStatus}
-                      className="w-full py-2.5 px-4 rounded-xl bg-neutral-700 text-white font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                      aria-busy={updatingStatus || undefined}
+                      className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs"
                     >
                       <NextStatusIcon className="w-4 h-4" />
                       <span>{updatingStatus ? 'Updating...' : nextStatusLabel}</span>
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => window.print()}
-                    className="w-full py-2.5 px-4 rounded-xl bg-white/5 border border-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2"
+                    className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs"
                   >
                     <Printer className="w-4 h-4" />
                     <span>Print Invoice</span>
                   </button>
                   {canCancel && (
                     <button
+                      type="button"
                       onClick={() => void updateStatus('Cancelled')}
                       disabled={updatingStatus}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white/10 border border-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/25 text-red-100 font-semibold text-xs"
                     >
                       <Ban className="w-4 h-4" />
                       <span>Cancel Order</span>
@@ -878,6 +938,24 @@ export default function OrdersManagementPage() {
             )}
           </SheetContent>
         </Sheet>
+
+        <AdminConfirmDialog
+          open={confirmCancelOrder !== null}
+          onOpenChange={(open) => {
+            if (!open && !updatingStatus) setConfirmCancelOrder(null);
+          }}
+          title={
+            confirmCancelOrder
+              ? `Cancel order #${confirmCancelOrder.orderNumber || confirmCancelOrder.id}?`
+              : 'Cancel order?'
+          }
+          description="This transitions the order to Cancelled and notifies downstream fulfilment workflows. Completed payments remain recorded for financial reconciliation."
+          confirmLabel="Cancel Order"
+          busy={updatingStatus}
+          onConfirm={() =>
+            confirmCancelOrder ? performStatusUpdate(confirmCancelOrder, 'Cancelled') : Promise.resolve()
+          }
+        />
     </AdminPageShell>
   );
 }

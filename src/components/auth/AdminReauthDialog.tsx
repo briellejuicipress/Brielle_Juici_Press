@@ -92,7 +92,7 @@ export function AdminReauthDialog({
           <button
             type="button"
             onClick={() => { setMethod('totp'); setError(null); }}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`cta-base cta-touch flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               method === 'totp' ? 'bg-white text-black' : 'bg-white/5 text-neutral-400 hover:text-white'
             }`}
           >
@@ -101,7 +101,7 @@ export function AdminReauthDialog({
           <button
             type="button"
             onClick={() => { setMethod('password'); setError(null); }}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`cta-base cta-touch flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               method === 'password' ? 'bg-white text-black' : 'bg-white/5 text-neutral-400 hover:text-white'
             }`}
           >
@@ -127,7 +127,7 @@ export function AdminReauthDialog({
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 required
                 disabled={submitting}
-                className="border-white/15 bg-[#050508] text-center font-mono text-lg tracking-[0.35em] text-white"
+                className="border-white/15 bg-[#050508] text-center font-mono text-base sm:text-lg tracking-[0.35em] text-white"
               />
             </div>
           ) : (

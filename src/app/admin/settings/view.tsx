@@ -4,6 +4,8 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { AdminConfirmDialog } from '@/components/analytics/AdminChartPrimitives';
+import { Button } from '@/components/ui/button';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { evaluatePasswordStrength } from '@/lib/auth/password-policy';
 import {
@@ -15,7 +17,6 @@ import {
   Users,
   Bell,
   CreditCard,
-  Loader2,
   UserPlus,
   Lock,
   LogOut,
@@ -80,6 +81,8 @@ export default function AdminSettingsPage() {
   const [ownerPwBusy, setOwnerPwBusy] = React.useState(false);
   const [ownerPwError, setOwnerPwError] = React.useState<string | null>(null);
   const [ownerPwNotice, setOwnerPwNotice] = React.useState<string | null>(null);
+  const [confirmRevokeOpen, setConfirmRevokeOpen] = React.useState(false);
+  const [revokingSessions, setRevokingSessions] = React.useState(false);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -306,13 +309,19 @@ export default function AdminSettingsPage() {
   };
 
   const handleGlobalAdminSignOut = async () => {
-    await fetch('/api/auth/admin/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scope: 'all' }),
-    }).catch(() => undefined);
-    router.push('/admin/login?reason=signed_out');
-    router.refresh();
+    setRevokingSessions(true);
+    try {
+      await fetch('/api/auth/admin/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'all' }),
+      }).catch(() => undefined);
+      setConfirmRevokeOpen(false);
+      router.push('/admin/login?reason=signed_out');
+      router.refresh();
+    } finally {
+      setRevokingSessions(false);
+    }
   };
 
   const q = searchQuery.trim().toLowerCase();
@@ -329,13 +338,13 @@ export default function AdminSettingsPage() {
 
   return (
     <AdminPageShell placeholder="Search settings, keys, delivery zones..." onSearch={setSearchQuery}>
-        <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+        <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                 <Settings className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">System Settings</h1>
                 <p className="text-xs text-neutral-400">
                   Configure brand info, Paystack payment gateways, Accra delivery fees, and staff access.
@@ -343,19 +352,25 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="lime"
+              size="sm"
+              state={saving ? 'loading' : saved ? 'success' : error ? 'error' : 'idle'}
+              loadingLabel="Saving..."
+              successLabel="Saved!"
+              showStateIcon={saving || saved || Boolean(error)}
               disabled={saving}
               onClick={() => void handleSave()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 shadow-[0_0_15px_rgba(255, 255, 255,0.3)] transition-all active:scale-95 disabled:opacity-50"
+              className="px-4 self-start sm:self-auto"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{saving ? 'Saving...' : saved ? 'Saved!' : 'Save All Changes'}</span>
-            </button>
+              {!saving && !saved && !error && <Save className="w-4 h-4" aria-hidden="true" />}
+              <span>Save All Changes</span>
+            </Button>
           </div>
 
           {error && (
-            <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-3.5 py-2.5">
+            <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-3.5 py-2.5 break-words">
               {error}
             </p>
           )}
@@ -367,7 +382,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
+                className={`cta-touch shrink-0 px-3 py-2 rounded-lg font-semibold transition-colors whitespace-nowrap ${
                   activeTab === tab
                     ? 'bg-white text-black shadow-sm'
                     : 'text-neutral-400 hover:text-white bg-white/5'
@@ -384,9 +399,9 @@ export default function AdminSettingsPage() {
               {activeTab === 'General' && (
                 <>
                   {/* Business Info Card */}
-                  <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-4">
+                  <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4">
                     <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                      <Building className="w-4 h-4 text-white" />
+                      <Building className="w-4 h-4 text-white shrink-0" />
                       <span>Business &amp; Brand Profile</span>
                     </h3>
 
@@ -397,7 +412,7 @@ export default function AdminSettingsPage() {
                           type="text"
                           value={brandName}
                           onChange={(e) => setBrandName(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                       <div className="space-y-1">
@@ -406,7 +421,7 @@ export default function AdminSettingsPage() {
                           type="text"
                           value={tagline}
                           onChange={(e) => setTagline(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                       <div className="space-y-1">
@@ -415,7 +430,7 @@ export default function AdminSettingsPage() {
                           type="email"
                           value={supportEmail}
                           onChange={(e) => setSupportEmail(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                       <div className="space-y-1">
@@ -424,16 +439,16 @@ export default function AdminSettingsPage() {
                           type="text"
                           value={whatsapp}
                           onChange={(e) => setWhatsapp(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Delivery Settings Card */}
-                  <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-4">
+                  <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4">
                     <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-white" />
+                      <Truck className="w-4 h-4 text-white shrink-0" />
                       <span>Delivery Logistics &amp; Fees</span>
                     </h3>
 
@@ -446,7 +461,7 @@ export default function AdminSettingsPage() {
                           step="1"
                           value={deliveryFee}
                           onChange={(e) => setDeliveryFee(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                       <div className="space-y-1">
@@ -457,7 +472,7 @@ export default function AdminSettingsPage() {
                           step="1"
                           value={freeDeliveryThreshold}
                           onChange={(e) => setFreeDeliveryThreshold(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20"
+                          className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none focus:border-white/20"
                         />
                       </div>
                     </div>
@@ -492,9 +507,9 @@ export default function AdminSettingsPage() {
               )}
 
               {activeTab === 'Delivery Zones' && (
-                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-4 text-xs">
+                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4 text-xs">
                   <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-white" />
+                    <Truck className="w-4 h-4 text-white shrink-0" />
                     <span>Accra Cold-Chain Coverage &amp; Rates</span>
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -505,7 +520,7 @@ export default function AdminSettingsPage() {
                         min={0}
                         value={deliveryFee}
                         onChange={(e) => setDeliveryFee(e.target.value)}
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white"
+                        className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs"
                       />
                     </div>
                     <div className="space-y-1">
@@ -515,13 +530,13 @@ export default function AdminSettingsPage() {
                         min={0}
                         value={freeDeliveryThreshold}
                         onChange={(e) => setFreeDeliveryThreshold(e.target.value)}
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white"
+                        className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs"
                       />
                     </div>
                   </div>
                   <div className="divide-y divide-white/5 border-t border-white/10 pt-2">
                     {filteredZones.map((zone) => (
-                      <div key={zone.area} className="py-2.5 flex items-center justify-between">
+                      <div key={zone.area} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-white">{zone.area}</span>
                         <span className="text-neutral-400">{zone.eta}</span>
                       </div>
@@ -531,21 +546,21 @@ export default function AdminSettingsPage() {
               )}
 
               {activeTab === 'Notifications' && (
-                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-4 text-xs">
+                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4 text-xs">
                   <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-white" />
+                    <Bell className="w-4 h-4 text-white shrink-0" />
                     <span>Order &amp; Dispatch Notifications</span>
                   </h3>
                   <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
                     <p className="font-semibold text-white">WhatsApp Thread &amp; In-App Tracking</p>
-                    <p className="text-neutral-400">
+                    <p className="text-neutral-400 break-words">
                       Customer confirmation threads direct to +{whatsapp}. Real-time order status updates sync over Supabase Realtime.
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-white">Automated SMS / Email Broadcast Gateway</span>
-                      <span className="px-2 py-0.5 rounded bg-white/10 text-neutral-300 text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-white/10 text-neutral-300 text-[10px] shrink-0">
                         Setup Required
                       </span>
                     </div>
@@ -557,29 +572,29 @@ export default function AdminSettingsPage() {
               )}
 
               {activeTab === 'Staff Accounts' && (
-                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-5 text-xs">
-                  <div className="flex items-center justify-between">
+                <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                      <Users className="w-4 h-4 text-white" />
+                      <Users className="w-4 h-4 text-white shrink-0" />
                       <span>Staff &amp; Role Management</span>
                     </h3>
                     <button
                       type="button"
                       onClick={() => void loadStaffUsers()}
-                      className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300"
+                      className="cta-base cta-touch px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300"
                     >
                       Refresh
                     </button>
                   </div>
 
-                  <form onSubmit={handleInviteStaff} className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-white/5 border border-white/10">
+                  <form onSubmit={handleInviteStaff} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 p-3 rounded-xl bg-white/5 border border-white/10">
                     <input
                       type="text"
                       required
                       placeholder="Full Name"
                       value={inviteName}
                       onChange={(e) => setInviteName(e.target.value)}
-                      className="h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white"
+                      className="h-11 sm:h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white text-base sm:text-xs"
                     />
                     <input
                       type="email"
@@ -587,12 +602,12 @@ export default function AdminSettingsPage() {
                       placeholder="staff@brielle.com"
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
-                      className="h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white"
+                      className="h-11 sm:h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white text-base sm:text-xs"
                     />
                     <select
                       value={inviteRole}
                       onChange={(e) => setInviteRole(e.target.value as 'staff' | 'manager')}
-                      className="h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white"
+                      className="h-11 sm:h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white text-base sm:text-xs"
                     >
                       <option value="staff">Staff</option>
                       <option value="manager">Manager</option>
@@ -600,14 +615,14 @@ export default function AdminSettingsPage() {
                     <button
                       type="submit"
                       disabled={inviting}
-                      className="h-9 px-3 rounded-lg bg-white text-black font-bold inline-flex items-center justify-center gap-1.5 hover:bg-neutral-200 disabled:opacity-50"
+                      className="cta-base cta-touch h-11 sm:h-9 px-3 rounded-lg bg-white text-black font-bold inline-flex items-center justify-center gap-1.5 hover:bg-neutral-200 disabled:opacity-50"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>{inviting ? 'Inviting...' : 'Invite'}</span>
                     </button>
                   </form>
 
-                  {staffError && <p className="text-red-300">{staffError}</p>}
+                  {staffError && <p className="text-red-300 break-words">{staffError}</p>}
 
                   {staffLoading ? (
                     <p className="text-neutral-400">Loading accounts...</p>
@@ -617,22 +632,22 @@ export default function AdminSettingsPage() {
                         const isOwnerAccount =
                           u.roles?.includes('super_admin') || u.roles?.includes('admin');
                         return (
-                          <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div>
-                              <p className="font-bold text-white">{u.full_name || 'User'}</p>
-                              <p className="text-[11px] text-neutral-400">{u.email || u.phone || u.id}</p>
+                          <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="min-w-0">
+                              <p className="font-bold text-white break-words">{u.full_name || 'User'}</p>
+                              <p className="text-[11px] text-neutral-400 break-all">{u.email || u.phone || u.id}</p>
                             </div>
                             {isOwnerAccount ? (
-                              <span className="inline-flex items-center rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
+                              <span className="inline-flex items-center self-start sm:self-auto rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white shrink-0">
                                 Single Owner
                               </span>
                             ) : (
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
                                 <select
                                   value={u.roles?.[0] ?? 'customer'}
                                   onChange={(e) => void updateUserRole(u.id, e.target.value)}
                                   aria-label={`Role for ${u.email ?? u.id}`}
-                                  className="h-8 rounded-lg bg-white/5 border border-white/10 px-2 text-white"
+                                  className="h-10 sm:h-8 flex-1 sm:flex-initial rounded-lg bg-white/5 border border-white/10 px-2.5 text-base sm:text-xs text-white"
                                 >
                                   <option value="customer">Customer</option>
                                   <option value="staff">Staff</option>
@@ -642,7 +657,7 @@ export default function AdminSettingsPage() {
                                   value={u.account_status || 'active'}
                                   onChange={(e) => void updateUserStatus(u.id, e.target.value)}
                                   aria-label={`Status for ${u.email ?? u.id}`}
-                                  className="h-8 rounded-lg bg-white/5 border border-white/10 px-2 text-white"
+                                  className="h-10 sm:h-8 flex-1 sm:flex-initial rounded-lg bg-white/5 border border-white/10 px-2.5 text-base sm:text-xs text-white"
                                 >
                                   <option value="active">Active</option>
                                   <option value="suspended">Suspended</option>
@@ -667,8 +682,8 @@ export default function AdminSettingsPage() {
                       </h4>
                       <button
                         type="button"
-                        onClick={() => void handleGlobalAdminSignOut()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 hover:text-white"
+                        onClick={() => setConfirmRevokeOpen(true)}
+                        className="cta-base cta-touch rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 hover:text-white"
                       >
                         <LogOut className="w-3.5 h-3.5" />
                         <span>Revoke All Admin Sessions</span>
@@ -713,12 +728,12 @@ export default function AdminSettingsPage() {
                         required
                         disabled={ownerPwBusy}
                       />
-                      {ownerPwError && <p className="text-red-300">{ownerPwError}</p>}
-                      {ownerPwNotice && <p className="text-white font-medium">{ownerPwNotice}</p>}
+                      {ownerPwError && <p className="text-red-300 break-words">{ownerPwError}</p>}
+                      {ownerPwNotice && <p className="text-white font-medium break-words">{ownerPwNotice}</p>}
                       <button
                         type="submit"
                         disabled={ownerPwBusy}
-                        className="h-9 px-4 rounded-lg bg-white text-black font-bold hover:bg-neutral-200 disabled:opacity-50"
+                        className="cta-base cta-touch h-11 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-white text-black font-bold hover:bg-neutral-200 disabled:opacity-50"
                       >
                         {ownerPwBusy ? 'Updating password...' : 'Rotate Owner Password'}
                       </button>
@@ -774,6 +789,17 @@ export default function AdminSettingsPage() {
           pendingActionRef.current = null;
           if (action) await action();
         }}
+      />
+      <AdminConfirmDialog
+        open={confirmRevokeOpen}
+        onOpenChange={(open) => {
+          if (!open && !revokingSessions) setConfirmRevokeOpen(false);
+        }}
+        title="Revoke all active admin sessions?"
+        description="Every signed-in admin device including this browser will be logged out immediately and must re-verify owner credentials and AAL2 authenticator codes."
+        confirmLabel="Revoke All Sessions"
+        busy={revokingSessions}
+        onConfirm={handleGlobalAdminSignOut}
       />
     </AdminPageShell>
   );

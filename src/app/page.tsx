@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   Heart,
   Sparkles,
-  CheckCircle2,
   Star,
 } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/commerce/types';
@@ -20,11 +19,14 @@ import { useCartStore } from '@/hooks/store';
 import { Reveal } from '@/components/motion/Reveal';
 import { CountUp } from '@/components/motion/CountUp';
 import { Marquee } from '@/components/motion/Marquee';
-import { Magnetic } from '@/components/motion/Magnetic';
+import { SplitText } from '@/components/motion/SplitText';
+import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { GsapStagger, GsapParallax } from '@/components/motion/GsapStagger';
+import { HeroAtmosphereLoader } from '@/components/motion/HeroAtmosphereLoader';
+import { AddToCartButton, NavigationCtaLink } from '@/components/motion/CtaButtons';
 
 export default function HomePage() {
   const addItem = useCartStore((s) => s.addItem);
-  const [addedId, setAddedId] = React.useState<string | null>(null);
   const [products, setProducts] = React.useState<CatalogProduct[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = React.useState(true);
   const [productsError, setProductsError] = React.useState<string | null>(null);
@@ -60,7 +62,7 @@ export default function HomePage() {
   }, []);
 
   const handleQuickAdd = (product: CatalogProduct) => {
-    if (product.stock <= 0) return;
+    if (product.stock <= 0) return false;
     addItem({
       id: product.id,
       name: product.name,
@@ -108,8 +110,7 @@ export default function HomePage() {
       createdAt: '2025-01-01',
       updatedAt: '2025-01-01',
     });
-    setAddedId(product.id);
-    setTimeout(() => setAddedId(null), 1500);
+    return true;
   };
 
   return (
@@ -118,13 +119,14 @@ export default function HomePage() {
 
       {/* Hero Section */}
       <section className="bg-noise relative overflow-hidden pb-16 pt-6 lg:pb-24 lg:pt-12">
+        <HeroAtmosphereLoader />
         {/* Aurora ambience */}
         <div
           className="aurora-blob -right-24 top-[-180px] h-[520px] w-[520px] bg-[radial-gradient(circle,rgba(101,163,13,0.55),transparent_65%)]"
           style={{ animationDelay: '-4s' }}
         />
         <div
-          className="aurora-blob -left-32 bottom-[-220px] h-[480px] w-[480px] bg-[radial-gradient(circle,rgba(255, 255, 255,0.32),transparent_65%)]"
+          className="aurora-blob -left-32 bottom-[-220px] h-[480px] w-[480px] bg-[radial-gradient(circle,rgba(255,255,255,0.32),transparent_65%)]"
           style={{ animationDelay: '-11s' }}
         />
         <div
@@ -156,7 +158,7 @@ export default function HomePage() {
 
               <Reveal delay={110}>
                 <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                  100% Cold-Pressed
+                  <SplitText text="100% Cold-Pressed" delay={0.08} />
                   <span className="text-shiny mt-1 block">
                     Fresh Juices
                   </span>
@@ -170,29 +172,19 @@ export default function HomePage() {
               </Reveal>
 
               <Reveal delay={270}>
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <Magnetic strength={7}>
-                    <Link
-                      href="/menu"
-                      className="shine group inline-flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold tracking-wide text-black shadow-[0_0_25px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_10px_40px_-6px_rgba(255, 255, 255,0.7)] active:scale-95"
-                    >
-                      <span>Order Now</span>
-                      <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                    </Link>
-                  </Magnetic>
+                <div className="flex flex-wrap items-center gap-4 pt-2" data-tour="hero-cta">
+                  <NavigationCtaLink href="/menu" variant="primary" size="lg" magnetic>
+                    Order Now
+                  </NavigationCtaLink>
 
-                  <Link
-                    href="/menu"
-                    className="group inline-flex items-center justify-center rounded-full border border-white/20 bg-transparent px-8 py-4 text-sm font-medium tracking-wide text-white transition-all duration-300 hover:border-white/40 hover:bg-white/5 active:scale-95"
-                  >
+                  <NavigationCtaLink href="/menu" variant="outline" size="lg">
                     Explore Our Juices
-                    <ArrowRight className="ml-2 h-4 w-4 opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100" />
-                  </Link>
+                  </NavigationCtaLink>
                 </div>
               </Reveal>
 
               <Reveal delay={350}>
-                <div className="grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-8">
+                <div className="grid max-w-lg grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 border-t border-white/10 pt-8">
                   {[
                     { icon: Leaf, title: '100%', subtitle: 'Cold-Pressed' },
                     { icon: Ban, title: 'No Added', subtitle: 'Sugar' },
@@ -200,13 +192,13 @@ export default function HomePage() {
                   ].map(({ icon: Icon, title, subtitle }, index) => (
                     <div
                       key={subtitle}
-                      className="group flex items-center gap-3"
+                      className="group flex min-w-0 items-center gap-2.5 sm:gap-3"
                       style={{ animationDelay: `${index * 90}ms` }}
                     >
-                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/30 bg-neutral-700/60 text-white transition-all duration-500 group-hover:-translate-y-0.5 group-hover:border-white/60 group-hover:bg-white/15 group-hover:shadow-[0_0_18px_rgba(255, 255, 255,0.35)]">
-                        <Icon className="h-5 w-5" />
+                      <div className="flex h-10 w-10 sm:h-11 sm:w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/30 bg-neutral-700/60 text-white transition-all duration-500 group-hover:-translate-y-0.5 group-hover:border-white/60 group-hover:bg-white/15 group-hover:shadow-[0_0_18px_rgba(255,255,255,0.35)]">
+                        <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs font-bold leading-tight text-white">{title}</p>
                         <p className="text-[11px] leading-tight text-neutral-400">{subtitle}</p>
                       </div>
@@ -217,45 +209,47 @@ export default function HomePage() {
             </div>
 
             {/* Right Bottles Column */}
-            <div className="relative flex items-center justify-center lg:col-span-6">
+            <div className="relative flex items-center justify-center lg:col-span-6" data-tour="hero-showcase">
               <Reveal variant="scale" delay={220} className="w-full">
-                <div className="relative mx-auto w-full max-w-[620px]">
-                  <div className="pointer-events-none absolute inset-8 rounded-full bg-white/20 blur-[70px]" />
-                  <div className="relative aspect-[592/364] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
-                    <div className="relative h-full w-full">
-                      <Image
-                        src="/images/hero-bottles.png"
-                        alt="BRIELLE 100% Cold-Pressed Juices - Watermelon Bliss, Pineapple Glow, Green Detox, Tropical Sunset"
-                        fill
-                        priority
-                        sizes="(max-width: 1024px) 100vw, 620px"
-                        className="object-contain"
-                      />
+                <GsapParallax yRange={16} idleFloat className="relative mx-auto w-full max-w-[620px]">
+                  <div className="relative">
+                    <div className="pointer-events-none absolute inset-8 rounded-full bg-white/20 blur-[70px]" />
+                    <div className="relative aspect-[592/364] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
+                      <div className="relative h-full w-full">
+                        <Image
+                          src="/images/hero-bottles.png"
+                          alt="BRIELLE 100% Cold-Pressed Juices - Watermelon Bliss, Pineapple Glow, Green Detox, Tropical Sunset"
+                          fill
+                          priority
+                          sizes="(max-width: 1024px) 100vw, 620px"
+                          className="object-contain"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
-                    <ShieldCheck className="h-4 w-4 text-white" />
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                        Freshness
-                      </p>
-                      <p className="text-[10px] text-neutral-400">Guaranteed daily</p>
+                    <div className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
+                      <ShieldCheck className="h-4 w-4 text-white" />
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-white">
+                          Freshness
+                        </p>
+                        <p className="text-[10px] text-neutral-400">Guaranteed daily</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div
-                    className="absolute -right-1 top-8 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
-                  >
-                    <Star className="h-4 w-4 fill-white text-white" />
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                        4.9 / 5
-                      </p>
-                      <p className="text-[10px] text-neutral-400">2,400+ reviews</p>
+                    <div
+                      className="absolute -right-1 top-8 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
+                    >
+                      <Star className="h-4 w-4 fill-white text-white" />
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-white">
+                          4.9 / 5
+                        </p>
+                        <p className="text-[10px] text-neutral-400">2,400+ reviews</p>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </GsapParallax>
               </Reveal>
             </div>
           </div>
@@ -301,8 +295,14 @@ export default function HomePage() {
           </Reveal>
 
           {(!mounted || isLoadingProducts) && (
-            <div className="rounded-2xl border border-white/8 bg-[#121212] p-6 text-center text-sm text-neutral-400">
-              Loading featured products...
+            <div aria-busy="true" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <span className="sr-only">Loading featured products...</span>
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="skeleton-shimmer h-[340px] rounded-2xl border border-white/8 bg-[#121212] p-4"
+                />
+              ))}
             </div>
           )}
 
@@ -313,64 +313,82 @@ export default function HomePage() {
           )}
 
           {mounted && !isLoadingProducts && !productsError && (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {products.slice(0, 4).map((juice, index) => (
-              <Reveal key={juice.id} delay={index * 90} className="h-full">
-                <div className="group relative flex h-full flex-col justify-between rounded-2xl border border-white/8 bg-[#121212] p-4 transition-all duration-500 hover:border-white/40 hover:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)]">
-                  <div className="relative z-[4]">
-                    {juice.isBestSeller && (
-                      <span className="absolute left-0 top-0 z-10 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black shadow-[0_0_16px_rgba(255, 255, 255,0.4)]">
-                        Best Seller
-                      </span>
-                    )}
-
-                    <div className="relative mb-4 flex h-52 w-full items-center justify-center overflow-hidden rounded-xl bg-black/40">
-                      <Image
-                        src={juice.image}
-                        alt={juice.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                    </div>
-
-                    <div>
-                      <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-                        {juice.category}
-                      </span>
-                      <h3 className="text-lg font-bold text-white transition-colors duration-300 group-hover:text-white">
-                        {juice.name}
-                      </h3>
-                      <p className="mb-3 mt-0.5 text-xs text-neutral-400">{juice.subtitle}</p>
-                    </div>
-                  </div>
-
-                  <div className="relative z-[4] flex items-center justify-between border-t border-white/5 pt-3">
-                    <span className="text-base font-extrabold text-white">
-                      GH₵ {juice.price.toFixed(2)}
-                    </span>
-                    <button
-                      onClick={() => handleQuickAdd(juice)}
-                      disabled={juice.stock <= 0}
-                      className="relative flex items-center gap-1 overflow-hidden rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-black transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_18px_rgba(255, 255, 255,0.45)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {juice.stock <= 0 ? (
-                        <span>Out of Stock</span>
-                      ) : addedId === juice.id ? (
-                        <span className="animate-hit-pop flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Added</span>
+          <GsapStagger
+            data-tour="featured-juices"
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {products.slice(0, 4).map((juice) => (
+              <div key={juice.id} data-gsap-item className="h-full">
+                <SpotlightCard className="group flex h-full flex-col justify-between rounded-2xl border border-white/8 bg-[#121212] p-4 transition-all duration-500 hover:border-white/40 hover:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)]">
+                  <div className="flex h-full flex-col justify-between">
+                    <div className="relative z-[4]">
+                      {juice.isBestSeller && (
+                        <span className="absolute left-0 top-0 z-10 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black shadow-[0_0_16px_rgba(255,255,255,0.4)]">
+                          Best Seller
                         </span>
-                      ) : (
-                        <span>+ Add to Cart</span>
                       )}
-                    </button>
+
+                      <Link
+                        href={`/catalog/${juice.slug}`}
+                        className="group/link block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        <div className="relative mb-4 flex h-52 w-full items-center justify-center overflow-hidden rounded-xl bg-black/40">
+                          {juice.image ? (
+                            <Image
+                              src={juice.image}
+                              alt={juice.name}
+                              fill
+                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                              className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-white/[0.03] text-neutral-600">
+                              <Leaf className="h-9 w-9" />
+                            </div>
+                          )}
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                          <span className="pointer-events-none absolute bottom-2 right-2 translate-y-2 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                            View Blend
+                          </span>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
+                              {juice.category}
+                            </span>
+                            {juice.stock > 0 && juice.stock <= 5 && (
+                              <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[9px] font-semibold text-neutral-300">
+                                {juice.stock} left
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-0.5 text-lg font-bold text-white transition-colors duration-300 group-hover/link:text-neutral-200">
+                            {juice.name}
+                          </h3>
+                          <p className="mb-3 mt-0.5 text-xs text-neutral-400">{juice.subtitle}</p>
+                        </div>
+                      </Link>
+                    </div>
+
+                    <div className="relative z-[4] flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+                      <span className="text-base font-extrabold text-white">
+                        GH₵ {juice.price.toFixed(2)}
+                      </span>
+                      <AddToCartButton
+                        productId={juice.id}
+                        productName={juice.name}
+                        stock={juice.stock}
+                        label="+ Add to Cart"
+                        size="sm"
+                        onAdd={() => handleQuickAdd(juice)}
+                      />
+                    </div>
                   </div>
-                </div>
-              </Reveal>
+                </SpotlightCard>
+              </div>
             ))}
-          </div>
+          </GsapStagger>
           )}
         </div>
       </section>
@@ -410,13 +428,15 @@ export default function HomePage() {
             <Reveal
               key={stat.title}
               delay={index * 80}
-              className="group rounded-xl border border-transparent bg-white/[0.02] p-4 transition-all duration-500 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.04]"
+              className="h-full"
             >
-              <p className="text-2xl font-black text-white">
-                <CountUp value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
-              </p>
-              <p className="mt-1 text-xs font-semibold text-white">{stat.title}</p>
-              <p className="text-[11px] text-neutral-500">{stat.copy}</p>
+              <SpotlightCard className="group h-full rounded-xl border border-white/8 bg-white/[0.02] p-4 transition-all duration-500 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[0.04]">
+                <p className="text-2xl font-black text-white">
+                  <CountUp value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
+                </p>
+                <p className="mt-1 text-xs font-semibold text-white">{stat.title}</p>
+                <p className="text-[11px] text-neutral-500">{stat.copy}</p>
+              </SpotlightCard>
             </Reveal>
           ))}
         </div>
@@ -442,44 +462,37 @@ export default function HomePage() {
             Accra.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Magnetic strength={7}>
-              <Link
-                href="/menu"
-                className="shine inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold text-black shadow-[0_0_25px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_10px_40px_-6px_rgba(255, 255, 255,0.7)] active:scale-95"
-              >
-                Start Your Order
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Magnetic>
-            <Link
-              href="/reviews"
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-7 py-4 text-sm font-medium text-white transition-all duration-300 hover:border-white/30 hover:bg-white/5 active:scale-95"
-            >
-              <Heart className="h-4 w-4 text-white" />
-              Read Reviews
-            </Link>
+            <NavigationCtaLink href="/menu" variant="primary" size="lg" magnetic>
+              Start Your Order
+            </NavigationCtaLink>
+            <NavigationCtaLink href="/reviews" variant="outline" size="lg" showArrow={false}>
+              <span className="inline-flex items-center gap-2">
+                <Heart className="h-4 w-4 text-white" aria-hidden="true" />
+                <span>Read Reviews</span>
+              </span>
+            </NavigationCtaLink>
           </div>
         </Reveal>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-white/5 bg-[#050508] py-12 text-sm text-neutral-400">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 sm:px-6 md:flex-row lg:px-8">
+      <footer className="border-t border-white/5 bg-[#050508] py-12 pb-[calc(6.75rem+env(safe-area-inset-bottom))] text-sm text-neutral-400 md:pb-12">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 text-center sm:px-6 md:flex-row md:text-left lg:px-8">
           <div className="flex items-center gap-3">
             <span className="text-base font-bold tracking-widest text-white">BRIELLE</span>
             <span className="text-xs font-bold tracking-wider text-white">— JUICI PRESS</span>
           </div>
-          <div className="flex flex-wrap gap-6 text-xs text-neutral-400">
-            <Link href="/" className="transition-colors hover:text-white">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-neutral-400">
+            <Link href="/" className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-white">
               Home
             </Link>
-            <Link href="/menu" className="transition-colors hover:text-white">
+            <Link href="/menu" className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-white">
               Menu
             </Link>
-            <Link href="/about" className="transition-colors hover:text-white">
+            <Link href="/about" className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-white">
               About Us
             </Link>
-            <Link href="/contact" className="transition-colors hover:text-white">
+            <Link href="/contact" className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-white">
               Contact
             </Link>
           </div>

@@ -108,7 +108,7 @@ export function PasswordField({
                 type="button"
                 onClick={() => void handleCopy()}
                 disabled={disabled}
-                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-neutral-300 transition hover:border-white/25 hover:text-white disabled:opacity-50"
+                className="cta-base cta-touch inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-neutral-300 transition hover:border-white/25 hover:text-white disabled:opacity-50"
               >
                 {copied ? <Check className="h-3 w-3 text-white" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -118,7 +118,7 @@ export function PasswordField({
               type="button"
               onClick={handleGenerate}
               disabled={disabled}
-              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white transition hover:bg-white hover:text-black disabled:opacity-50"
+              className="cta-base cta-touch inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white hover:text-black disabled:opacity-50"
             >
               <RefreshCw className="h-3 w-3" />
               <span>Generate strong password</span>
@@ -149,7 +149,7 @@ export function PasswordField({
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
           disabled={disabled}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-neutral-400 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/30 disabled:opacity-40"
+          className="cta-base absolute right-0 top-1/2 -translate-y-1/2 h-11 w-11 rounded-md text-neutral-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>

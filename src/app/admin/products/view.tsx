@@ -6,6 +6,9 @@ import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
 import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { AdminConfirmDialog } from '@/components/analytics/AdminChartPrimitives';
 import type { CatalogProduct, ProductInput } from '@/lib/commerce/types';
 import {
   Plus, Download, Grid, List, Check, Minus, MoreVertical, ArrowLeft, Save, Upload, X } from 'lucide-react';
@@ -51,6 +54,8 @@ function slugify(value: string) {
 export default function ProductsManagementPage() {
   const [products, setProducts] = React.useState<CatalogProduct[]>([]);
   const [selectedProduct, setSelectedProduct] = React.useState<CatalogProduct>(EMPTY_PRODUCT);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = React.useState<CatalogProduct | null>(null);
+  const [deletingProduct, setDeletingProduct] = React.useState(false);
   const [activeCategory, setActiveCategory] = React.useState('All Products');
   const [activeTab, setActiveTab] = React.useState('Details');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -310,6 +315,7 @@ export default function ProductsManagementPage() {
   };
 
   const executeDeleteProduct = async (product: CatalogProduct) => {
+    setDeletingProduct(true);
     try {
       const response = await fetch(`/api/products/${encodeURIComponent(product.id)}`, {
         method: 'DELETE',
@@ -321,21 +327,26 @@ export default function ProductsManagementPage() {
         code?: string;
       };
       if (isReauthRequiredResponse(response.status, data)) {
+        setConfirmDeleteProduct(null);
         promptReauth(`remove product ${product.name}`, () => executeDeleteProduct(product));
         return;
       }
       if (!response.ok || !data.success) throw new Error(data.error ?? 'Unable to remove product');
       setProducts((current) => current.filter((item) => item.id !== product.id));
       if (selectedProduct.id === product.id) setSelectedProduct(EMPTY_PRODUCT);
+      setConfirmDeleteProduct(null);
       showNotification(data.archived ? 'Product archived' : 'Product deleted');
     } catch (error) {
+      setConfirmDeleteProduct(null);
       showNotification(error instanceof Error ? error.message : 'Unable to remove product');
+    } finally {
+      setDeletingProduct(false);
     }
   };
 
-  const handleDelete = async (product: CatalogProduct) => {
-    if (!product.id || !window.confirm(`Remove ${product.name}?`)) return;
-    await executeDeleteProduct(product);
+  const handleDelete = (product: CatalogProduct) => {
+    if (!product.id) return;
+    setConfirmDeleteProduct(product);
   };
 
   const categories = React.useMemo(() => {
@@ -361,12 +372,316 @@ export default function ProductsManagementPage() {
     return matchesSearch && product.category.toLowerCase() === activeCategory.split(' ')[0].toLowerCase();
   });
 
+  const renderEditorTabs = () => (
+    <div className="flex items-center gap-3 border-b border-white/8 pb-2 text-xs overflow-x-auto scrollbar-hide">
+      {['Details', 'Inventory', 'Pricing', 'Media', 'Variants'].map((tab) => (
+        <button
+          type="button"
+          key={tab}
+          onClick={() => setActiveTab(tab)}
+          className={`cta-touch shrink-0 font-semibold transition-colors pb-1 relative whitespace-nowrap ${
+            activeTab === tab ? 'text-white' : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          {tab}
+          {activeTab === tab && (
+            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-white rounded-full" />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderEditorForm = () => (
+    <form onSubmit={handleSave} className="space-y-4 text-xs">
+      {activeTab === 'Details' && (
+        <>
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Product Name</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-base sm:text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Subtitle</label>
+            <input
+              type="text"
+              value={formData.subtitle}
+              onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+              placeholder="Short bottle highlight..."
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-base sm:text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Category</label>
+            <select
+              value={formData.category}
+              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white focus:outline-none text-base sm:text-xs"
+            >
+              <option value="Classic">Classic</option>
+              <option value="Tropical">Tropical</option>
+              <option value="Wellness">Wellness</option>
+              <option value="Detox">Detox</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Description</label>
+            <textarea
+              rows={2}
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full p-2.5 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-base sm:text-xs"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-neutral-400 text-[11px] font-medium">Ingredients</label>
+            <div className="flex flex-wrap gap-1.5">
+              {formData.ingredients.map((ing, i) => (
+                <span
+                  key={`${ing}-${i}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/15 border border-white/20 text-white text-[11px] font-medium"
+                >
+                  <span>{ing}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${ing}`}
+                    onClick={() => removeIngredient(i)}
+                    className="p-1 text-neutral-300 hover:text-white"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-1.5 pt-1">
+              <input
+                type="text"
+                value={ingredientDraft}
+                onChange={(e) => setIngredientDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addIngredient();
+                  }
+                }}
+                placeholder="Add ingredient..."
+                className="flex-1 min-w-0 h-10 sm:h-8 px-2.5 rounded-lg bg-white/5 border border-white/10 text-white text-base sm:text-xs focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={addIngredient}
+                className="cta-base cta-touch px-3 h-10 sm:h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold shrink-0"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-neutral-400 text-[11px] font-medium">
+              Nutrition Facts <span className="text-neutral-500">(per 250ml)</span>
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
+                <span className="text-[10px] text-neutral-400 block">Calories</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.nutrition.calories}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      nutrition: { ...formData.nutrition, calories: Number(e.target.value) || 0 },
+                    })
+                  }
+                  className="w-full bg-transparent text-center font-bold text-white text-base sm:text-xs focus:outline-none"
+                />
+              </label>
+              <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
+                <span className="text-[10px] text-neutral-400 block">Carbs (g)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.nutrition.carbs}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      nutrition: { ...formData.nutrition, carbs: Number(e.target.value) || 0 },
+                    })
+                  }
+                  className="w-full bg-transparent text-center font-bold text-white text-base sm:text-xs focus:outline-none"
+                />
+              </label>
+              <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
+                <span className="text-[10px] text-neutral-400 block">Protein (g)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.nutrition.protein}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      nutrition: { ...formData.nutrition, protein: Number(e.target.value) || 0 },
+                    })
+                  }
+                  className="w-full bg-transparent text-center font-bold text-white text-base sm:text-xs focus:outline-none"
+                />
+              </label>
+              <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
+                <span className="text-[10px] text-neutral-400 block">Fat (g)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.nutrition.fat}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      nutrition: { ...formData.nutrition, fat: Number(e.target.value) || 0 },
+                    })
+                  }
+                  className="w-full bg-transparent text-center font-bold text-white text-base sm:text-xs focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === 'Inventory' && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Stock Quantity (Bottles)</label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={formData.stock}
+              onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-base sm:text-xs"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-white/5 border border-white/10">
+            <span className="text-neutral-300">Visible in Catalog</span>
+            <button
+              type="button"
+              onClick={() => setIsActiveToggle(!isActiveToggle)}
+              className="cta-base cta-touch px-3 py-1.5 rounded bg-white/10 text-white font-semibold"
+            >
+              {isActiveToggle ? 'Active' : 'Archived'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'Pricing' && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Retail Price (GH₵)</label>
+            <input
+              type="number"
+              min={1}
+              step="0.50"
+              value={formData.price}
+              onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-base sm:text-xs"
+            />
+          </div>
+          <label className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10 cursor-pointer min-h-[44px]">
+            <span className="text-neutral-300">Highlight as Best Seller</span>
+            <input
+              type="checkbox"
+              checked={formData.isBestSeller}
+              onChange={(e) => setFormData({ ...formData, isBestSeller: e.target.checked })}
+              className="h-5 w-5"
+            />
+          </label>
+        </div>
+      )}
+
+      {activeTab === 'Media' && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-neutral-400 text-[11px] font-medium">Product Image URL</label>
+            <input
+              type="text"
+              value={formData.image}
+              onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+              placeholder="/products/..."
+              className="w-full h-11 sm:h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none text-base sm:text-xs"
+            />
+          </div>
+          <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/5 p-3 min-h-[44px] cursor-pointer hover:bg-white/10 text-neutral-300 text-center">
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>{isUploadingImage ? 'Uploading image...' : 'Upload PNG, JPG, or WEBP (max 5 MB)'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={isUploadingImage}
+              onChange={(e) => void handleImageUpload(e.target.files?.[0])}
+              className="hidden"
+            />
+          </label>
+        </div>
+      )}
+
+      {activeTab === 'Variants' && (
+        <div className="p-3 rounded-lg bg-white/5 border border-white/10 space-y-1.5 text-neutral-300">
+          <p className="font-semibold text-white">Standard Bottle Size (250ml)</p>
+          <p className="text-[11px] text-neutral-400">
+            Online catalog sells 250ml bottles. Wholesale multi-size tiers (250ml, 350ml, 500ml) are configured under Settings / Order Form pricing.
+          </p>
+        </div>
+      )}
+
+      {/* Save and Cancel Buttons */}
+      <div className="pt-2 flex flex-wrap items-center gap-2">
+        <Button
+          type="submit"
+          variant="lime"
+          size="sm"
+          state={isSaving ? 'loading' : savedSuccess ? 'success' : 'idle'}
+          loadingLabel="Saving..."
+          successLabel="Saved!"
+          showStateIcon={isSaving || savedSuccess}
+          disabled={isSaving}
+          className="flex-1 min-w-[130px] text-xs font-bold"
+        >
+          {!isSaving && !savedSuccess && <Save className="w-3.5 h-3.5" aria-hidden="true" />}
+          <span>Save Changes</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFormData(toFormData(selectedProduct));
+            setIsActiveToggle(selectedProduct.isActive);
+            setMobileEditorOpen(false);
+          }}
+          className="px-4 text-xs"
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+
   return (
     <AdminPageShell placeholder="Search products, categories, or SKU..." onSearch={setSearchQuery}>
         {/* Content Area: Left Grid + Right Editor Panel */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex min-w-0 overflow-hidden">
           {/* Main Products Grid */}
-          <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+          <main data-lenis-prevent="true" className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -377,10 +692,10 @@ export default function ProductsManagementPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => selectProduct(EMPTY_PRODUCT)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-white text-black text-xs font-bold transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+                  className="cta-base cta-touch flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-bold transition-all shadow-[0_0_15px_rgba(255,255,255,0.3)]"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Product</span>
@@ -388,7 +703,7 @@ export default function ProductsManagementPage() {
                 <button
                   type="button"
                   onClick={exportProductsCsv}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
+                  className="cta-base cta-touch flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export</span>
@@ -403,7 +718,7 @@ export default function ProductsManagementPage() {
                   <button
                     key={cat.name}
                     onClick={() => setActiveCategory(cat.name)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                    className={`cta-base cta-touch px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                       activeCategory === cat.name
                         ? 'bg-white text-black font-bold'
                         : 'bg-white/5 text-neutral-300 hover:bg-white/10'
@@ -415,32 +730,42 @@ export default function ProductsManagementPage() {
               </div>
 
               {/* View Toggle */}
-              <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg self-start sm:self-auto">
+              <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg self-start sm:self-auto shrink-0">
                 <button
                   type="button"
                   aria-label="Grid view"
                   aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-white/20 text-white' : 'text-neutral-500 hover:text-neutral-300'}`}
+                  className={`cta-touch-square p-2 rounded ${viewMode === 'grid' ? 'bg-white/20 text-white' : 'text-neutral-400 hover:text-neutral-200'}`}
                 >
-                  <Grid className="w-3.5 h-3.5" />
+                  <Grid className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   aria-label="List view"
                   aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-white/20 text-white' : 'text-neutral-500 hover:text-neutral-300'}`}
+                  className={`cta-touch-square p-2 rounded ${viewMode === 'list' ? 'bg-white/20 text-white' : 'text-neutral-400 hover:text-neutral-200'}`}
                 >
-                  <List className="w-3.5 h-3.5" />
+                  <List className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {isLoading && (
-              <div className="animate-pulse rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 text-center text-xs text-neutral-400">
-                Loading products...
-              </div>
+              viewMode === 'list' ? (
+                <div className="space-y-2.5">
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <Skeleton key={`prod-list-skel-${idx}`} className="h-14 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4">
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <Skeleton key={`prod-grid-skel-${idx}`} className="h-64 w-full rounded-2xl" />
+                  ))}
+                </div>
+              )
             )}
 
             {loadError && (
@@ -468,51 +793,55 @@ export default function ProductsManagementPage() {
             {/* Product Cards Grid / List */}
             {!isLoading && !loadError && viewMode === 'list' && (
               <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-white/[0.02] border-b border-white/8 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                    <tr>
-                      <th className="py-3 px-4">Product</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Price</th>
-                      <th className="py-3 px-4">Stock</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {filteredProducts.map((product) => (
-                      <tr
-                        key={product.id}
-                        onClick={() => selectProduct(product)}
-                        className={`cursor-pointer ${selectedProduct.id === product.id ? 'bg-white/10' : 'hover:bg-white/[0.02]'}`}
-                      >
-                        <td className="py-3 px-4 font-bold text-white">{product.name}</td>
-                        <td className="py-3 px-4 text-neutral-400">{product.category}</td>
-                        <td className="py-3 px-4 font-bold text-white">GH₵ {product.price.toFixed(2)}</td>
-                        <td className="py-3 px-4 text-neutral-300">{product.stock}</td>
-                        <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => selectProduct(product)}
-                            className="px-3 py-1 rounded-lg bg-neutral-700/80 hover:bg-neutral-700 text-white font-bold text-xs mr-2"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => void handleDelete(product)}
-                            aria-label="Delete product"
-                            className="text-neutral-500 hover:text-white p-1"
-                          >
-                            <MoreVertical className="w-3.5 h-3.5 inline" />
-                          </button>
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-left text-xs">
+                    <thead className="bg-white/[0.02] border-b border-white/8 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                      <tr>
+                        <th className="py-3 px-4 whitespace-nowrap">Product</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Category</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Price</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Stock</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {filteredProducts.map((product) => (
+                        <tr
+                          key={product.id}
+                          onClick={() => selectProduct(product)}
+                          className={`cursor-pointer ${selectedProduct.id === product.id ? 'bg-white/10' : 'hover:bg-white/[0.02]'}`}
+                        >
+                          <td className="py-3 px-4 font-bold text-white whitespace-nowrap">{product.name}</td>
+                          <td className="py-3 px-4 text-neutral-400 whitespace-nowrap">{product.category}</td>
+                          <td className="py-3 px-4 font-bold text-white whitespace-nowrap">GH₵ {product.price.toFixed(2)}</td>
+                          <td className="py-3 px-4 text-neutral-300 whitespace-nowrap">{product.stock}</td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                onClick={() => selectProduct(product)}
+                                className="cta-base cta-touch px-3 py-1.5 rounded-lg bg-neutral-700/80 hover:bg-neutral-700 text-white font-bold text-xs"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => void handleDelete(product)}
+                                aria-label="Delete product"
+                                className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 p-1.5"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
             {!isLoading && !loadError && viewMode === 'grid' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4">
               {filteredProducts.map((product) => {
                 const isSelected = selectedProduct.id === product.id;
 
@@ -522,7 +851,7 @@ export default function ProductsManagementPage() {
                     onClick={() => selectProduct(product)}
                     className={`relative rounded-2xl bg-[#0b0b0b] border p-3.5 flex flex-col justify-between transition-all duration-200 cursor-pointer group ${
                       isSelected
-                        ? 'border-white/20 shadow-[0_0_20px_rgba(255, 255, 255,0.2)]'
+                        ? 'border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.2)]'
                         : 'border-white/8 hover:border-white/40'
                     }`}
                   >
@@ -585,16 +914,16 @@ export default function ProductsManagementPage() {
                     </div>
 
                     {/* Stock +/- & Edit Button */}
-                    <div className="flex items-center gap-2 pt-2 border-t border-white/5" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center bg-white/5 border border-white/10 rounded-lg px-1.5 py-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center bg-white/5 border border-white/10 rounded-lg px-1 py-0.5">
                         <button
                           type="button"
                           aria-label={`Decrease stock for ${product.name}`}
                           disabled={product.stock <= 0 || updatingStockId === product.id}
                           onClick={() => void adjustCardStock(product, -1)}
-                          className="text-neutral-400 hover:text-white p-0.5 disabled:opacity-40"
+                          className="cta-touch min-w-[32px] min-h-[36px] inline-flex items-center justify-center text-neutral-400 hover:text-white disabled:opacity-40"
                         >
-                          <Minus className="w-3 h-3" />
+                          <Minus className="w-3.5 h-3.5" />
                         </button>
                         <span className="min-w-6 px-1 text-center text-xs font-semibold text-white">
                           {product.stock}
@@ -604,16 +933,16 @@ export default function ProductsManagementPage() {
                           aria-label={`Increase stock for ${product.name}`}
                           disabled={updatingStockId === product.id}
                           onClick={() => void adjustCardStock(product, 1)}
-                          className="text-neutral-400 hover:text-white p-0.5 disabled:opacity-40"
+                          className="cta-touch min-w-[32px] min-h-[36px] inline-flex items-center justify-center text-neutral-400 hover:text-white disabled:opacity-40"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => selectProduct(product)}
-                        className="flex-1 py-1.5 px-3 rounded-lg bg-neutral-700/80 hover:bg-neutral-700 text-white text-xs font-bold transition-all text-center"
+                        className="cta-base cta-touch flex-1 min-w-[76px] py-2 px-3 rounded-lg bg-neutral-700/80 hover:bg-neutral-700 text-white text-xs font-bold text-center"
                       >
                         Edit
                       </button>
@@ -622,9 +951,9 @@ export default function ProductsManagementPage() {
                         type="button"
                         onClick={() => void handleDelete(product)}
                         aria-label="Delete product"
-                        className="text-neutral-500 hover:text-white p-1"
+                        className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 p-1.5"
                       >
-                        <MoreVertical className="w-3.5 h-3.5" />
+                        <MoreVertical className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -635,13 +964,13 @@ export default function ProductsManagementPage() {
           </main>
 
           {/* Right Product Editor Panel (Exact replica of Image 3) */}
-          <aside className="hidden lg:flex w-80 xl:w-96 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto">
+          <aside data-lenis-prevent="true" className="hidden lg:flex w-80 xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto">
             <div className="space-y-5">
               {/* Top Bar */}
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <button
                   onClick={() => setSelectedProduct(products[0] ?? EMPTY_PRODUCT)}
-                  className="flex items-center gap-1 text-xs text-neutral-400 hover:text-white"
+                  className="cta-touch flex items-center gap-1 text-xs text-neutral-400 hover:text-white"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Products</span>
@@ -649,7 +978,7 @@ export default function ProductsManagementPage() {
                 <button
                   onClick={() => void handleDelete(selectedProduct)}
                   aria-label="Delete product"
-                  className="text-neutral-500 hover:text-white"
+                  className="cta-touch-square inline-flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/5"
                 >
                   <MoreVertical className="w-4 h-4" />
                 </button>
@@ -676,10 +1005,10 @@ export default function ProductsManagementPage() {
                 <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white/5 text-neutral-300">
                   {formData.category}
                 </span>
-                <h2 className="text-xl font-bold text-white mt-1">{formData.name || 'New Product'}</h2>
-                <p className="text-xs text-neutral-400">{formData.subtitle || selectedProduct.subtitle}</p>
+                <h2 className="text-xl font-bold text-white mt-1 break-words">{formData.name || 'New Product'}</h2>
+                <p className="text-xs text-neutral-400 break-words">{formData.subtitle || selectedProduct.subtitle}</p>
 
-                <div className="flex items-center justify-between mt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
                   <p className="text-xl font-black text-white">
                     GH₵ {Number(formData.price || 0).toFixed(2)}
                   </p>
@@ -688,13 +1017,13 @@ export default function ProductsManagementPage() {
                       type="button"
                       aria-label="Toggle product active"
                       onClick={() => setIsActiveToggle(!isActiveToggle)}
-                      className={`w-9 h-5 rounded-full transition-colors relative ${
+                      className={`w-10 h-6 rounded-full transition-colors relative ${
                         isActiveToggle ? 'bg-white' : 'bg-white/15'
                       }`}
                     >
                       <span
-                        className={`absolute top-0.5 w-4 h-4 rounded-full transition-transform ${isActiveToggle ? 'bg-black' : 'bg-white'} ${
-                          isActiveToggle ? 'left-4' : 'left-0.5'
+                        className={`absolute top-1 w-4 h-4 rounded-full transition-transform ${isActiveToggle ? 'bg-black' : 'bg-white'} ${
+                          isActiveToggle ? 'left-5' : 'left-1'
                         }`}
                       />
                     </button>
@@ -715,391 +1044,88 @@ export default function ProductsManagementPage() {
               </div>
 
               {/* Tabs: Details | Inventory | Pricing | Media | Variants */}
-              <div className="flex items-center gap-3 border-b border-white/8 pb-2 text-xs overflow-x-auto scrollbar-hide">
-                {['Details', 'Inventory', 'Pricing', 'Media', 'Variants'].map((tab) => (
-                  <button
-                    type="button"
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`font-semibold transition-colors pb-1 relative whitespace-nowrap ${
-                      activeTab === tab ? 'text-white' : 'text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    {tab}
-                    {activeTab === tab && (
-                      <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-white rounded-full" />
-                    )}
-                  </button>
-                ))}
-              </div>
+              {renderEditorTabs()}
 
               {/* Edit Form */}
-              <form onSubmit={handleSave} className="space-y-4 text-xs">
-                {activeTab === 'Details' && (
-                  <>
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Product Name</label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Subtitle</label>
-                      <input
-                        type="text"
-                        value={formData.subtitle}
-                        onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                        placeholder="Short bottle highlight..."
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Category</label>
-                      <select
-                        value={formData.category}
-                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                        className="w-full h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white focus:outline-none text-xs"
-                      >
-                        <option value="Classic">Classic</option>
-                        <option value="Tropical">Tropical</option>
-                        <option value="Wellness">Wellness</option>
-                        <option value="Detox">Detox</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Description</label>
-                      <textarea
-                        rows={2}
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        className="w-full p-2.5 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-neutral-400 text-[11px] font-medium">Ingredients</label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {formData.ingredients.map((ing, i) => (
-                          <span
-                            key={`${ing}-${i}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/15 border border-white/20 text-white text-[11px] font-medium"
-                          >
-                            <span>{ing}</span>
-                            <button
-                              type="button"
-                              aria-label={`Remove ${ing}`}
-                              onClick={() => removeIngredient(i)}
-                              className="text-neutral-300 hover:text-white"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                      <div className="flex gap-1.5 pt-1">
-                        <input
-                          type="text"
-                          value={ingredientDraft}
-                          onChange={(e) => setIngredientDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addIngredient();
-                            }
-                          }}
-                          placeholder="Add ingredient..."
-                          className="flex-1 h-8 px-2.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={addIngredient}
-                          className="px-2.5 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-neutral-400 text-[11px] font-medium">
-                        Nutrition Facts <span className="text-neutral-500">(per 250ml)</span>
-                      </label>
-                      <div className="grid grid-cols-4 gap-2 text-center">
-                        <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
-                          <span className="text-[10px] text-neutral-400 block">Calories</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={formData.nutrition.calories}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                nutrition: { ...formData.nutrition, calories: Number(e.target.value) || 0 },
-                              })
-                            }
-                            className="w-full bg-transparent text-center font-bold text-white text-xs focus:outline-none"
-                          />
-                        </label>
-                        <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
-                          <span className="text-[10px] text-neutral-400 block">Carbs (g)</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={formData.nutrition.carbs}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                nutrition: { ...formData.nutrition, carbs: Number(e.target.value) || 0 },
-                              })
-                            }
-                            className="w-full bg-transparent text-center font-bold text-white text-xs focus:outline-none"
-                          />
-                        </label>
-                        <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
-                          <span className="text-[10px] text-neutral-400 block">Protein (g)</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={formData.nutrition.protein}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                nutrition: { ...formData.nutrition, protein: Number(e.target.value) || 0 },
-                              })
-                            }
-                            className="w-full bg-transparent text-center font-bold text-white text-xs focus:outline-none"
-                          />
-                        </label>
-                        <label className="p-2 rounded-lg bg-white/5 border border-white/5 block">
-                          <span className="text-[10px] text-neutral-400 block">Fat (g)</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={formData.nutrition.fat}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                nutrition: { ...formData.nutrition, fat: Number(e.target.value) || 0 },
-                              })
-                            }
-                            className="w-full bg-transparent text-center font-bold text-white text-xs focus:outline-none"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {activeTab === 'Inventory' && (
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Stock Quantity (Bottles)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={formData.stock}
-                        onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-xs"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10">
-                      <span className="text-neutral-300">Visible in Catalog</span>
-                      <button
-                        type="button"
-                        onClick={() => setIsActiveToggle(!isActiveToggle)}
-                        className="px-2.5 py-1 rounded bg-white/10 text-white font-semibold"
-                      >
-                        {isActiveToggle ? 'Active' : 'Archived'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'Pricing' && (
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Retail Price (GH₵)</label>
-                      <input
-                        type="number"
-                        min={1}
-                        step="0.50"
-                        value={formData.price}
-                        onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/20 text-xs"
-                      />
-                    </div>
-                    <label className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10 cursor-pointer">
-                      <span className="text-neutral-300">Highlight as Best Seller</span>
-                      <input
-                        type="checkbox"
-                        checked={formData.isBestSeller}
-                        onChange={(e) => setFormData({ ...formData, isBestSeller: e.target.checked })}
-                        className="h-4 w-4"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {activeTab === 'Media' && (
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-neutral-400 text-[11px] font-medium">Product Image URL</label>
-                      <input
-                        type="text"
-                        value={formData.image}
-                        onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                        placeholder="/products/..."
-                        className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none text-xs"
-                      />
-                    </div>
-                    <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/5 p-3 cursor-pointer hover:bg-white/10 text-neutral-300">
-                      <Upload className="w-4 h-4" />
-                      <span>{isUploadingImage ? 'Uploading image...' : 'Upload PNG, JPG, or WEBP (max 5 MB)'}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        disabled={isUploadingImage}
-                        onChange={(e) => void handleImageUpload(e.target.files?.[0])}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {activeTab === 'Variants' && (
-                  <div className="p-3 rounded-lg bg-white/5 border border-white/10 space-y-1.5 text-neutral-300">
-                    <p className="font-semibold text-white">Standard Bottle Size (250ml)</p>
-                    <p className="text-[11px] text-neutral-400">
-                      Online catalog sells 250ml bottles. Wholesale multi-size tiers (250ml, 350ml, 500ml) are configured under Settings / Order Form pricing.
-                    </p>
-                  </div>
-                )}
-
-                {/* Save and Cancel Buttons */}
-                <div className="pt-2 flex items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-neutral-700 hover:bg-neutral-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-[0_0_15px_rgba(255, 255, 255,0.3)] active:scale-95 disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{isSaving ? 'Saving...' : savedSuccess ? 'Saved!' : 'Save Changes'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFormData(toFormData(selectedProduct));
-                      setIsActiveToggle(selectedProduct.isActive);
-                      setMobileEditorOpen(false);
-                    }}
-                    className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-300 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+              {renderEditorForm()}
             </div>
           </aside>
         </div>
 
         <Sheet open={mobileEditorOpen} onOpenChange={setMobileEditorOpen}>
-          <SheetContent side="right" className="w-full max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-6 lg:hidden">
-            <SheetHeader className="text-left pb-3">
-              <SheetTitle>{selectedProduct.id ? `Edit ${selectedProduct.name}` : 'New Product'}</SheetTitle>
+          <SheetContent side="right" data-lenis-prevent className="w-full sm:max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-4 sm:p-6 lg:hidden">
+            <SheetHeader className="text-left pb-3 pr-10">
+              <SheetTitle className="break-words">{selectedProduct.id ? `Edit ${selectedProduct.name}` : 'New Product'}</SheetTitle>
               <SheetDescription>Update product details, pricing, stock, or media.</SheetDescription>
             </SheetHeader>
-            <form onSubmit={handleSave} className="space-y-3 text-xs pt-2">
-              <div className="space-y-1">
-                <label className="text-neutral-400 text-[11px] font-medium">Product Name</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-neutral-400 text-[11px] font-medium">Price (GH₵)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    step="0.50"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
-                    className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
-                  />
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs">
+                <div>
+                  <p className="text-base font-black text-white">GH₵ {Number(formData.price || 0).toFixed(2)}</p>
+                  <p className="text-[11px] text-neutral-400">
+                    {Number(formData.stock) <= 0
+                      ? 'Out of Stock (0)'
+                      : Number(formData.stock) <= 10
+                      ? `Low Stock (${formData.stock})`
+                      : `In Stock (${formData.stock})`}
+                  </p>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-neutral-400 text-[11px] font-medium">Stock</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={formData.stock}
-                    onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
-                    className="w-full h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
-                  />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Toggle product active on mobile"
+                    onClick={() => setIsActiveToggle(!isActiveToggle)}
+                    className={`w-10 h-6 rounded-full transition-colors relative ${
+                      isActiveToggle ? 'bg-white' : 'bg-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 w-4 h-4 rounded-full transition-transform ${isActiveToggle ? 'bg-black' : 'bg-white'} ${
+                        isActiveToggle ? 'left-5' : 'left-1'
+                      }`}
+                    />
+                  </button>
+                  <span className="text-xs text-neutral-300">Active</span>
+                  {selectedProduct.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileEditorOpen(false);
+                        void handleDelete(selectedProduct);
+                      }}
+                      className="cta-touch px-2.5 py-1 rounded-lg bg-red-500/15 text-red-200 hover:bg-red-500/25 font-semibold"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="space-y-1">
-                <label className="text-neutral-400 text-[11px] font-medium">Category</label>
-                <select
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white text-xs"
-                >
-                  <option value="Classic">Classic</option>
-                  <option value="Tropical">Tropical</option>
-                  <option value="Wellness">Wellness</option>
-                  <option value="Detox">Detox</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="text-neutral-400 text-[11px] font-medium">Description</label>
-                <textarea
-                  rows={2}
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full p-2.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
-                />
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-neutral-700 text-white font-bold text-xs"
-                >
-                  {isSaving ? 'Saving...' : 'Save Changes'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileEditorOpen(false)}
-                  className="py-2.5 px-4 rounded-xl bg-white/5 border border-white/10 text-neutral-300 text-xs"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+              {renderEditorTabs()}
+              {renderEditorForm()}
+            </div>
           </SheetContent>
         </Sheet>
       {notification && (
         <div
           role="status"
-          className="animate-toast-in fixed bottom-6 right-6 z-[80] rounded-xl border border-white/40 bg-[#121212] px-5 py-3 text-xs font-semibold text-white shadow-2xl"
+          className="animate-toast-in fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-6 z-[80] max-w-sm ml-auto rounded-xl border border-white/40 bg-[#121212] px-5 py-3 text-xs font-semibold text-white shadow-2xl"
         >
           {notification}
         </div>
       )}
+      <AdminConfirmDialog
+        open={confirmDeleteProduct !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingProduct) setConfirmDeleteProduct(null);
+        }}
+        title={confirmDeleteProduct ? `Remove ${confirmDeleteProduct.name}?` : 'Remove product?'}
+        description="Products referenced by existing orders will be safely archived instead of hard-deleted so historical order items stay accurate."
+        confirmLabel="Remove Product"
+        busy={deletingProduct}
+        onConfirm={() =>
+          confirmDeleteProduct ? executeDeleteProduct(confirmDeleteProduct) : Promise.resolve()
+        }
+      />
       <AdminReauthDialog {...reauthDialogProps} />
     </AdminPageShell>
   );

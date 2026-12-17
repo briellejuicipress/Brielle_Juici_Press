@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { Shell } from "@/components/layout/Shell";
@@ -18,6 +18,13 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#050508",
+};
+
 export const metadata: Metadata = {
   title: "BRIELLE JUICI PRESS | 100% Cold-Pressed Fruit Juice",
   description: "Pure. Fresh. Powerful. 100% cold-pressed fruit juices in Ghana. No added sugar. No added water. Just pure goodness in every bottle.",
@@ -34,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} dark font-sans`}
     >
-      <body className="min-h-screen bg-[#050508] text-white antialiased selection:bg-white selection:text-black">
+      <body className="min-h-dvh bg-[#050508] text-white antialiased selection:bg-white selection:text-black">
         <Providers>
           <Shell>{children}</Shell>
         </Providers>

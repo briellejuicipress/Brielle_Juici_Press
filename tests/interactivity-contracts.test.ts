@@ -191,3 +191,54 @@ test('all reauth-protected admin mutation views mount AdminReauthDialog and hand
     );
   }
 });
+
+test('admin shell, sidebar, scorecard contrast, confirmation dialogs, and chart fallbacks hold invariants', () => {
+  const shell = readFileSync(resolve(process.cwd(), 'src/components/layout/AdminPageShell.tsx'), 'utf8');
+  assert.match(shell, /bjp:admin:sidebar-collapsed/);
+  assert.match(shell, /Admin Navigation/);
+  assert.match(shell, /onOpenMobileMenu/);
+
+  const sidebar = readFileSync(resolve(process.cwd(), 'src/components/layout/AdminSidebar.tsx'), 'utf8');
+  assert.match(sidebar, /hidden md:flex/);
+  assert.match(sidebar, /Collapse sidebar/);
+  assert.match(sidebar, /Expand sidebar/);
+  assert.doesNotMatch(sidebar, /toggle theme/i);
+
+  const header = readFileSync(resolve(process.cwd(), 'src/components/layout/AdminHeader.tsx'), 'utf8');
+  assert.match(header, /Open admin navigation/);
+  assert.doesNotMatch(header, /toggle theme/i);
+
+  const scorecard = readFileSync(resolve(process.cwd(), 'src/components/layout/Scorecard.tsx'), 'utf8');
+  assert.doesNotMatch(scorecard, /text-white bg-neutral-100/);
+
+  const confirmProtectedViews = [
+    'src/app/admin/orders/view.tsx',
+    'src/app/admin/fulfil/view.tsx',
+    'src/app/admin/products/view.tsx',
+    'src/app/admin/marketing/view.tsx',
+    'src/app/admin/ledger/view.tsx',
+    'src/app/admin/settings/view.tsx',
+  ];
+  for (const relPath of confirmProtectedViews) {
+    const source = readFileSync(resolve(process.cwd(), relPath), 'utf8');
+    assert.match(source, /<AdminConfirmDialog/, `${relPath} must use <AdminConfirmDialog />`);
+    assert.doesNotMatch(source, /window\.confirm\(/, `${relPath} must avoid blocking window.confirm`);
+  }
+
+  const orders = readFileSync(resolve(process.cwd(), 'src/app/admin/orders/view.tsx'), 'utf8');
+  assert.doesNotMatch(orders, /images\.unsplash\.com/);
+  assert.match(orders, /Previous page/);
+  assert.match(orders, /Next page/);
+
+  const delivery = readFileSync(resolve(process.cwd(), 'src/app/admin/delivery/view.tsx'), 'utf8');
+  assert.doesNotMatch(delivery, /className="[^"]*animate-in[^"]*"/);
+
+  for (const chartView of [
+    'src/app/admin/dashboard/view.tsx',
+    'src/app/admin/analytics/view.tsx',
+    'src/app/admin/ledger/view.tsx',
+  ]) {
+    const source = readFileSync(resolve(process.cwd(), chartView), 'utf8');
+    assert.match(source, /AdminChartTooltip/, `${chartView} must render AdminChartTooltip`);
+  }
+});

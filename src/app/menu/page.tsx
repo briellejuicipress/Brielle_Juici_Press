@@ -9,10 +9,8 @@ import type { CatalogProduct } from '@/lib/commerce/types';
 import { useCartStore } from '@/hooks/store';
 import {
   Heart,
-  ShoppingCart,
   Minus,
   Plus,
-  ArrowRight,
   Leaf,
   FlaskConical,
   Droplet,
@@ -22,6 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
+import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { AddToCartButton } from '@/components/motion/CtaButtons';
+import { Button } from '@/components/ui/button';
 
 function SearchParamSync({ onChange }: { onChange: (value: string) => void }) {
   const params = useSearchParams();
@@ -247,7 +248,7 @@ export default function MenuPage() {
       </React.Suspense>
       <Navbar />
 
-      <main className="relative mx-auto max-w-[1400px] space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="relative mx-auto max-w-[1400px] space-y-8 px-4 py-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
         <div className="pointer-events-none absolute -top-10 right-0 h-72 w-72 rounded-full bg-white/10 blur-[100px]" />
 
         <div className="relative grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
@@ -276,11 +277,12 @@ export default function MenuPage() {
                   </span>
                 </span>
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchTerm('');
                     router.replace('/menu', { scroll: false });
                   }}
-                  className="rounded-full p-1 text-neutral-400 transition hover:bg-white/10 hover:text-white"
+                  className="cta-base cta-touch rounded-full p-1 text-neutral-400 hover:bg-white/10 hover:text-white"
                   aria-label="Clear search"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -292,11 +294,12 @@ export default function MenuPage() {
             <Reveal delay={80}>
               <div
                 ref={pillsRef}
+                data-tour="menu-categories"
                 className="scrollbar-hide relative flex gap-2 overflow-x-auto pb-1"
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 h-9 rounded-full bg-white shadow-[0_0_18px_rgba(255, 255, 255,0.4)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="pointer-events-none absolute top-0 h-11 sm:h-9 rounded-full bg-white shadow-[0_0_18px_rgba(255,255,255,0.4)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{
                     left: pill.left,
                     width: pill.width,
@@ -307,10 +310,11 @@ export default function MenuPage() {
                   const isActive = selectedCategory === cat;
                   return (
                     <button
+                      type="button"
                       key={cat}
                       data-category={cat}
                       onClick={() => setSelectedCategory(cat)}
-                      className={`relative z-10 h-9 flex-shrink-0 whitespace-nowrap rounded-full px-5 text-xs font-semibold transition-all duration-300 active:scale-95 ${
+                      className={`cta-nav relative z-10 h-11 sm:h-9 flex-shrink-0 whitespace-nowrap rounded-full px-5 text-xs font-semibold ${
                         isActive
                           ? 'text-black'
                           : 'border border-white/10 bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
@@ -325,44 +329,50 @@ export default function MenuPage() {
 
             {/* Featured Product Card */}
             <Reveal delay={150} variant="scale">
-              <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0c] p-6 shadow-2xl transition-colors duration-500 hover:border-white/30">
+              <SpotlightCard className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0c] p-5 sm:p-6 shadow-2xl transition-colors duration-500 hover:border-white/30">
                 <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/15 blur-3xl" />
                 <div className="relative z-10 space-y-4">
-                  <div className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                    Featured
+                  <div className="max-w-[68%] space-y-4 sm:max-w-[72%]">
+                    <div className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                      Featured
+                    </div>
+
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+                        {featuredProduct?.name ?? 'Tropical Sunset'}
+                      </h2>
+                      <p className="mt-1 text-xs text-neutral-400">
+                        {featuredProduct?.subtitle ?? 'Mango, Orange & Passion Fruit'}
+                      </p>
+                    </div>
+
+                    <div className="text-xl sm:text-2xl font-black text-white">
+                      GH₵ {(featuredProduct?.price ?? 42).toFixed(2)}
+                    </div>
+
+                    <AddToCartButton
+                      productId={featuredProduct?.id}
+                      productName={featuredProduct?.name ?? 'Tropical Sunset'}
+                      stock={featuredProduct?.stock ?? 0}
+                      quantity={featuredProduct ? quantities[featuredProduct.id] || 1 : 1}
+                      showCartIcon
+                      size="default"
+                      className="rounded-full px-5 sm:px-6"
+                      onAdd={() => {
+                        if (!featuredProduct) return false;
+                        handleAddToCart(featuredProduct);
+                        return true;
+                      }}
+                    />
                   </div>
 
-                  <div>
-                    <h2 className="text-2xl font-extrabold text-white">
-                      {featuredProduct?.name ?? 'Tropical Sunset'}
-                    </h2>
-                    <p className="mt-1 text-xs text-neutral-400">
-                      {featuredProduct?.subtitle ?? 'Mango, Orange & Passion Fruit'}
-                    </p>
-                  </div>
-
-                  <div className="text-2xl font-black text-white">
-                    GH₵ {(featuredProduct?.price ?? 42).toFixed(2)}
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      if (featuredProduct) handleAddToCart(featuredProduct);
-                    }}
-                    disabled={!featuredProduct || featuredProduct.stock <= 0}
-                    className="shine group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-black shadow-[0_0_20px_rgba(255, 255, 255,0.35)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_28px_rgba(255, 255, 255,0.55)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span>{featuredProduct && featuredProduct.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}</span>
-                    <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                  </button>
-
-                  <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
+                  <div className="grid grid-cols-2 min-[430px]:grid-cols-3 gap-2.5 border-t border-white/10 pt-4">
                     {[
                       { icon: Leaf, label: '100% Natural' },
                       { icon: FlaskConical, label: 'No Sugar' },
                       { icon: Droplet, label: 'Cold-Pressed' },
                     ].map(({ icon: Icon, label }) => (
-                      <div key={label} className="flex items-center gap-1.5">
+                      <div key={label} className="flex min-w-0 items-center gap-1.5">
                         <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
                           <Icon className="h-3.5 w-3.5" />
                         </div>
@@ -372,18 +382,19 @@ export default function MenuPage() {
                   </div>
                 </div>
 
-                <div className="pointer-events-none absolute bottom-0 right-0 h-64 w-48 opacity-90">
+                <div className="pointer-events-none absolute bottom-0 right-0 h-44 w-32 opacity-35 min-[390px]:opacity-65 sm:h-64 sm:w-48 sm:opacity-90">
                   <div className="relative h-full w-full">
                     <Image
-                      src={featuredProduct?.image ?? '/products/tropical-sunset-featured.png'}
+                      src={featuredProduct?.image || '/products/tropical-sunset-featured.png'}
                       alt={featuredProduct?.name ?? 'Tropical Sunset'}
                       fill
                       sizes="192px"
                       className="object-cover object-left-bottom"
                     />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#0c0c0c] via-[#0c0c0c]/30 to-transparent" />
                   </div>
                 </div>
-              </div>
+              </SpotlightCard>
             </Reveal>
           </div>
 
@@ -397,8 +408,18 @@ export default function MenuPage() {
             </div>
 
             {isLoading && (
-              <div className="animate-pulse rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-16 text-center">
-                <p className="font-semibold text-white">Loading blends...</p>
+              <div aria-busy="true" className="space-y-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
+                  Loading blends...
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="skeleton-shimmer h-[290px] rounded-2xl border border-white/8 bg-[#0d0d0d]"
+                    />
+                  ))}
+                </div>
               </div>
             )}
 
@@ -409,19 +430,22 @@ export default function MenuPage() {
               >
                 <p className="font-semibold text-white">Unable to load blends</p>
                 <p className="mt-1 text-xs text-neutral-500">{loadError}</p>
-                <button
+                <Button
+                  type="button"
+                  variant="lime"
+                  size="sm"
                   onClick={handleRetry}
-                  className="mt-4 rounded-full bg-white px-5 py-2 text-xs font-bold text-black transition hover:bg-neutral-300 active:scale-95"
+                  className="mt-4 rounded-full px-5"
                 >
                   Try again
-                </button>
+                </Button>
               </div>
             )}
 
             {!isLoading && !loadError && (
             <div
               key={`${selectedCategory}-${searchTerm}`}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
             >
               {filteredProducts.map((product, index) => {
                 const qty = quantities[product.id] || 1;
@@ -434,9 +458,9 @@ export default function MenuPage() {
                     className="animate-rise"
                     style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
                   >
-                    <div className="group relative flex h-full flex-col justify-between rounded-2xl border border-white/8 bg-[#0d0d0d] p-3.5 transition-all duration-500 hover:border-white/40 hover:shadow-[0_20px_40px_-18px_rgba(0,0,0,0.9)]">
+                    <div className="group relative flex h-full flex-col justify-between rounded-2xl border border-white/8 bg-[#0d0d0d] p-3.5 transition-all duration-500 hover:-translate-y-1 hover:border-white/40 hover:shadow-[0_20px_40px_-18px_rgba(0,0,0,0.9)] focus-within:border-white/40">
                       <div className="relative z-[4]">
-                        <div className="mb-2 flex items-center justify-between">
+                        <div className="mb-2 flex items-center justify-between gap-2">
                           {product.isBestSeller ? (
                             <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-black">
                               Best Seller
@@ -448,8 +472,9 @@ export default function MenuPage() {
                           )}
 
                           <button
+                            type="button"
                             onClick={() => toggleWishlist(product.id)}
-                            className={`rounded-full p-1.5 transition-colors duration-300 ${
+                            className={`cta-base cta-touch rounded-full p-2 ${
                               isFavorite
                                 ? 'text-white'
                                 : 'text-neutral-400 hover:text-white'
@@ -467,41 +492,68 @@ export default function MenuPage() {
                           </button>
                         </div>
 
-                        <Link href={`/catalog/${product.slug}`} className="block">
-                          <div className="relative mb-3 flex h-40 w-full items-center justify-center overflow-hidden rounded-xl bg-black/40">
-                            <Image
-                              src={product.image}
-                              alt={product.name}
-                              fill
-                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                              className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                            />
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                            <span className="absolute bottom-2 right-2 translate-y-2 rounded-full bg-black/70 px-2 py-1 text-[9px] font-semibold text-white opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+                        <Link
+                          href={`/catalog/${product.slug}`}
+                          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                        >
+                          <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl bg-black/40 sm:h-40">
+                            {product.image ? (
+                              <Image
+                                src={product.image}
+                                alt={product.name}
+                                fill
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-white/[0.03] text-neutral-600">
+                                <Leaf className="h-7 w-7" />
+                                <span className="text-[10px] font-semibold uppercase tracking-widest">
+                                  Cold-Pressed
+                                </span>
+                              </div>
+                            )}
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                            {product.stock <= 0 ? (
+                              <span className="absolute left-2 top-2 rounded-full border border-white/15 bg-black/80 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-neutral-300 backdrop-blur-sm">
+                                Sold Out
+                              </span>
+                            ) : product.stock <= 5 ? (
+                              <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/75 px-2 py-0.5 text-[9px] font-semibold text-white backdrop-blur-sm">
+                                Only {product.stock} left
+                              </span>
+                            ) : null}
+                            <span className="absolute bottom-2 right-2 translate-y-2 rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
                               View details
                             </span>
                           </div>
+
+                          <div className="mb-2.5 space-y-0.5">
+                            <h3 className="truncate text-sm font-bold text-white transition-colors duration-300 group-hover:text-neutral-200">
+                              {product.name}
+                            </h3>
+                            <p className="truncate text-[11px] text-neutral-400">
+                              {product.subtitle}
+                            </p>
+                          </div>
                         </Link>
 
-                        <div className="mb-2.5 space-y-0.5">
-                          <h3 className="truncate text-sm font-bold text-white transition-colors duration-300 group-hover:text-white">
-                            {product.name}
-                          </h3>
-                          <p className="truncate text-[11px] text-neutral-400">
-                            {product.subtitle}
-                          </p>
-                        </div>
-
-                        <div className="mb-3 text-base font-extrabold text-white">
-                          GH₵ {product.price.toFixed(2)}
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <span className="text-base font-extrabold text-white">
+                            GH₵ {product.price.toFixed(2)}
+                          </span>
+                          <span className="text-[10px] font-medium text-neutral-500">
+                            {product.stock > 0 ? 'In Stock' : 'Restocking soon'}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="relative z-[4] flex items-center gap-2">
-                        <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1.5 py-1">
+                      <div className="relative z-[4] flex flex-wrap items-center gap-2">
+                        <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1 py-0.5">
                           <button
+                            type="button"
                             onClick={() => updateQty(product.id, -1)}
-                            className="p-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90"
+                            className="cta-base cta-touch flex h-7 w-6 items-center justify-center rounded text-neutral-400 hover:text-white"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="h-3 w-3" />
@@ -513,34 +565,30 @@ export default function MenuPage() {
                             {qty}
                           </span>
                           <button
+                            type="button"
                             onClick={() => updateQty(product.id, 1)}
                             disabled={product.stock > 0 && qty >= product.stock}
-                            className="p-0.5 text-neutral-400 transition-colors hover:text-white active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="cta-base cta-touch flex h-7 w-6 items-center justify-center rounded text-neutral-400 hover:text-white"
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
 
-                        <button
-                          onClick={() => handleAddToCart(product)}
-                          disabled={product.stock <= 0}
-                          className="relative flex flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-black shadow-[0_0_12px_rgba(255, 255, 255,0.25)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_20px_rgba(255, 255, 255,0.45)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {product.stock <= 0 ? (
-                            <span>Out of Stock</span>
-                          ) : isAdded ? (
-                            <span className="animate-hit-pop flex items-center gap-1.5">
-                              <Check className="h-3.5 w-3.5" />
-                              Added
-                            </span>
-                          ) : (
-                            <>
-                              <ShoppingCart className="h-3.5 w-3.5" />
-                              <span>Add to Cart</span>
-                            </>
-                          )}
-                        </button>
+                        <AddToCartButton
+                          productId={product.id}
+                          productName={product.name}
+                          quantity={qty}
+                          stock={product.stock}
+                          added={isAdded}
+                          showCartIcon
+                          size="sm"
+                          onAdd={() => {
+                            handleAddToCart(product);
+                            return true;
+                          }}
+                          className="min-w-[116px] flex-1 rounded-lg"
+                        />
                       </div>
                     </div>
                   </div>
@@ -564,7 +612,7 @@ export default function MenuPage() {
                     setSelectedCategory('All');
                     router.replace('/menu', { scroll: false });
                   }}
-                  className="mt-4 rounded-full bg-white px-5 py-2 text-xs font-bold text-black transition hover:bg-neutral-300 active:scale-95"
+                  className="cta-base cta-touch mt-4 rounded-full bg-white px-5 py-2 text-xs font-bold text-black transition hover:bg-neutral-300"
                 >
                   Show all juices
                 </button>
@@ -588,7 +636,7 @@ export default function MenuPage() {
                 className="group flex items-center gap-3"
                 style={{ animationDelay: `${index * 80}ms` }}
               >
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-all duration-500 group-hover:-translate-y-0.5 group-hover:bg-white/20 group-hover:shadow-[0_0_18px_rgba(255, 255, 255,0.3)]">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-all duration-500 group-hover:-translate-y-0.5 group-hover:bg-white/20 group-hover:shadow-[0_0_18px_rgba(255,255,255,0.3)]">
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="text-left">
@@ -606,18 +654,18 @@ export default function MenuPage() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-in fixed bottom-6 right-4 z-[80] overflow-hidden rounded-xl border border-white/40 bg-[#121212] px-5 py-3 text-white shadow-2xl sm:right-6"
+          className="animate-toast-in fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] left-1/2 z-[80] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-xl border border-white/40 bg-[#121212] px-4 py-2.5 text-white shadow-2xl md:bottom-24 md:left-auto md:right-6 md:w-auto md:max-w-md md:translate-x-0 md:px-5 md:py-3"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-black">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-black">
               <Check className="h-4 w-4" />
             </div>
-            <p className="text-sm font-semibold">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">
               Added <span className="text-white">{addedToast}</span> to cart!
             </p>
             <Link
               href="/checkout"
-              className="ml-2 rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white transition hover:border-white/40 hover:text-white"
+              className="cta-base inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:border-white/40 hover:text-white"
             >
               Checkout
             </Link>

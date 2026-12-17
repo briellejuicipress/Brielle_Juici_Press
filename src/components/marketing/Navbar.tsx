@@ -13,17 +13,24 @@ import {
   ShoppingBag,
   Package,
   ArrowRight,
-  Sun,
-  Moon,
-  Laptop,
   Sparkles,
+  Menu,
+  User,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
 import { CartSheet } from '@/components/customer/CartSheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { PRODUCTS } from '@/lib/data';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { Magnetic } from '@/components/motion/Magnetic';
+import { TourTrigger } from '@/components/onboarding/GuidedTour';
 import { cn } from '@/lib/utils';
+import { CART_ADDED_EVENT, playCartBagFeedback } from '@/lib/motion/cta';
 
 function OrderBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -40,16 +47,20 @@ function OrderBadge({ count }: { count: number }) {
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const { user } = useAuth();
   const { summary } = useCustomerOrderSummary();
   const [mounted, setMounted] = React.useState(false);
   const [cartOpen, setCartOpen] = React.useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [scrolled, setScrolled] = React.useState(false);
   const [liveProducts, setLiveProducts] = React.useState<CatalogProduct[]>(PRODUCTS);
   const loadedProductsRef = React.useRef(false);
+  const cartTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const searchTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const wasSearchOpenRef = React.useRef(false);
 
   const items = useCartStore((state) => state.items);
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -57,6 +68,14 @@ export function Navbar() {
   React.useEffect(() => {
     const timer = setTimeout(() => setMounted(true), 0);
     return () => clearTimeout(timer);
+  }, []);
+
+  React.useEffect(() => {
+    const onCartAdded = () => {
+      playCartBagFeedback(cartTriggerRef.current);
+    };
+    window.addEventListener(CART_ADDED_EVENT, onCartAdded);
+    return () => window.removeEventListener(CART_ADDED_EVENT, onCartAdded);
   }, []);
 
   React.useEffect(() => {
@@ -84,6 +103,7 @@ export function Navbar() {
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setSearchOpen(false);
+      setMobileMenuOpen(false);
     }, 0);
     return () => clearTimeout(timer);
   }, [pathname]);
@@ -103,10 +123,22 @@ export function Navbar() {
   }, []);
 
   React.useEffect(() => {
-    document.body.style.overflow = searchOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
+    if (searchOpen) {
+      wasSearchOpenRef.current = true;
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const focusTimer = window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 20);
+      return () => {
+        window.clearTimeout(focusTimer);
+        document.body.style.overflow = prevOverflow;
+      };
+    } else if (wasSearchOpenRef.current) {
+      wasSearchOpenRef.current = false;
+      searchTriggerRef.current?.focus();
+    }
+    return undefined;
   }, [searchOpen]);
 
   const navLinks = [
@@ -138,6 +170,7 @@ export function Navbar() {
   return (
     <>
       <header
+        data-hydrated={mounted ? 'true' : 'false'}
         className={cn(
           'sticky top-0 z-50 w-full border-b transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
           scrolled
@@ -155,7 +188,7 @@ export function Navbar() {
             <BrielleLogo size="md" />
           </div>
 
-          <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-4 lg:gap-8 md:flex" aria-label="Main navigation">
             {navLinks.map((link, index) => {
               const isActive =
                 pathname === link.href ||
@@ -177,25 +210,31 @@ export function Navbar() {
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
             <button
+              ref={searchTriggerRef}
+              type="button"
               onClick={() => setSearchOpen(true)}
-              className="group relative rounded-full p-2 text-neutral-400 transition-all duration-300 hover:bg-white/5 hover:text-white active:scale-90"
+              data-tour="brand-search"
+              className="cta-base group relative h-11 w-11 rounded-full text-neutral-400 hover:bg-white/5 hover:text-white"
               aria-label="Search"
             >
               <Search className="h-5 w-5 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
             </button>
 
             <button
+              ref={cartTriggerRef}
+              type="button"
               onClick={() => setCartOpen(true)}
-              className="group relative rounded-full p-2 text-neutral-300 transition-all duration-300 hover:bg-white/5 hover:text-white active:scale-90"
+              data-tour="cart-drawer"
+              className="cta-base group relative h-11 w-11 rounded-full text-neutral-300 hover:bg-white/5 hover:text-white"
               aria-label={`Shopping cart, ${totalCount} items`}
             >
               <ShoppingBag className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
               {totalCount > 0 && (
                 <span
                   key={totalCount}
-                  className="animate-badge-pop absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-black shadow-[0_0_10px_rgba(255, 255, 255,0.6)]"
+                  className="animate-badge-pop absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-black shadow-[0_0_10px_rgba(255,255,255,0.6)]"
                 >
                   {totalCount}
                 </span>
@@ -206,36 +245,28 @@ export function Navbar() {
               <Link
                 href="/orders"
                 aria-label={`My orders, ${summary.active} active`}
-                className="group relative rounded-full p-2 text-neutral-300 transition-all duration-300 hover:bg-white/5 hover:text-white active:scale-90"
+                className="cta-nav hidden md:inline-flex group relative h-11 w-11 rounded-full text-neutral-300 hover:bg-white/5 hover:text-white"
               >
                 <Package className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
                 <OrderBadge count={summary.active} />
               </Link>
             )}
 
-            {mounted && (
-              <button
-                onClick={() =>
-                  setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')
-                }
-                title={`Current: ${theme}. Click to switch`}
-                className="group rounded-full p-2 text-neutral-400 transition-all duration-300 hover:bg-white/5 hover:text-white active:scale-90"
-                aria-label="Toggle theme"
-              >
-                {theme === 'dark' ? (
-                  <Moon className="h-4 w-4 text-white transition-transform duration-500 group-hover:-rotate-12" />
-                ) : theme === 'light' ? (
-                  <Sun className="h-4 w-4 text-white transition-transform duration-500 group-hover:rotate-90" />
-                ) : (
-                  <Laptop className="h-4 w-4 text-neutral-400" />
-                )}
-              </button>
-            )}
+            <TourTrigger scope="customer" className="hidden sm:inline-flex" />
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="cta-base group h-11 w-11 rounded-full text-neutral-300 hover:bg-white/5 hover:text-white md:hidden"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
             <Magnetic strength={6} className="hidden sm:inline-block">
               <Link
                 href="/menu"
-                className="shine inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black shadow-[0_0_20px_rgba(255, 255, 255,0.3)] transition-all duration-300 hover:bg-neutral-300 hover:shadow-[0_0_30px_rgba(255, 255, 255,0.55)] active:scale-95"
+                className="cta-base shine group min-h-[44px] rounded-full bg-white px-3.5 lg:px-5 py-2.5 text-xs lg:text-sm font-semibold text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:bg-neutral-200 hover:-translate-y-0.5 hover:shadow-[0_0_30px_rgba(255,255,255,0.55)]"
               >
                 <span>Order Now</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -247,38 +278,121 @@ export function Navbar() {
 
       <CartSheet open={cartOpen} onOpenChange={setCartOpen} />
 
+      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <SheetContent
+          side="right"
+          data-lenis-prevent="true"
+          className="flex w-[88vw] max-w-xs flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0b0b0b] p-5 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] text-white"
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-5">
+            <SheetHeader className="text-left shrink-0 pr-10">
+              <SheetTitle className="text-base font-bold tracking-wider text-white">
+                BRIELLE JUICI PRESS
+              </SheetTitle>
+              <SheetDescription className="text-xs text-neutral-400">
+                Pure. Fresh. Powerful.
+              </SheetDescription>
+            </SheetHeader>
+
+            <nav
+              aria-label="Mobile drawer navigation"
+              data-lenis-prevent="true"
+              className="flex flex-1 min-h-0 flex-col space-y-1.5 overflow-y-auto pr-1"
+            >
+              {[
+                ...navLinks,
+                { href: '/order', label: 'Wholesale & Bulk' },
+                { href: '/orders', label: 'My Orders' },
+                { href: '/account', label: 'My Account' },
+              ].map((link) => {
+                const isActive =
+                  pathname === link.href ||
+                  (link.href === '/menu' && pathname.startsWith('/catalog'));
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      'flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-white text-black font-bold'
+                        : 'text-neutral-300 hover:bg-white/5 hover:text-white'
+                    )}
+                  >
+                    <span>{link.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5 opacity-60" />
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="space-y-3 border-t border-white/10 pt-4 shrink-0">
+            <Link
+              href="/account"
+              onClick={() => setMobileMenuOpen(false)}
+              className="cta-nav min-h-[44px] flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              <User className="h-4 w-4 shrink-0" />
+              <span className="truncate">{user ? `Account (${user.name})` : 'Sign In / Create Account'}</span>
+            </Link>
+            <Link
+              href="/menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="shine cta-base flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-white py-3 text-xs font-bold text-black transition hover:bg-neutral-200"
+            >
+              <span>Order Fresh Juices</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       {/* Quick search palette */}
       {searchOpen && (
-        <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-20 sm:pt-28">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search fresh cold-pressed juices"
+          data-scroll-lock="true"
+          data-lenis-prevent="true"
+          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto px-3 pt-4 pb-6 sm:px-4 sm:pt-20"
+        >
           <div
-            className="animate-backdrop-in absolute inset-0 bg-black/80 backdrop-blur-sm"
+            className="animate-backdrop-in fixed inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setSearchOpen(false)}
           />
           <form
             onSubmit={submitSearch}
             className="animate-scale-in relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-2xl"
           >
-            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-              <Search className="h-5 w-5 text-white" />
+            <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+              <Search className="h-5 w-5 shrink-0 text-white" />
               <input
+                ref={searchInputRef}
                 type="text"
                 autoFocus
                 placeholder="Search fresh cold-pressed juices..."
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                className="flex-1 bg-transparent text-base text-white placeholder-neutral-500 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent py-2 text-base text-white placeholder-neutral-500 focus:outline-none sm:text-base"
                 aria-label="Search juices"
               />
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
-                className="rounded bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-neutral-400 transition hover:bg-white/15 hover:text-white"
+                aria-label="Close search"
+                className="cta-base min-h-[44px] min-w-[44px] rounded-lg bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-neutral-300 transition hover:bg-white/15 hover:text-white"
               >
                 ESC
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-4">
+            <div
+              data-lenis-prevent="true"
+              className="max-h-[min(60dvh,calc(100dvh-10rem))] overflow-y-auto p-4"
+            >
               {searchQuery.trim() && results.length === 0 && (
                 <div className="py-8 text-center text-sm text-neutral-500">
                   No juices matched “{searchQuery}”. Try watermelon, detox or citrus.

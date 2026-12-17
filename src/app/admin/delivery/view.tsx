@@ -13,6 +13,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { formatDateTime } from '@/lib/utils';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { Search, Filter, ChevronDown, MoreHorizontal, Truck, MapPin, User, Clock, CheckCircle, Package, Download, Plus } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AdminErrorBanner, AdminTableSkeletonRows } from '@/components/analytics/AdminChartPrimitives';
 
 type DeliveryItem = {
   id?: string;
@@ -212,17 +214,17 @@ export default function AdminDeliveryPage() {
     else setDeliveryFeedback('No deliveries awaiting assignment.');
   };
 
-  const errorLine = error ? <p className="text-[10px] text-neutral-400">{error}</p> : null;
+  const errorLine = error ? <AdminErrorBanner message={error} onRetry={refresh} /> : null;
 
   return (
     <AdminPageShell placeholder="Search orders, customers, drivers..." onSearch={setSearchQuery}>
-      <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#050508] text-white">
+      <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">Delivery Operations</h1>
           <p className="text-neutral-400 mt-1">Manage and track deliveries in real-time</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" size="sm" onClick={exportCsv}>
             <Download className="h-4 w-4 mr-2" />
             Export
@@ -234,57 +236,57 @@ export default function AdminDeliveryPage() {
         </div>
       </div>
       {errorLine}
-      {deliveryFeedback && !sheetOpen && <p className="text-xs text-white">{deliveryFeedback}</p>}
+      {deliveryFeedback && !sheetOpen && <p className="text-xs text-white break-words">{deliveryFeedback}</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-400">Active Deliveries</p>
-                <p className="text-3xl font-bold text-white">{loading ? '—' : activeDeliveries}</p>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-neutral-400">Active Deliveries</p>
+                <p className="text-2xl sm:text-3xl font-bold text-white">{loading ? '—' : activeDeliveries}</p>
               </div>
-              <div className="p-3 bg-white/10 rounded-lg">
-                <Truck className="h-6 w-6 text-white" />
+              <div className="p-2.5 sm:p-3 bg-white/10 rounded-lg shrink-0">
+                <Truck className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-400">Pending Assignment</p>
-                <p className="text-3xl font-bold text-white">{loading ? '—' : pendingDeliveries}</p>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-neutral-400">Pending Assignment</p>
+                <p className="text-2xl sm:text-3xl font-bold text-white">{loading ? '—' : pendingDeliveries}</p>
               </div>
-              <div className="p-3 bg-white/10 rounded-lg">
-                <Clock className="h-6 w-6 text-white" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-400">Completed Today</p>
-                <p className="text-3xl font-bold text-white">{loading ? '—' : completedToday}</p>
-              </div>
-              <div className="p-3 bg-white/10 rounded-lg">
-                <CheckCircle className="h-6 w-6 text-white" />
+              <div className="p-2.5 sm:p-3 bg-white/10 rounded-lg shrink-0">
+                <Clock className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-400">Avg Delivery Time</p>
-                <p className="text-3xl font-bold text-white">{loading ? '—' : avgDeliveryTime ?? '—'} {avgDeliveryTime == null ? '' : 'min'}</p>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-neutral-400">Completed Today</p>
+                <p className="text-2xl sm:text-3xl font-bold text-white">{loading ? '—' : completedToday}</p>
               </div>
-              <div className="p-3 bg-white/10 rounded-lg">
-                <Clock className="h-6 w-6 text-white" />
+              <div className="p-2.5 sm:p-3 bg-white/10 rounded-lg shrink-0">
+                <CheckCircle className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-neutral-400">Avg Delivery Time</p>
+                <p className="text-2xl sm:text-3xl font-bold text-white">{loading ? '—' : avgDeliveryTime ?? '—'} {avgDeliveryTime == null ? '' : 'min'}</p>
+              </div>
+              <div className="p-2.5 sm:p-3 bg-white/10 rounded-lg shrink-0">
+                <Clock className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
             </div>
           </CardContent>
@@ -297,7 +299,7 @@ export default function AdminDeliveryPage() {
           <TabsTrigger value="drivers">Drivers</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="deliveries" className="space-y-6 animate-in">
+        <TabsContent value="deliveries" className="space-y-6 animate-rise">
           <Card>
             <CardHeader className="pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -310,10 +312,10 @@ export default function AdminDeliveryPage() {
                     className="pl-10"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Filter className="h-4 w-4 text-neutral-400" />
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <Filter className="h-4 w-4 text-neutral-400 shrink-0" />
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-full sm:w-[180px]">
                       <SelectValue placeholder="Status" />
                       <ChevronDown className="h-4 w-4 opacity-50" />
                     </SelectTrigger>
@@ -334,39 +336,35 @@ export default function AdminDeliveryPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Driver</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>ETA</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="whitespace-nowrap">Order</TableHead>
+                    <TableHead className="whitespace-nowrap">Customer</TableHead>
+                    <TableHead className="whitespace-nowrap">Driver</TableHead>
+                    <TableHead className="whitespace-nowrap">Location</TableHead>
+                    <TableHead className="whitespace-nowrap">Status</TableHead>
+                    <TableHead className="whitespace-nowrap">ETA</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {loading && (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center text-sm text-neutral-400 py-8">Loading deliveries...</TableCell>
-                    </TableRow>
-                  )}
+                  {loading && <AdminTableSkeletonRows rows={5} cols={7} />}
                   {!loading && filteredDeliveries.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center text-sm text-neutral-400 py-8">No deliveries found</TableCell>
                     </TableRow>
                   )}
                   {filteredDeliveries.map((delivery) => (
-                    <TableRow key={delivery.id} onClick={() => openDetail(delivery)} className="cursor-pointer">
-                      <TableCell className="font-mono font-medium">{delivery.orderNumber ?? '—'}</TableCell>
-                      <TableCell>
+                    <TableRow key={delivery.id} onClick={() => openDetail(delivery)} className="cursor-pointer transition-colors hover:bg-white/[0.03]">
+                      <TableCell className="font-mono font-medium whitespace-nowrap">{delivery.orderNumber ?? '—'}</TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div>
                           <p className="font-medium">{delivery.customer ?? '—'}</p>
                           <p className="text-sm text-neutral-400">{delivery.phone ?? '—'}</p>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {delivery.driver ? (
                           <div className="flex items-center gap-2">
-                            <div className={`h-2 w-2 rounded-full ${delivery.driver ? 'bg-white' : 'bg-neutral-600'}`} />
+                            <div className={`h-2 w-2 rounded-full shrink-0 ${delivery.driver ? 'bg-white' : 'bg-neutral-600'}`} />
                             <span>{delivery.driver}</span>
                           </div>
                         ) : (
@@ -374,14 +372,14 @@ export default function AdminDeliveryPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-neutral-400 max-w-[200px] truncate">{delivery.address ?? '—'}</TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <Badge variant="outline" className={statusColors[String(delivery.status ?? '')] ?? ''}>
                           {statusLabels[String(delivery.status ?? '')] ?? delivery.status ?? '—'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-neutral-400">{delivery.eta ? new Date(delivery.eta).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon-sm" onClick={(e) => { e.stopPropagation(); openDetail(delivery); }}>
+                      <TableCell className="text-neutral-400 whitespace-nowrap">{delivery.eta ? new Date(delivery.eta).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <Button variant="ghost" size="icon-sm" aria-label={`Inspect delivery ${delivery.orderNumber ?? ''}`} onClick={(e) => { e.stopPropagation(); openDetail(delivery); }}>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -393,7 +391,7 @@ export default function AdminDeliveryPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="drivers" className="space-y-6 animate-in">
+        <TabsContent value="drivers" className="space-y-6 animate-rise">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -402,52 +400,58 @@ export default function AdminDeliveryPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {loading && <p className="text-sm text-neutral-400">Loading drivers...</p>}
+              {loading && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <Skeleton key={`driver-skel-${idx}`} className="h-28 w-full rounded-xl" />
+                  ))}
+                </div>
+              )}
               {!loading && drivers.length === 0 && <p className="text-sm text-neutral-400">No drivers found</p>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {drivers.map((driver) => {
                   const isOnline = toNumber(driver.total) > toNumber(driver.delivered);
                   return (
                     <Card key={driver.id} className="p-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="h-12 w-12 rounded-full bg-white/10 flex items-center justify-center text-white font-bold text-xl">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                          <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-full bg-white/10 flex items-center justify-center text-white font-bold text-lg sm:text-xl">
                             {String(driver.name ?? '—').charAt(0)}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <p className="font-medium text-white">{driver.name ?? '—'}</p>
-                              <span className={`h-2 w-2 rounded-full ${isOnline ? 'bg-white' : 'bg-neutral-600'}`} />
+                              <p className="font-medium text-white truncate">{driver.name ?? '—'}</p>
+                              <span className={`h-2 w-2 shrink-0 rounded-full ${isOnline ? 'bg-white' : 'bg-neutral-600'}`} />
                             </div>
-                            <p className="text-sm text-neutral-400">{driver.vehicle ?? '—'}</p>
-                            <p className="text-sm text-neutral-400">{driver.phone ?? '—'}</p>
+                            <p className="text-sm text-neutral-400 truncate">{driver.vehicle ?? '—'}</p>
+                            <p className="text-sm text-neutral-400 truncate">{driver.phone ?? '—'}</p>
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <Badge variant="outline" className={isOnline ? 'bg-white/15 text-white border-white/25' : 'bg-white/5 text-neutral-400 border-white/10'}>
                             {isOnline ? 'Online' : 'Offline'}
                           </Badge>
                         </div>
                       </div>
-                      <div className="mt-4 grid grid-cols-3 gap-4 text-center">
-                        <div className="p-3 bg-white/5 rounded-lg">
-                          <p className="text-2xl font-bold text-white">{toNumber(driver.total) - toNumber(driver.delivered)}</p>
+                      <div className="mt-4 grid grid-cols-1 min-[360px]:grid-cols-3 gap-2.5 sm:gap-4 text-center">
+                        <div className="p-2.5 sm:p-3 bg-white/5 rounded-lg">
+                          <p className="text-xl sm:text-2xl font-bold text-white">{toNumber(driver.total) - toNumber(driver.delivered)}</p>
                           <p className="text-xs text-neutral-400">Active Orders</p>
                         </div>
-                        <div className="p-3 bg-white/5 rounded-lg">
-                          <p className="text-2xl font-bold text-white">{toNumber(driver.delivered)}</p>
+                        <div className="p-2.5 sm:p-3 bg-white/5 rounded-lg">
+                          <p className="text-xl sm:text-2xl font-bold text-white">{toNumber(driver.delivered)}</p>
                           <p className="text-xs text-neutral-400">Completed Today</p>
                         </div>
-                        <div className="p-3 bg-white/5 rounded-lg">
-                          <p className="text-2xl font-bold text-white">{driver.rating ?? '—'}</p>
+                        <div className="p-2.5 sm:p-3 bg-white/5 rounded-lg">
+                          <p className="text-xl sm:text-2xl font-bold text-white">{driver.rating ?? '—'}</p>
                           <p className="text-xs text-neutral-400">Rating</p>
                         </div>
                       </div>
-                      <div className="mt-4 flex gap-2">
+                      <div className="mt-4 flex flex-wrap gap-2">
                         <Button
                           variant="outline"
                           size="sm"
-                          className="flex-1"
+                          className="flex-1 min-w-[120px]"
                           onClick={() => {
                             const match = deliveries.find((delivery) => delivery.driver === driver.name);
                             if (match) openDetail(match);
@@ -463,7 +467,7 @@ export default function AdminDeliveryPage() {
                         <Button
                           variant={isOnline ? 'outline' : 'lime'}
                           size="sm"
-                          className="flex-1"
+                          className="flex-1 min-w-[120px]"
                           onClick={() => {
                             setSearchQuery(driver.name ?? '');
                             setActiveTab('deliveries');
@@ -485,13 +489,13 @@ export default function AdminDeliveryPage() {
       </Tabs>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full max-w-2xl p-0">
+        <SheetContent side="right" data-lenis-prevent className="w-full max-w-2xl p-0">
           {selectedDelivery && (
             <div className="h-full flex flex-col">
-              <SheetHeader className="px-6 py-4 border-b border-white/8">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <SheetTitle className="text-lg font-mono">{selectedDelivery.orderNumber ?? '—'}</SheetTitle>
+              <SheetHeader className="px-4 sm:px-6 py-4 pr-12 border-b border-white/8">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <SheetTitle className="text-lg font-mono break-all">{selectedDelivery.orderNumber ?? '—'}</SheetTitle>
                     <SheetDescription>Delivery tracking</SheetDescription>
                   </div>
                   <Badge variant="outline" className={statusColors[String(selectedDelivery.status ?? '')] ?? ''}>
@@ -500,20 +504,20 @@ export default function AdminDeliveryPage() {
                 </div>
               </SheetHeader>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
                 <div className="space-y-4">
                   <h4 className="font-semibold text-white">Customer Details</h4>
                   <div className="space-y-3 p-4 bg-white/5 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <User className="h-5 w-5 text-neutral-400" />
-                      <div>
-                        <p className="font-medium">{selectedDelivery.customer ?? '—'}</p>
-                        <p className="text-sm text-neutral-400">{selectedDelivery.phone ?? '—'}</p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <User className="h-5 w-5 text-neutral-400 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-medium break-words">{selectedDelivery.customer ?? '—'}</p>
+                        <p className="text-sm text-neutral-400 break-all">{selectedDelivery.phone ?? '—'}</p>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3">
-                      <MapPin className="h-5 w-5 text-neutral-400 mt-0.5" />
-                      <p className="text-sm">{selectedDelivery.address ?? '—'}</p>
+                    <div className="flex items-start gap-3 min-w-0">
+                      <MapPin className="h-5 w-5 text-neutral-400 mt-0.5 shrink-0" />
+                      <p className="text-sm break-words">{selectedDelivery.address ?? '—'}</p>
                     </div>
                   </div>
                 </div>
@@ -527,7 +531,7 @@ export default function AdminDeliveryPage() {
                         <select
                           value={editStatus}
                           onChange={(e) => setEditStatus(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                          className="w-full h-11 sm:h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                         >
                           <option value="pending">Pending Assignment</option>
                           <option value="assigned">Driver Assigned</option>
@@ -542,7 +546,7 @@ export default function AdminDeliveryPage() {
                         <select
                           value={editDriverId}
                           onChange={(e) => setEditDriverId(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                          className="w-full h-11 sm:h-9 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                         >
                           <option value="">Unchanged / Unassigned</option>
                           {drivers
@@ -574,18 +578,18 @@ export default function AdminDeliveryPage() {
                   <div className="space-y-4 border-t border-white/8 pt-4">
                     <h4 className="font-semibold text-white">Driver Details</h4>
                     <div className="space-y-3 p-4 bg-white/5 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-white/10 flex items-center justify-center text-white font-medium">
+                      <div className="flex flex-wrap items-center gap-3 min-w-0">
+                        <div className="h-10 w-10 shrink-0 rounded-full bg-white/10 flex items-center justify-center text-white font-medium">
                           {String(selectedDelivery.driver).charAt(0)}
                         </div>
-                        <div>
-                          <p className="font-medium">{selectedDelivery.driver}</p>
-                          <p className="text-sm text-neutral-400">{assignedDriver?.phone ?? '—'}</p>
+                        <div className="min-w-0">
+                          <p className="font-medium break-words">{selectedDelivery.driver}</p>
+                          <p className="text-sm text-neutral-400 break-all">{assignedDriver?.phone ?? '—'}</p>
                         </div>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="ml-auto"
+                          className="ml-auto shrink-0"
                           disabled={!assignedDriver?.phone}
                           onClick={() => {
                             if (assignedDriver?.phone) window.location.href = `tel:${assignedDriver.phone}`;
@@ -603,8 +607,8 @@ export default function AdminDeliveryPage() {
                   <div className="space-y-4">
                     {timelineSteps.map((step, i, steps) => (
                       <div key={i} className="flex items-start gap-4">
-                        <div className="flex flex-col items-center">
-                          <div className={`h-8 w-8 rounded-full flex items-center justify-center border-2 ${step.completed ? 'bg-white border-white text-black' : step.current ? 'bg-white/10 border-white text-white' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
+                        <div className="flex flex-col items-center shrink-0">
+                          <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center border-2 ${step.completed ? 'bg-white border-white text-black' : step.current ? 'bg-white/10 border-white text-white' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
                             {step.completed ? <CheckCircle className="h-5 w-5" /> : step.current ? <Truck className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                           </div>
                           {!step.completed && i < steps.length - 1 && <div className="w-0.5 h-16 bg-white/15 mt-1" />}

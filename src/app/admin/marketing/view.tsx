@@ -11,6 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AdminConfirmDialog,
+  AdminErrorBanner,
+  AdminTableSkeletonRows,
+} from '@/components/analytics/AdminChartPrimitives';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,6 +67,7 @@ export default function AdminMarketingPage() {
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [form, setForm] = React.useState({
     code: '',
@@ -183,8 +189,13 @@ export default function AdminMarketingPage() {
     }
   };
 
-  const handleDeleteCampaign = async () => {
-    if (!editingId || !window.confirm(`Delete campaign ${form.code}?`)) return;
+  const handleDeleteCampaign = () => {
+    if (!editingId) return;
+    setConfirmDeleteOpen(true);
+  };
+
+  const executeDeleteCampaign = async () => {
+    if (!editingId) return;
     setSaving(true);
     setFormError(null);
     try {
@@ -193,9 +204,11 @@ export default function AdminMarketingPage() {
       });
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Unable to delete campaign');
+      setConfirmDeleteOpen(false);
       setModalOpen(false);
       await loadCampaigns();
     } catch (err) {
+      setConfirmDeleteOpen(false);
       setFormError(err instanceof Error ? err.message : 'Unable to delete campaign');
     } finally {
       setSaving(false);
@@ -224,13 +237,13 @@ export default function AdminMarketingPage() {
 
   return (
     <AdminPageShell placeholder="Search campaigns, promo codes, discounts..." onSearch={setSearchQuery}>
-        <main className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+        <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                 <Megaphone className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Marketing &amp; Campaigns</h1>
                 <p className="text-xs text-neutral-400">
                   Manage promo codes, broadcast schedules, and coupon conversion tracking.
@@ -241,7 +254,7 @@ export default function AdminMarketingPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 shadow-[0_0_15px_rgba(255, 255, 255,0.3)]"
+              className="cta-base cta-touch self-start sm:self-auto flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 transition-colors shadow-[0_0_15px_rgba(255,255,255,0.3)]"
             >
               <Plus className="w-4 h-4" />
               <span>Create Campaign</span>
@@ -249,7 +262,7 @@ export default function AdminMarketingPage() {
           </div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
               <span className="text-xs text-neutral-400">Total Campaigns</span>
               <p className="text-2xl font-black text-white">{isLoading ? '—' : campaigns.length}</p>
@@ -274,9 +287,11 @@ export default function AdminMarketingPage() {
             </div>
           </div>
 
+          {loadError && <AdminErrorBanner message={loadError} onRetry={() => void loadCampaigns()} />}
+
           {/* Campaigns Table */}
           <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
-            <div className="p-4 border-b border-white/8 flex items-center justify-between">
+            <div className="p-4 border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-white">Promotional Campaigns</h3>
               <span className="text-xs text-neutral-400">
                 {isLoading ? 'Loading campaigns' : `Showing ${rows.length} campaigns`}
@@ -287,36 +302,17 @@ export default function AdminMarketingPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-white/[0.02] border-b border-white/8 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                   <tr>
-                    <th className="py-3 px-4">Campaign Name</th>
-                    <th className="py-3 px-4">Coupon Code</th>
-                    <th className="py-3 px-4">Discount</th>
-                    <th className="py-3 px-4">Audience Reach</th>
-                    <th className="py-3 px-4">Conversions</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Campaign Name</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Coupon Code</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Discount</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Audience Reach</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Conversions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {isLoading && (
-                    <tr>
-                      <td colSpan={7} className="animate-pulse py-8 text-center text-neutral-400">
-                        Loading campaigns...
-                      </td>
-                    </tr>
-                  )}
-                  {loadError && (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-neutral-400">
-                        <span role="alert">{loadError}</span>{' '}
-                        <button
-                          onClick={() => void loadCampaigns()}
-                          className="rounded bg-white/10 px-2 py-1 text-white"
-                        >
-                          Try again
-                        </button>
-                      </td>
-                    </tr>
-                  )}
+                  {isLoading && <AdminTableSkeletonRows rows={5} cols={7} />}
                   {!isLoading && !loadError && rows.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-neutral-400">
@@ -326,16 +322,16 @@ export default function AdminMarketingPage() {
                   )}
                   {rows.map((camp) => (
                     <tr key={camp.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-white">{camp.name}</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">{camp.name}</td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded font-mono font-bold text-white bg-white/10">
                           {camp.code}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-300">{camp.discount}</td>
-                      <td className="py-3.5 px-4 text-neutral-300">{camp.reach}</td>
-                      <td className="py-3.5 px-4 font-bold text-white">{camp.conversions} orders</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 text-neutral-300 whitespace-nowrap">{camp.discount}</td>
+                      <td className="py-3.5 px-4 text-neutral-300 whitespace-nowrap">{camp.reach}</td>
+                      <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">{camp.conversions} orders</td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             camp.status === 'Active'
@@ -348,11 +344,11 @@ export default function AdminMarketingPage() {
                           {camp.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => openEditModal(camp.campaign)}
-                          className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs text-neutral-300 hover:text-white"
+                          className="cta-base cta-touch px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 text-xs text-neutral-300 hover:text-white"
                         >
                           Edit
                         </button>
@@ -372,7 +368,7 @@ export default function AdminMarketingPage() {
               <DialogDescription>Configure coupon code rules persisted in PostgreSQL.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSaveCampaign} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="campCode">Promo Code</Label>
                   <Input
@@ -389,7 +385,7 @@ export default function AdminMarketingPage() {
                     id="campStatus"
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value as CommerceCampaign['status'] })}
-                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                    className="w-full h-11 sm:h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                   >
                     <option value="draft">Draft</option>
                     <option value="scheduled">Scheduled</option>
@@ -399,14 +395,14 @@ export default function AdminMarketingPage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="campType">Type</Label>
                   <select
                     id="campType"
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value as 'percentage' | 'fixed' })}
-                    className="w-full h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-white"
+                    className="w-full h-11 sm:h-10 rounded-lg border border-white/15 bg-[#0b0b0b] px-3 text-base sm:text-xs text-white"
                   >
                     <option value="percentage">Percentage (%)</option>
                     <option value="fixed">Fixed (GH₵)</option>
@@ -445,7 +441,7 @@ export default function AdminMarketingPage() {
                   placeholder="Weekend Wellness Reset 15% Off"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="campMaxUses">Max Uses (optional)</Label>
                   <Input
@@ -467,24 +463,24 @@ export default function AdminMarketingPage() {
                   />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-neutral-300 pt-1">
+              <label className="flex items-center gap-2.5 min-h-[44px] text-neutral-300 pt-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.isActive}
                   onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                  className="h-4 w-4"
+                  className="h-5 w-5 shrink-0"
                 />
                 <span>Accept code at checkout when active</span>
               </label>
-              {formError && <p className="text-red-300 text-xs">{formError}</p>}
+              {formError && <p className="text-red-300 text-xs break-words">{formError}</p>}
               <DialogFooter className="gap-2">
                 {editingId && (
                   <Button
                     type="button"
                     variant="destructive"
                     disabled={saving}
-                    onClick={() => void handleDeleteCampaign()}
-                    className="mr-auto"
+                    onClick={handleDeleteCampaign}
+                    className="sm:mr-auto"
                   >
                     Delete
                   </Button>
@@ -499,6 +495,18 @@ export default function AdminMarketingPage() {
             </form>
           </DialogContent>
         </Dialog>
+
+        <AdminConfirmDialog
+          open={confirmDeleteOpen}
+          onOpenChange={(open) => {
+            if (!open && !saving) setConfirmDeleteOpen(false);
+          }}
+          title={form.code ? `Delete campaign ${form.code}?` : 'Delete campaign?'}
+          description="This permanently removes the campaign and disables future checkout redemptions for this promo code."
+          confirmLabel="Delete Campaign"
+          busy={saving}
+          onConfirm={executeDeleteCampaign}
+        />
     </AdminPageShell>
   );
 }

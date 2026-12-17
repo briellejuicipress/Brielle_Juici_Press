@@ -214,7 +214,7 @@ export default function HomePage() {
                 <GsapParallax yRange={16} idleFloat className="relative mx-auto w-full max-w-[620px]">
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-8 rounded-full bg-white/20 blur-[70px]" />
-                    <div className="relative aspect-[592/364] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
+                    <div className="relative aspect-[1478/1154] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
                       <div className="relative h-full w-full">
                         <Image
                           src="/images/hero-bottles.png"

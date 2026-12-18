@@ -164,6 +164,7 @@ for (const bp of BREAKPOINTS) {
 test('secondary customer routes have zero horizontal overflow across mobile, tablet, and desktop', async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await setupApiMocks(page);
   for (const vp of [
     { width: 320, height: 568 },

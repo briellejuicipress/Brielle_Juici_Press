@@ -108,7 +108,9 @@ export default function CustomerOrdersPage() {
           </p>
         </Reveal>
 
-        <OrderStatusSummary summary={summary} />
+        <div data-tour="orders-summary">
+          <OrderStatusSummary summary={summary} />
+        </div>
 
         {statusMessage && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
@@ -174,7 +176,12 @@ export default function CustomerOrdersPage() {
         )}
 
         {!loading && !error && orders.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter orders by status">
+          <div
+            data-tour="orders-filter"
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filter orders by status"
+          >
             {(['All', 'Active', 'Delivered', 'Cancelled'] as const).map((tab) => (
               <button
                 key={tab}
@@ -192,7 +199,7 @@ export default function CustomerOrdersPage() {
           </div>
         )}
 
-        <div className="space-y-4">
+        <div data-tour="orders-list" className="space-y-4">
           {!loading && !error && orders.length > 0 && filteredOrders.length === 0 && (
             <div className="rounded-3xl border border-white/8 bg-[#0b0b0b] p-8 text-center text-sm text-neutral-400">
               No orders match the {statusFilter.toLowerCase()} filter.

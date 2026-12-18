@@ -188,7 +188,11 @@ export function Navbar() {
             <BrielleLogo size="md" />
           </div>
 
-          <nav className="hidden items-center gap-4 lg:gap-8 md:flex" aria-label="Main navigation">
+          <nav
+            data-tour="main-nav"
+            className="hidden items-center gap-4 lg:gap-8 md:flex"
+            aria-label="Main navigation"
+          >
             {navLinks.map((link, index) => {
               const isActive =
                 pathname === link.href ||
@@ -252,11 +256,12 @@ export function Navbar() {
               </Link>
             )}
 
-            <TourTrigger scope="customer" className="hidden sm:inline-flex" />
+            <TourTrigger scope="customer" className="hidden min-[360px]:inline-flex" />
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
+              data-tour="mobile-menu-trigger"
               className="cta-base group h-11 w-11 rounded-full text-neutral-300 hover:bg-white/5 hover:text-white md:hidden"
               aria-label="Open navigation menu"
             >
@@ -329,6 +334,12 @@ export function Navbar() {
           </div>
 
           <div className="space-y-3 border-t border-white/10 pt-4 shrink-0">
+            <TourTrigger
+              scope="customer"
+              label="Guided Page Tour"
+              onBeforeStart={() => setMobileMenuOpen(false)}
+              className="w-full justify-start gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 text-neutral-200 hover:bg-white/10"
+            />
             <Link
               href="/account"
               onClick={() => setMobileMenuOpen(false)}

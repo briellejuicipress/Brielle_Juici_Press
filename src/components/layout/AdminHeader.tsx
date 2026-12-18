@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, Bell, MessageSquare, ChevronDown, Store, LogOut, Settings, ShoppingBag, Menu } from 'lucide-react';
+import { Search, Bell, MessageSquare, ChevronDown, Store, LogOut, Settings, ShoppingBag, Menu, Sparkles } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/lib/auth/auth-context';
 import { TourTrigger } from '@/components/onboarding/GuidedTour';
+import { openBrielleAssistant } from '@/lib/support/assistant-events';
 
 interface AdminHeaderProps {
   placeholder?: string;
@@ -109,6 +110,7 @@ export function AdminHeader({
         <button
           type="button"
           onClick={onOpenMobileMenu}
+          data-tour="admin-mobile-menu"
           aria-label="Open admin navigation"
           className="lg:hidden cta-base flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
         >
@@ -135,7 +137,7 @@ export function AdminHeader({
       </form>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {todayLabel && (
           <span className="hidden xl:inline-block text-xs font-medium text-neutral-400">
             {todayLabel}
@@ -152,8 +154,21 @@ export function AdminHeader({
           <span>Customer View</span>
         </Link>
 
+        {/* Admin Operations Assistant */}
+        <button
+          type="button"
+          data-tour="admin-assistant"
+          onClick={() => openBrielleAssistant({ mode: 'admin' })}
+          aria-label="Open admin operations assistant"
+          title="Brielle Ops Assistant"
+          className="cta-base hidden min-[360px]:inline-flex h-10 w-10 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <Sparkles className="h-4 w-4 text-white shrink-0" />
+          <span className="hidden md:inline">Ops Assistant</span>
+        </button>
+
         {/* Admin Guided Tour */}
-        <TourTrigger scope="admin" className="hidden sm:inline-flex rounded-lg" />
+        <TourTrigger scope="admin" className="hidden min-[360px]:inline-flex rounded-lg" />
 
         {/* Notification Bell */}
         <DropdownMenu>
@@ -236,6 +251,13 @@ export function AdminHeader({
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span>Customer View</span>
               </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="flex items-center gap-2 text-xs cursor-pointer min-[360px]:hidden"
+              onClick={() => openBrielleAssistant({ mode: 'admin' })}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ops Assistant</span>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/admin/settings" className="flex items-center gap-2 text-xs cursor-pointer">

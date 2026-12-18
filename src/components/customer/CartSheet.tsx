@@ -8,6 +8,7 @@ import { Trash2, Plus, Minus, ShoppingBag, X, Leaf } from 'lucide-react';
 import { useCartStore } from '@/hooks/store';
 import { useStoreConfig } from '@/lib/commerce/store-config-context';
 import { NavigationCtaLink } from '@/components/motion/CtaButtons';
+import { TourTrigger } from '@/components/onboarding/GuidedTour';
 
 interface CartSheetProps {
   open: boolean;
@@ -59,17 +60,25 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                 {items.length} item{items.length !== 1 ? 's' : ''} in your order
               </SheetDescription>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="cta-base h-11 w-11 shrink-0 rounded-xl text-neutral-400 hover:bg-white/5 hover:text-white"
-              aria-label="Close cart"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <TourTrigger
+                scope="customer"
+                tourId="customer-cart"
+                className="h-11 w-11 rounded-xl"
+              />
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="cta-base h-11 w-11 shrink-0 rounded-xl text-neutral-400 hover:bg-white/5 hover:text-white"
+                aria-label="Close cart"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </SheetHeader>
 
           <div
+            data-tour="cart-sheet-items"
             data-lenis-prevent="true"
             className="scrollbar-hide min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6"
           >
@@ -190,7 +199,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
         {items.length > 0 && (
           <div className="space-y-4 border-t border-white/10 bg-[#0b0b0b] p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:p-6">
             {/* Free delivery progress */}
-            <div className="space-y-2">
+            <div data-tour="cart-free-delivery" className="space-y-2">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
                 <span className={progress >= 100 ? 'text-white' : 'text-neutral-400'}>
                   {progress >= 100 ? 'Free delivery unlocked' : 'Free delivery progress'}
@@ -238,6 +247,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
             <NavigationCtaLink
               href="/checkout"
               variant="checkout"
+              data-tour="cart-checkout-cta"
               onClick={() => onOpenChange(false)}
               className="w-full rounded-xl py-3 text-xs font-bold"
             >

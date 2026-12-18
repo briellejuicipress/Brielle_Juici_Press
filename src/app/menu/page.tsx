@@ -403,7 +403,7 @@ export default function MenuPage() {
           </div>
 
           {/* Right Column: Product Grid */}
-          <div className="lg:col-span-8">
+          <div data-tour="menu-grid" className="lg:col-span-8">
             <div className="mb-4 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
               <span>
                 {filteredProducts.length} {filteredProducts.length === 1 ? 'blend' : 'blends'}
@@ -506,6 +506,7 @@ export default function MenuPage() {
                                 src={product.image}
                                 alt={product.name}
                                 fill
+                                priority={index < 2}
                                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                               />

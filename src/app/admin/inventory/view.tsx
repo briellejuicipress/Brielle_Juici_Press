@@ -246,7 +246,7 @@ export default function AdminInventoryPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div data-tour="admin-inventory-actions" className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -275,7 +275,7 @@ export default function AdminInventoryPage() {
           </div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div data-tour="admin-inventory-kpis" className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 space-y-2">
               <span className="text-xs text-neutral-400">Total Bottles In Stock</span>
               <p className="text-2xl font-black text-white">{loading ? '—' : formatNumber(totalStock)}</p>
@@ -305,7 +305,7 @@ export default function AdminInventoryPage() {
           {statusMessage && <p className="text-[10px] text-white">{statusMessage}</p>}
 
           {/* Table */}
-          <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
+          <div data-tour="admin-inventory-table" className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
             <div className="p-4 border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-white">Active Stock Table</h3>
               <button

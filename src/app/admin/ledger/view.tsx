@@ -631,7 +631,7 @@ export default function AdminLedgerPage() {
           <h1 className="text-2xl md:text-3xl font-bold text-white">Ledger</h1>
           <p className="text-neutral-400 mt-1">Sales and expenses ledger</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="admin-ledger-controls" className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={exportLedgerCsv}>
             <Download className="h-4 w-4 mr-2" />
             Export CSV
@@ -653,7 +653,7 @@ export default function AdminLedgerPage() {
 
       {error && <AdminErrorBanner message={error} onRetry={refresh} />}
 
-      <div className="border-b border-white/8 flex gap-6 overflow-x-auto scrollbar-hide">
+      <div data-tour="admin-ledger-tabs" className="border-b border-white/8 flex gap-6 overflow-x-auto scrollbar-hide">
         {TABS.map((tab) => (
           <button
             key={tab.key}
@@ -680,7 +680,7 @@ export default function AdminLedgerPage() {
           </Card>
         ) : (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <div data-tour="admin-ledger-kpis" className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <KPICard label="Revenue" value={formatCurrency(totalRevenue)} />
               <KPICard label="Expenses" value={formatCurrency(totalExpenses)} />
               <KPICard label="Net profit" value={formatCurrency(netProfit)} negative={netProfit < 0} />

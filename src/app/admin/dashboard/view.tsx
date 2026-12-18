@@ -519,7 +519,7 @@ export default function AdminDashboardPage() {
           {/* Middle Row: Revenue Overview (Area Chart) + Top Products + Recent Activity */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Revenue Overview (6 cols) */}
-            <div className="lg:col-span-5 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+            <div data-tour="admin-revenue-chart" className="lg:col-span-5 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-white" />

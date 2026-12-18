@@ -347,7 +347,7 @@ export default function OrdersManagementPage() {
             )}
 
             {/* 5 Summary KPI Cards (Exact replica of Image 2) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+            <div data-tour="admin-orders-kpis" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
               {/* Total Orders */}
               <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
@@ -435,7 +435,7 @@ export default function OrdersManagementPage() {
             </div>
 
             {/* Filter Tabs Bar + Search & Filter Button */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div data-tour="admin-orders-filters" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               {/* Tab Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-1">
                 {[
@@ -491,7 +491,7 @@ export default function OrdersManagementPage() {
             </div>
 
             {/* Orders Table */}
-            <div className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
+            <div data-tour="admin-orders-table" className="rounded-2xl bg-[#0b0b0b] border border-white/8 overflow-hidden">
               <div className="overflow-x-auto" data-lenis-prevent="true">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-white/[0.02] border-b border-white/8 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">

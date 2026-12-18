@@ -224,7 +224,7 @@ export default function AdminDeliveryPage() {
           <h1 className="text-2xl md:text-3xl font-bold text-white">Delivery Operations</h1>
           <p className="text-neutral-400 mt-1">Manage and track deliveries in real-time</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div data-tour="admin-delivery-actions" className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" size="sm" onClick={exportCsv}>
             <Download className="h-4 w-4 mr-2" />
             Export
@@ -238,7 +238,7 @@ export default function AdminDeliveryPage() {
       {errorLine}
       {deliveryFeedback && !sheetOpen && <p className="text-xs text-white break-words">{deliveryFeedback}</p>}
 
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div data-tour="admin-delivery-kpis" className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card>
           <CardContent className="p-4 sm:p-6">
             <div className="flex items-center justify-between gap-3">
@@ -294,7 +294,7 @@ export default function AdminDeliveryPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList data-tour="admin-delivery-tabs" className="grid w-full grid-cols-2">
           <TabsTrigger value="deliveries">Deliveries</TabsTrigger>
           <TabsTrigger value="drivers">Drivers</TabsTrigger>
         </TabsList>

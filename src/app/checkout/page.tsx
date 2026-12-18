@@ -13,6 +13,7 @@ import { Reveal } from '@/components/motion/Reveal';
 import { COUPONS } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { NavigationCtaLink } from '@/components/motion/CtaButtons';
+import { openBrielleAssistant } from '@/lib/support/assistant-events';
 
 type PricingQuote = {
   items: Array<{ productId: string; name: string; slug: string; price: number; quantity: number; image: string }>;
@@ -391,6 +392,15 @@ export default function CheckoutPage() {
                 <Lock className="w-3.5 h-3.5 text-white" />
                 <span>256-bit SSL Encrypted Payment</span>
               </div>
+              <button
+                type="button"
+                data-tour="checkout-help"
+                onClick={() => openBrielleAssistant({ mode: 'customer' })}
+                className="cta-base min-h-[36px] flex items-center gap-1.5 text-xs font-semibold text-neutral-200 bg-white/5 hover:bg-white/10 hover:text-white px-3 py-1.5 rounded-full border border-white/15"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-white" />
+                <span>Checkout Help</span>
+              </button>
               <div className="flex lg:hidden items-center gap-2 text-xs font-bold text-white bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span>{items.length} item{items.length !== 1 ? 's' : ''} · GH₵ {total.toFixed(2)}</span>
@@ -399,7 +409,12 @@ export default function CheckoutPage() {
           </div>
 
           {/* Stepper */}
-          <div className="flex items-center gap-2 sm:gap-3 pt-2" role="navigation" aria-label="Checkout progress">
+          <div
+            data-tour="checkout-steps"
+            className="flex items-center gap-2 sm:gap-3 pt-2"
+            role="navigation"
+            aria-label="Checkout progress"
+          >
             {[
               { num: 1, label: 'Delivery Details' },
               { num: 2, label: 'Payment Gateway' },
@@ -449,7 +464,7 @@ export default function CheckoutPage() {
         {/* 2-Column Grid: Form + Order Summary */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Form Area (7 cols) */}
-          <div className="lg:col-span-7 space-y-6">
+          <div data-tour="checkout-form" className="lg:col-span-7 space-y-6">
             {/* Step 1: Delivery Information */}
             {step === 1 && (
               <form
@@ -1055,6 +1070,7 @@ export default function CheckoutPage() {
           {/* Right Order Summary Column (5 cols) */}
           <Reveal variant="right" delay={120} className="lg:col-span-5 space-y-6">
             <div
+              data-tour="checkout-summary"
               data-lenis-prevent="true"
               className="lift-sm p-5 sm:p-6 rounded-3xl bg-[#0b0b0b] border border-white/8 space-y-5 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
             >
@@ -1098,7 +1114,11 @@ export default function CheckoutPage() {
               </div>
 
               {/* Coupon Input */}
-              <form onSubmit={handleApplyCoupon} className="space-y-1.5 pt-2 border-t border-white/5">
+              <form
+                data-tour="checkout-promo"
+                onSubmit={handleApplyCoupon}
+                className="space-y-1.5 pt-2 border-t border-white/5"
+              >
                 <div className="flex gap-2">
                   <div className="relative min-w-0 flex-1">
                     <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />

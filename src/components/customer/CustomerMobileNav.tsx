@@ -71,6 +71,7 @@ export function CustomerMobileNav() {
   return (
     <nav
       aria-label="Customer mobile navigation"
+      data-tour="customer-mobile-nav"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#070709]/95 backdrop-blur-xl supports-[backdrop-filter]:bg-[#070709]/85 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="mx-auto grid h-16 max-w-md grid-cols-4 px-2">

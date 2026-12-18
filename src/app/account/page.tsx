@@ -509,7 +509,9 @@ export default function AccountPage() {
           </div>
 
           <Reveal variant="up">
-            <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
+            <div data-tour="account-auth-card">
+              <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
+            </div>
           </Reveal>
         </main>
       </div>
@@ -529,7 +531,10 @@ export default function AccountPage() {
 
       <Reveal variant="up">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4 sm:gap-0">
+        <TabsList
+          data-tour="account-tabs"
+          className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4 sm:gap-0"
+        >
           <TabsTrigger value="profile" className="flex items-center gap-2">
             <User className="h-4 w-4" />
             Profile
@@ -559,7 +564,7 @@ export default function AccountPage() {
         </TabsList>
 
         <TabsContent value="profile" className="space-y-6 animate-rise">
-          <Card>
+          <Card data-tour="account-profile-card">
             <CardHeader className="pb-3">
               <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
                 <Avatar className="h-20 w-20 sm:h-24 sm:w-24">

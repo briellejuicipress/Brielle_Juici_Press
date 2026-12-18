@@ -426,7 +426,12 @@ export default function ProductDetailPage() {
               )}
             </GsapGalleryStage>
 
-            <div className="grid grid-cols-2 gap-3" role="tablist" aria-label="Product gallery views">
+            <div
+              data-tour="product-gallery-tabs"
+              className="grid grid-cols-2 gap-3"
+              role="tablist"
+              aria-label="Product gallery views"
+            >
               <button
                 type="button"
                 role="tab"
@@ -522,7 +527,10 @@ export default function ProductDetailPage() {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-white/8 bg-[#0b0b0b] p-5 sm:p-6">
+            <div
+              data-tour="product-purchase-card"
+              className="rounded-2xl border border-white/8 bg-[#0b0b0b] p-5 sm:p-6"
+            >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -592,7 +600,7 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            <Tabs defaultValue="description" className="w-full">
+            <Tabs data-tour="product-details-tabs" defaultValue="description" className="w-full">
               <TabsList className="flex w-full justify-start sm:grid sm:grid-cols-4">
                 <TabsTrigger value="description" className="shrink-0 sm:shrink">Description</TabsTrigger>
                 <TabsTrigger value="ingredients" className="shrink-0 sm:shrink">Ingredients</TabsTrigger>

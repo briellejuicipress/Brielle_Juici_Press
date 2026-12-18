@@ -36,41 +36,43 @@ export function GsapHeroSequence({ children, className, ...props }: GsapHeroSequ
       if (eyebrow) {
         tl.fromTo(
           eyebrow,
-          { opacity: 0, y: 14 },
-          { opacity: 1, y: 0, duration: 0.5, clearProps: 'transform,opacity' },
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 0.45, clearProps: 'transform,opacity' },
           0
         );
       }
       if (copy) {
+        // Keep hero copy non-transparent on first paint so H1 text paints without blocking LCP.
         tl.fromTo(
           copy,
-          { opacity: 0, y: 16 },
-          { opacity: 1, y: 0, clearProps: 'transform,opacity' },
-          0.14
+          { y: 10 },
+          { y: 0, duration: 0.55, clearProps: 'transform' },
+          0.06
         );
       }
       if (cta) {
         tl.fromTo(
           cta,
-          { opacity: 0, y: 14 },
-          { opacity: 1, y: 0, duration: 0.58, clearProps: 'transform,opacity' },
-          0.22
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 0.5, clearProps: 'transform,opacity' },
+          0.16
         );
       }
       if (trust) {
         tl.fromTo(
           trust,
-          { opacity: 0, y: 14 },
-          { opacity: 1, y: 0, duration: 0.56, clearProps: 'transform,opacity' },
-          0.3
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 0.5, clearProps: 'transform,opacity' },
+          0.24
         );
       }
       if (showcase) {
+        // Animate transform only so priority hero bottle image can record LCP immediately.
         tl.fromTo(
           showcase,
-          { opacity: 0, scale: 0.96, y: 18 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.8, clearProps: 'transform,opacity' },
-          0.12
+          { scale: 0.97, y: 14 },
+          { scale: 1, y: 0, duration: 0.65, clearProps: 'transform' },
+          0.08
         );
       }
       if (badges.length > 0) {

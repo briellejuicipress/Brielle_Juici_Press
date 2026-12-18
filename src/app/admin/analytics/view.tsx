@@ -161,7 +161,7 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div data-tour="admin-analytics-controls" className="flex flex-wrap items-center gap-2">
               <div className="flex bg-white/5 border border-white/10 p-1 rounded-xl text-xs">
                 {['7d', '30d', '90d', 'all'].map((range) => (
                   <button
@@ -183,7 +183,7 @@ export default function AdminAnalyticsPage() {
           </div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div data-tour="admin-analytics-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="lift-sm animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/20 transition-colors p-4 space-y-2">
               <span className="text-xs text-neutral-400">Gross Sales</span>
               {loading ? (
@@ -242,7 +242,7 @@ export default function AdminAnalyticsPage() {
           {errorLine}
 
           {/* Revenue Velocity Chart */}
-          <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4">
+          <div data-tour="admin-analytics-chart" className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-white text-base">Revenue & Order Volume Trend</h3>

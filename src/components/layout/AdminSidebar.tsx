@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-context';
+import { TourTrigger } from '@/components/onboarding/GuidedTour';
 import {
   Tooltip,
   TooltipContent,
@@ -341,14 +342,22 @@ export function AdminSidebar({
           )}
         >
           {mobile && (
-            <Link
-              href="/"
-              onClick={() => onNavigate?.()}
-              className="cta-nav flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"
-            >
-              <Store className="h-4 w-4" />
-              <span>Customer Storefront</span>
-            </Link>
+            <div className="space-y-2">
+              <TourTrigger
+                scope="admin"
+                label="Console Tour"
+                onBeforeStart={onNavigate}
+                className="w-full justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-neutral-200 hover:bg-white/10"
+              />
+              <Link
+                href="/"
+                onClick={() => onNavigate?.()}
+                className="cta-nav flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"
+              >
+                <Store className="h-4 w-4" />
+                <span>Customer Storefront</span>
+              </Link>
+            </div>
           )}
           <div className="rounded-xl bg-gradient-to-br from-neutral-900/40 to-neutral-900/20 border border-white/20 p-3">
             <div className="flex items-center gap-2">

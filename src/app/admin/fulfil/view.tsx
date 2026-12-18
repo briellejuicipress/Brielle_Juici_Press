@@ -501,7 +501,7 @@ export default function AdminFulfilPage() {
           <h1 className="text-2xl md:text-3xl font-bold text-white">Fulfil orders</h1>
           <p className="text-neutral-400 mt-1">Fulfil and manage orders placed through the order form</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div data-tour="admin-fulfil-actions" className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" size="sm" onClick={refreshOrders}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
@@ -515,7 +515,7 @@ export default function AdminFulfilPage() {
       {orderError && <p className="text-xs text-red-300 break-words">{orderError}</p>}
 
       <>
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div data-tour="admin-fulfil-stats" className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {statCards.map((s) => (
               <button
                 key={s.label}
@@ -532,7 +532,7 @@ export default function AdminFulfilPage() {
             ))}
           </div>
 
-          <Card>
+          <Card data-tour="admin-fulfil-pricing">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Settings &amp; pricing</CardTitle>
             </CardHeader>

@@ -20,6 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
+import { ShinyText } from '@/components/motion/ShinyText';
+import { BorderBeam } from '@/components/motion/BorderBeam';
+import { GsapGalleryStage } from '@/components/motion/GsapStagger';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { AddToCartButton } from '@/components/motion/CtaButtons';
 import { Button } from '@/components/ui/button';
@@ -260,7 +263,7 @@ export default function MenuPage() {
               </span>
               <h1 className="mt-1 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
                 Fresh Juices, <br />
-                <span className="text-gradient-lime">Real Goodness</span>
+                <ShinyText>Real Goodness</ShinyText>
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-neutral-400">
                 Discover our wide range of 100% cold-pressed fruit juices. Naturally sweet, fresh
@@ -330,6 +333,7 @@ export default function MenuPage() {
             {/* Featured Product Card */}
             <Reveal delay={150} variant="scale">
               <SpotlightCard className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0c] p-5 sm:p-6 shadow-2xl transition-colors duration-500 hover:border-white/30">
+                <BorderBeam durationSec={11} />
                 <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/15 blur-3xl" />
                 <div className="relative z-10 space-y-4">
                   <div className="max-w-[68%] space-y-4 sm:max-w-[72%]">
@@ -443,8 +447,8 @@ export default function MenuPage() {
             )}
 
             {!isLoading && !loadError && (
-            <div
-              key={`${selectedCategory}-${searchTerm}`}
+            <GsapGalleryStage
+              transitionKey={`${selectedCategory}-${searchTerm}`}
               className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
             >
               {filteredProducts.map((product, index) => {
@@ -594,7 +598,7 @@ export default function MenuPage() {
                   </div>
                 );
               })}
-            </div>
+            </GsapGalleryStage>
             )}
 
             {!isLoading && !loadError && filteredProducts.length === 0 && (

@@ -328,10 +328,16 @@
   .aurora-blob {
     position: absolute;
     border-radius: 9999px;
-    filter: blur(90px);
-    opacity: 0.5;
+    filter: blur(48px);
+    opacity: 0.42;
     pointer-events: none;
     animation: aurora 18s var(--ease-in-out-soft) infinite;
+  }
+  @media (min-width: 768px) {
+    .aurora-blob {
+      filter: blur(90px);
+      opacity: 0.5;
+    }
   }
   .bg-noise::before {
     content: "";
@@ -761,7 +767,8 @@
     filter: none !important;
   }
 
-  .spotlight-sheen {
+  .spotlight-sheen,
+  .border-beam-ring {
     display: none !important;
   }
 }
@@ -769,6 +776,24 @@
 /* ============================================================
    ReactBits Spotlight & Driver.js Luxury Tour Overrides
    ============================================================ */
+.border-beam-ring {
+  padding: 1px;
+  background: conic-gradient(
+    from var(--beam-angle, 0deg),
+    transparent 0deg,
+    rgba(255, 255, 255, 0.35) 36deg,
+    rgba(163, 230, 53, 0.45) 54deg,
+    transparent 90deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: border-beam-spin var(--beam-duration, 9s) linear infinite;
+}
+
 .spotlight-card .spotlight-sheen {
   opacity: var(--spot-opacity, 0);
   background: radial-gradient(
@@ -864,6 +889,18 @@
 }
 .brielle-tour-popover .driver-popover-arrow-side-bottom {
   border-bottom-color: #0b0b0b;
+}
+
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
 }
 
 @keyframes toast-progress {

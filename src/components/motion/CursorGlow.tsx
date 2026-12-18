@@ -16,16 +16,53 @@ export function CursorGlow() {
     const current = { ...target };
     let frame = 0;
     let active = false;
+    let currentOpacity = 0;
+
+    const stopLoop = () => {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
 
     const render = () => {
-      current.x += (target.x - current.x) * 0.08;
-      current.y += (target.y - current.y) * 0.08;
+      frame = 0;
+      if (document.hidden) return;
+
+      const dx = target.x - current.x;
+      const dy = target.y - current.y;
+      const targetOpacity = active ? 1 : 0;
+      const dOpacity = targetOpacity - currentOpacity;
+
+      current.x += dx * 0.1;
+      current.y += dy * 0.1;
+      currentOpacity += dOpacity * 0.12;
+
+      const settled =
+        Math.abs(dx) < 0.25 &&
+        Math.abs(dy) < 0.25 &&
+        Math.abs(dOpacity) < 0.015;
+
+      if (settled) {
+        current.x = target.x;
+        current.y = target.y;
+        currentOpacity = targetOpacity;
+      }
 
       if (ref.current) {
         ref.current.style.transform = `translate3d(${current.x - 300}px, ${current.y - 300}px, 0)`;
-        ref.current.style.opacity = active ? '1' : '0';
+        ref.current.style.opacity = String(currentOpacity);
       }
-      frame = requestAnimationFrame(render);
+
+      if (!settled) {
+        frame = requestAnimationFrame(render);
+      }
+    };
+
+    const scheduleRender = () => {
+      if (!frame && !document.hidden) {
+        frame = requestAnimationFrame(render);
+      }
     };
 
     const onMove = (event: PointerEvent) => {
@@ -33,20 +70,27 @@ export function CursorGlow() {
       target.x = event.clientX;
       target.y = event.clientY;
       active = true;
+      scheduleRender();
     };
 
     const onLeave = () => {
       active = false;
+      scheduleRender();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerleave', onLeave);
-    frame = requestAnimationFrame(render);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      cancelAnimationFrame(frame);
+      stopLoop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [pathname]);
 
@@ -56,7 +100,7 @@ export function CursorGlow() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[1] h-[600px] w-[600px] rounded-full opacity-0 transition-opacity duration-500 mix-blend-screen"
+      className="pointer-events-none fixed left-0 top-0 z-[1] h-[600px] w-[600px] rounded-full opacity-0 mix-blend-screen will-change-transform"
       style={{
         background:
           'radial-gradient(circle, rgba(255, 255, 255,0.10) 0%, rgba(255, 255, 255,0.05) 35%, transparent 68%)',

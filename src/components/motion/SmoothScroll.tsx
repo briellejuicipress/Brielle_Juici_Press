@@ -63,6 +63,7 @@ export function SmoothScroll() {
       htmlEl.style.scrollBehavior = 'auto';
 
       const lenis = new Lenis({
+        autoRaf: false,
         duration: 1.05,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         smoothWheel: true,
@@ -81,17 +82,62 @@ export function SmoothScroll() {
         },
       });
 
+      let rafId = 0;
+      let settleTimer: number | null = null;
+      let ticking = false;
+
       const onScroll = () => {
         ScrollTrigger.update();
       };
       lenis.on('scroll', onScroll);
 
-      const updateLenis = (time: number) => {
-        lenis.raf(time * 1000);
+      const stopLoop = () => {
+        ticking = false;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
       };
 
-      gsap.ticker.add(updateLenis);
-      gsap.ticker.lagSmoothing(0);
+      const step = (now: number) => {
+        rafId = 0;
+        if (!ticking || document.hidden) {
+          stopLoop();
+          return;
+        }
+        lenis.raf(now);
+        const moving = lenis.isScrolling !== false || Math.abs(lenis.velocity) > 0.01;
+        if (moving) {
+          if (settleTimer) {
+            window.clearTimeout(settleTimer);
+            settleTimer = null;
+          }
+          rafId = requestAnimationFrame(step);
+        } else {
+          if (!settleTimer) {
+            settleTimer = window.setTimeout(() => {
+              settleTimer = null;
+              stopLoop();
+            }, 140);
+          }
+          rafId = requestAnimationFrame(step);
+        }
+      };
+
+      const wakeLoop = () => {
+        if (settleTimer) {
+          window.clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        if (!ticking && !document.hidden) {
+          ticking = true;
+          rafId = requestAnimationFrame(step);
+        }
+      };
+
+      const unsubscribeVirtualScroll = lenis.on('virtual-scroll', wakeLoop);
+      window.addEventListener('wheel', wakeLoop, { passive: true });
+      window.addEventListener('scroll', wakeLoop, { passive: true });
 
       const syncScrollLock = () => {
         const hasOpenDialog =
@@ -104,6 +150,7 @@ export function SmoothScroll() {
           );
         if (hasOpenDialog) {
           lenis.stop();
+          stopLoop();
         } else {
           lenis.start();
         }
@@ -128,6 +175,7 @@ export function SmoothScroll() {
         const dest = document.getElementById(hash.slice(1));
         if (!dest) return;
         event.preventDefault();
+        wakeLoop();
         lenis.scrollTo(dest, { offset: -72 });
       };
       document.addEventListener('click', onAnchorClick);
@@ -138,9 +186,13 @@ export function SmoothScroll() {
 
       cleanupLenis = () => {
         window.clearTimeout(refreshTimer);
+        if (settleTimer) window.clearTimeout(settleTimer);
+        stopLoop();
+        unsubscribeVirtualScroll?.();
+        window.removeEventListener('wheel', wakeLoop);
+        window.removeEventListener('scroll', wakeLoop);
         document.removeEventListener('click', onAnchorClick);
         observer.disconnect();
-        gsap.ticker.remove(updateLenis);
         lenis.off('scroll', onScroll);
         lenis.destroy();
         htmlEl.style.scrollBehavior = prevScrollBehavior;

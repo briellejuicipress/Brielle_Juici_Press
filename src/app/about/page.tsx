@@ -5,9 +5,13 @@ import Link from 'next/link';
 import { Navbar } from '@/components/marketing/Navbar';
 import { Leaf, Recycle, Users, Droplet, ArrowRight } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
+import { BlurText } from '@/components/motion/BlurText';
+import { ShinyText } from '@/components/motion/ShinyText';
+import { BorderBeam } from '@/components/motion/BorderBeam';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { CountUp } from '@/components/motion/CountUp';
 import { Magnetic } from '@/components/motion/Magnetic';
+import { GsapStagger } from '@/components/motion/GsapStagger';
 
 export default function AboutPage() {
   const values = [
@@ -56,7 +60,7 @@ export default function AboutPage() {
           </span>
           <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
             Pure Fruit. Zero Compromise. <br />
-            <span className="text-gradient-lime">Bottled in Ghana.</span>
+            <ShinyText>Bottled in Ghana.</ShinyText>
           </h1>
           <p className="text-base leading-relaxed text-neutral-400 sm:text-lg">
             Founded in Accra, BRIELLE JUICI PRESS was born from a singular obsession: to provide
@@ -84,17 +88,21 @@ export default function AboutPage() {
         {/* Values */}
         <div className="space-y-8">
           <Reveal className="text-center">
-            <h2 className="text-2xl font-bold text-white sm:text-3xl">Our Core Commitments</h2>
+            <BlurText
+              text="Our Core Commitments"
+              as="h2"
+              className="text-2xl font-bold text-white sm:text-3xl"
+            />
             <p className="mt-1 text-sm text-neutral-400">
               What goes into every single bottle of BRIELLE
             </p>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {values.map((value, index) => (
-              <Reveal
+          <GsapStagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {values.map((value) => (
+              <div
                 key={value.title}
-                delay={index * 90}
+                data-gsap-item
                 className="h-full"
               >
                 <SpotlightCard className="group h-full space-y-3 rounded-2xl border border-white/8 bg-[#0b0b0b] p-6 transition-all duration-500 hover:-translate-y-1.5 hover:border-white/30 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.9)]">
@@ -104,9 +112,9 @@ export default function AboutPage() {
                   <h3 className="text-base font-bold text-white">{value.title}</h3>
                   <p className="text-xs leading-relaxed text-neutral-400">{value.description}</p>
                 </SpotlightCard>
-              </Reveal>
+              </div>
             ))}
-          </div>
+          </GsapStagger>
         </div>
 
         {/* Call to action */}
@@ -114,6 +122,7 @@ export default function AboutPage() {
           variant="scale"
           className="relative overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-r from-[#0b0b0b] to-[#0c0c0c] p-5 text-center sm:p-12"
         >
+          <BorderBeam durationSec={10} />
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
           <div className="relative space-y-4">
             <h2 className="text-2xl font-extrabold text-white sm:text-3xl">

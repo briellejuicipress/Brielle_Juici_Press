@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { Navbar } from '@/components/marketing/Navbar';
 import { Star, CheckCircle2, ArrowRight, Quote } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
+import { BlurText } from '@/components/motion/BlurText';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { Magnetic } from '@/components/motion/Magnetic';
+import { GsapStagger } from '@/components/motion/GsapStagger';
 
 export default function ReviewsPage() {
   const reviews = [
@@ -75,7 +77,11 @@ export default function ReviewsPage() {
           <span className="text-xs font-bold uppercase tracking-[0.25em] text-white">
             Real Stories &amp; Ratings
           </span>
-          <h1 className="text-4xl font-extrabold text-white">What Juice Lovers Say</h1>
+          <BlurText
+            text="What Juice Lovers Say"
+            as="h1"
+            className="text-4xl font-extrabold text-white"
+          />
           <p className="text-sm text-neutral-400">
             Over 12,000 satisfied wellness seekers and juice enthusiasts across Ghana.
           </p>
@@ -94,11 +100,11 @@ export default function ReviewsPage() {
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {reviews.map((review, index) => (
-            <Reveal
+        <GsapStagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {reviews.map((review) => (
+            <div
               key={review.name}
-              delay={(index % 3) * 100}
+              data-gsap-item
               className="h-full"
             >
               <SpotlightCard className="group relative flex h-full flex-col justify-between space-y-4 overflow-hidden rounded-2xl border border-white/8 bg-[#0b0b0b] p-6 transition-all duration-500 hover:-translate-y-1.5 hover:border-white/30 hover:shadow-[0_24px_48px_-28px_rgba(0,0,0,0.95)]">
@@ -133,9 +139,9 @@ export default function ReviewsPage() {
               </div>
                 </div>
               </SpotlightCard>
-            </Reveal>
+            </div>
           ))}
-        </div>
+        </GsapStagger>
 
         <Reveal className="pt-6 text-center">
           <Magnetic strength={7}>

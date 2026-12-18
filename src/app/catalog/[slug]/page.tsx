@@ -11,6 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Reveal } from '@/components/motion/Reveal';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { GsapGalleryStage } from '@/components/motion/GsapStagger';
+import { ProductBottleSceneLoader } from '@/components/motion/ProductBottleSceneLoader';
 import { Star, Plus, Minus, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { formatCurrency } from '@/lib/utils';
@@ -319,7 +321,10 @@ export default function ProductDetailPage() {
 
         <div className="grid gap-10 lg:grid-cols-2">
           <Reveal variant="left" className="space-y-4">
-            <div className="group relative aspect-square overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b]">
+            <GsapGalleryStage
+              transitionKey={galleryMode}
+              className="group relative aspect-square overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b]"
+            >
               {galleryMode === 'studio' ? (
                 <>
                   {hasPrimaryImage && primaryImage ? (
@@ -358,9 +363,13 @@ export default function ProductDetailPage() {
               ) : (
                 <div
                   data-lenis-prevent="true"
-                  className="flex h-full w-full flex-col justify-between gap-4 overflow-y-auto bg-gradient-to-br from-[#0e0e12] via-[#0b0b0b] to-[#121215] p-5 sm:p-8"
+                  className="relative flex h-full w-full flex-col justify-between gap-4 overflow-y-auto bg-gradient-to-br from-[#0e0e12] via-[#0b0b0b] to-[#121215] p-5 sm:p-8"
                 >
-                  <div className="space-y-2">
+                  <ProductBottleSceneLoader
+                    category={product.categoryId}
+                    productName={product.name}
+                  />
+                  <div className="relative z-[1] pointer-events-none space-y-2 max-w-[76%]">
                     <span className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
                       Batch Breakdown
                     </span>
@@ -370,7 +379,7 @@ export default function ProductDetailPage() {
                     </p>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="relative z-[1] pointer-events-none space-y-3 max-w-[78%]">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                       Verified Ingredients
                     </p>
@@ -379,7 +388,7 @@ export default function ProductDetailPage() {
                         product.ingredients.map((ingredient) => (
                           <span
                             key={ingredient}
-                            className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white"
+                            className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
                           >
                             {ingredient}
                           </span>
@@ -390,7 +399,7 @@ export default function ProductDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-left">
+                  <div className="relative z-[1] pointer-events-none grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-left">
                     <div>
                       <p className="text-[10px] uppercase tracking-wider text-neutral-500">Serving</p>
                       <p className="text-sm font-bold text-white">{product.nutritionInfo.servingSize}</p>
@@ -410,12 +419,12 @@ export default function ProductDetailPage() {
               {product.isFeatured && (
                 <Badge
                   variant="success"
-                  className="absolute left-4 top-4 animate-badge-pop shadow-[0_0_16px_rgba(255,255,255,0.35)]"
+                  className="absolute left-4 top-4 z-10 animate-badge-pop shadow-[0_0_16px_rgba(255,255,255,0.35)]"
                 >
                   Featured
                 </Badge>
               )}
-            </div>
+            </GsapGalleryStage>
 
             <div className="grid grid-cols-2 gap-3" role="tablist" aria-label="Product gallery views">
               <button

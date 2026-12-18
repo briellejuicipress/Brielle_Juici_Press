@@ -1,0 +1,75 @@
+'use client';
+
+import * as React from 'react';
+import { prefersReducedMotion } from '@/lib/motion/capabilities';
+import { cn } from '@/lib/utils';
+
+interface BlurTextProps {
+  text: string;
+  className?: string;
+  as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+  staggerMs?: number;
+  delayMs?: number;
+}
+
+/**
+ * ReactBits-inspired editorial word reveal combining subtle fade, vertical settle,
+ * and brief optical unblur that clears once settled and bypasses under reduced motion.
+ */
+export function BlurText({
+  text,
+  className,
+  as: Tag = 'p',
+  staggerMs = 45,
+  delayMs = 0,
+}: BlurTextProps) {
+  const ref = React.useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = React.useState(false);
+  const words = React.useMemo(() => text.trim().split(/\s+/), [text]);
+
+  React.useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof window === 'undefined') return;
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+      const id = window.setTimeout(() => setVisible(true), 0);
+      return () => window.clearTimeout(id);
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <Tag
+      ref={ref as React.Ref<never>}
+      className={cn(className)}
+      aria-label={text}
+    >
+      {words.map((word, index) => (
+        <span
+          key={`${word}-${index}`}
+          aria-hidden="true"
+          style={{
+            transitionDelay: `${delayMs + index * staggerMs}ms`,
+          }}
+          className={cn(
+            'inline-block transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            visible ? 'translate-y-0 opacity-100 blur-0' : 'translate-y-2.5 opacity-0 blur-[5px]'
+          )}
+        >
+          {word}
+          {index < words.length - 1 ? '\u00A0' : ''}
+        </span>
+      ))}
+    </Tag>
+  );
+}

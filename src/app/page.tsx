@@ -20,7 +20,10 @@ import { Reveal } from '@/components/motion/Reveal';
 import { CountUp } from '@/components/motion/CountUp';
 import { Marquee } from '@/components/motion/Marquee';
 import { SplitText } from '@/components/motion/SplitText';
+import { BlurText } from '@/components/motion/BlurText';
+import { ShinyText } from '@/components/motion/ShinyText';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { GsapHeroSequence } from '@/components/motion/GsapHero';
 import { GsapStagger, GsapParallax } from '@/components/motion/GsapStagger';
 import { HeroAtmosphereLoader } from '@/components/motion/HeroAtmosphereLoader';
 import { AddToCartButton, NavigationCtaLink } from '@/components/motion/CtaButtons';
@@ -141,10 +144,10 @@ export default function HomePage() {
         />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6">
+          <GsapHeroSequence className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6">
             {/* Left Content Column */}
             <div className="z-10 space-y-6 lg:col-span-6 lg:space-y-8">
-              <Reveal delay={40}>
+              <div data-hero-eyebrow>
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5">
                   <span className="relative flex h-1.5 w-1.5">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
@@ -154,24 +157,24 @@ export default function HomePage() {
                     Pure. Fresh. Powerful.
                   </span>
                 </div>
-              </Reveal>
+              </div>
 
-              <Reveal delay={110}>
+              <div>
                 <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                  <SplitText text="100% Cold-Pressed" delay={0.08} />
-                  <span className="text-shiny mt-1 block">
+                  <SplitText text="100% Cold-Pressed" delay={0.05} />
+                  <ShinyText className="mt-1 block">
                     Fresh Juices
-                  </span>
+                  </ShinyText>
                 </h1>
-              </Reveal>
+              </div>
 
-              <Reveal delay={190}>
+              <div data-hero-copy>
                 <p className="max-w-xl text-base font-normal leading-relaxed text-neutral-300 sm:text-lg">
                   Real fruits. No added sugar. No added water. Just pure goodness in every bottle.
                 </p>
-              </Reveal>
+              </div>
 
-              <Reveal delay={270}>
+              <div data-hero-cta>
                 <div className="flex flex-wrap items-center gap-4 pt-2" data-tour="hero-cta">
                   <NavigationCtaLink href="/menu" variant="primary" size="lg" magnetic>
                     Order Now
@@ -181,9 +184,9 @@ export default function HomePage() {
                     Explore Our Juices
                   </NavigationCtaLink>
                 </div>
-              </Reveal>
+              </div>
 
-              <Reveal delay={350}>
+              <div data-hero-trust>
                 <div className="grid max-w-lg grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 border-t border-white/10 pt-8">
                   {[
                     { icon: Leaf, title: '100%', subtitle: 'Cold-Pressed' },
@@ -205,12 +208,12 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
-              </Reveal>
+              </div>
             </div>
 
             {/* Right Bottles Column */}
             <div className="relative flex items-center justify-center lg:col-span-6" data-tour="hero-showcase">
-              <Reveal variant="scale" delay={220} className="w-full">
+              <div data-hero-showcase className="w-full">
                 <GsapParallax yRange={16} idleFloat className="relative mx-auto w-full max-w-[620px]">
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-8 rounded-full bg-white/20 blur-[70px]" />
@@ -227,7 +230,10 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
+                    <div
+                      data-hero-badge
+                      className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
+                    >
                       <ShieldCheck className="h-4 w-4 text-white" />
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-white">
@@ -238,6 +244,7 @@ export default function HomePage() {
                     </div>
 
                     <div
+                      data-hero-badge
                       className="absolute -right-1 top-8 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
                     >
                       <Star className="h-4 w-4 fill-white text-white" />
@@ -250,9 +257,9 @@ export default function HomePage() {
                     </div>
                   </div>
                 </GsapParallax>
-              </Reveal>
+              </div>
             </div>
-          </div>
+          </GsapHeroSequence>
         </div>
       </section>
 
@@ -281,9 +288,11 @@ export default function HomePage() {
               <p className="text-xs font-bold uppercase tracking-widest text-white">
                 Natural Craft
               </p>
-              <h2 className="mt-1 text-3xl font-extrabold text-white">
-                Our Most Loved Creations
-              </h2>
+              <BlurText
+                text="Our Most Loved Creations"
+                as="h2"
+                className="mt-1 text-3xl font-extrabold text-white"
+              />
             </div>
             <Link
               href="/menu"
@@ -455,7 +464,7 @@ export default function HomePage() {
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
             Your daily dose of{' '}
-            <span className="text-shiny">pure goodness</span>
+            <ShinyText>pure goodness</ShinyText>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
             Eight signature blends. Zero shortcuts. Delivered chilled to your door across Greater

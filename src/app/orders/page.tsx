@@ -99,7 +99,7 @@ export default function CustomerOrdersPage() {
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-10 pb-[calc(6.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 md:pb-12">
         <Reveal>
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-white">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#84CC16]">
             Account History
           </span>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">My Juice Orders</h1>
@@ -113,9 +113,9 @@ export default function CustomerOrdersPage() {
         </div>
 
         {statusMessage && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-xs text-white">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-3 text-xs text-white">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
               {statusMessage}
             </span>
             <button
@@ -131,7 +131,7 @@ export default function CustomerOrdersPage() {
         {loading && (
           <div aria-busy="true" className="space-y-4">
             <div className="flex items-center gap-2 text-xs text-neutral-400">
-              <Loader2 className="h-4 w-4 animate-spin text-white" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#84CC16]" />
               <span>Loading your orders&hellip;</span>
             </div>
             {Array.from({ length: 3 }).map((_, idx) => (
@@ -168,7 +168,7 @@ export default function CustomerOrdersPage() {
             </p>
             <Link
               href="/menu"
-              className="shine press px-6 py-3 rounded-full bg-white text-black font-bold text-sm hover:bg-neutral-300 transition-all"
+              className="shine press px-6 py-3 rounded-full bg-gradient-to-r from-[#84CC16] to-[#22C55E] text-black font-bold text-sm hover:brightness-110 transition-all shadow-[0_0_20px_rgba(132,204,22,0.3)]"
             >
               Explore Juices Menu
             </Link>
@@ -189,8 +189,8 @@ export default function CustomerOrdersPage() {
                 onClick={() => setStatusFilter(tab)}
                 className={`cta-touch rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
                   statusFilter === tab
-                    ? 'bg-white text-black'
-                    : 'border border-white/10 bg-white/5 text-neutral-300 hover:border-white/25 hover:text-white'
+                    ? 'bg-[#84CC16] text-black font-bold shadow-[0_0_14px_rgba(132,204,22,0.3)]'
+                    : 'border border-white/10 bg-white/5 text-neutral-300 hover:border-[#84CC16]/35 hover:bg-[#84CC16]/10 hover:text-[#84CC16]'
                 }`}
               >
                 {tab}
@@ -208,16 +208,18 @@ export default function CustomerOrdersPage() {
 
           {filteredOrders.map((order, index) => (
             <Reveal key={order.id} delay={index * 60}>
-              <SpotlightCard className="group rounded-3xl border border-white/8 bg-[#0b0b0b] p-5 sm:p-6 transition-all duration-500 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_24px_48px_-30px_rgba(0,0,0,0.95)]">
+              <SpotlightCard className="group rounded-3xl border border-white/8 bg-[#0b0b0b] p-5 sm:p-6 transition-all duration-500 hover:-translate-y-1 hover:border-[#84CC16]/35 hover:shadow-[0_24px_48px_-30px_rgba(0,0,0,0.95)]">
                 <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                  <span className="break-all font-mono text-sm font-bold text-white">#{order.id}</span>
+                  <span className="break-all font-mono text-sm font-bold text-[#84CC16]">#{order.id}</span>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       order.status === 'Delivered'
-                        ? 'border border-white bg-white text-black'
-                        : 'border border-white/20 bg-white/15 text-white'
+                        ? 'border border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]'
+                        : order.status === 'Cancelled'
+                          ? 'border border-red-400/25 bg-red-500/10 text-red-300'
+                          : 'border border-[#84CC16]/35 bg-[#84CC16]/15 text-[#84CC16]'
                     }`}
                   >
                     {order.status}
@@ -236,7 +238,7 @@ export default function CustomerOrdersPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/5 pt-3 md:justify-end md:gap-6 md:border-t-0 md:pt-0">
                 <div className="text-left md:text-right">
                   <p className="text-xs text-neutral-400">Total</p>
-                  <p className="text-lg font-black text-white transition-colors duration-300 group-hover:text-white">
+                  <p className="text-lg font-black text-[#84CC16] transition-colors duration-300 group-hover:text-[#22C55E]">
                     GH₵ {order.total.toFixed(2)}
                   </p>
                 </div>
@@ -258,16 +260,16 @@ export default function CustomerOrdersPage() {
                   )}
                   <Link
                     href={`/orders/${order.orderNumber || order.id}`}
-                    className="cta-nav cta-touch flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-bold text-neutral-200 transition-all duration-300 hover:border-white/30 hover:bg-white/10 hover:text-white"
+                    className="cta-nav cta-touch flex items-center gap-1.5 rounded-xl border border-[#84CC16]/30 bg-[#84CC16]/10 px-3.5 py-2 text-xs font-bold text-[#84CC16] transition-all duration-300 hover:border-[#84CC16]/60 hover:bg-[#84CC16]/20"
                   >
                     <span>Track</span>
                   </Link>
                   <Link
                     href={`/checkout/confirmation/${order.id}`}
-                    className="cta-nav cta-touch flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition-all duration-300 hover:border-white/35 hover:bg-white/15"
+                    className="cta-nav cta-touch flex items-center gap-1.5 rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/15 px-3.5 py-2 text-xs font-bold text-[#22C55E] transition-all duration-300 hover:border-[#22C55E]/60 hover:bg-[#22C55E]/25"
                   >
                     <span>Receipt</span>
-                    <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-white" />
+                    <ChevronRight className="h-4 w-4 text-[#22C55E] transition-transform duration-300 group-hover:translate-x-0.5" />
                   </Link>
                 </div>
               </div>

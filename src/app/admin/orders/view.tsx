@@ -116,6 +116,22 @@ function toNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function getOrderStatusBadgeClass(status: OrderStatus | string): string {
+  if (status === 'Delivered') {
+    return 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/35';
+  }
+  if (status === 'Shipped') {
+    return 'bg-[#22C55E]/10 text-[#84CC16] border border-[#22C55E]/30';
+  }
+  if (status === 'Processing') {
+    return 'bg-[#84CC16]/15 text-[#84CC16] border border-[#84CC16]/35';
+  }
+  if (status === 'Cancelled') {
+    return 'bg-red-500/10 text-red-300 border border-red-400/25';
+  }
+  return 'bg-[#84CC16]/10 text-[#84CC16]/90 border border-[#84CC16]/25';
+}
+
 export default function OrdersManagementPage() {
   const [orderList, setOrderList] = React.useState<AdminOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = React.useState<AdminOrder | null>(null);
@@ -316,7 +332,7 @@ export default function OrdersManagementPage() {
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-[#84CC16]/15 border border-[#84CC16]/35 flex items-center justify-center text-[#84CC16]">
                   <ShoppingCart className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -330,8 +346,8 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Date Filter Dropdown */}
-              <div className="flex items-center gap-2 self-start sm:self-auto bg-[#0b0b0b] border border-white/10 px-3 py-1.5 rounded-xl text-xs text-neutral-300">
-                <Calendar className="w-3.5 h-3.5 text-neutral-400" />
+              <div className="flex items-center gap-2 self-start sm:self-auto bg-[#0b0b0b] border border-[#84CC16]/20 px-3 py-1.5 rounded-xl text-xs text-neutral-300">
+                <Calendar className="w-3.5 h-3.5 text-[#84CC16]" />
                 <span>{dateLabel}</span>
               </div>
             </div>
@@ -349,16 +365,16 @@ export default function OrdersManagementPage() {
             {/* 5 Summary KPI Cards (Exact replica of Image 2) */}
             <div data-tour="admin-orders-kpis" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
               {/* Total Orders */}
-              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
+              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 hover:border-[#84CC16]/30 transition-colors p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-neutral-400">Total Orders</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[#84CC16]/15 text-[#84CC16] border border-[#84CC16]/25 flex items-center justify-center">
                     <ShoppingCart className="w-3.5 h-3.5" />
                   </div>
                 </div>
                 <div>
                   <p className="text-xl font-black text-white">{displayTotal}</p>
-                  <p className="text-[10px] font-semibold text-white flex items-center gap-0.5 mt-0.5">
+                  <p className="text-[10px] font-semibold text-[#84CC16] flex items-center gap-0.5 mt-0.5">
                     <TotalDeltaIcon className="w-3 h-3" />
                     <span>{totalDelta.text}</span>
                   </p>
@@ -366,16 +382,16 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Pending */}
-              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
+              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 hover:border-[#84CC16]/30 transition-colors p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-neutral-400">Pending</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[#84CC16]/10 text-[#84CC16] border border-[#84CC16]/20 flex items-center justify-center">
                     <Clock className="w-3.5 h-3.5" />
                   </div>
                 </div>
                 <div>
                   <p className="text-xl font-black text-white">{pendingCount}</p>
-                  <p className="text-[10px] font-semibold text-white flex items-center gap-0.5 mt-0.5">
+                  <p className="text-[10px] font-semibold text-[#84CC16]/90 flex items-center gap-0.5 mt-0.5">
                     <PendingDeltaIcon className="w-3 h-3" />
                     <span>{pendingDelta.text}</span>
                   </p>
@@ -383,16 +399,16 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Processing */}
-              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
+              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 hover:border-[#84CC16]/30 transition-colors p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-neutral-400">Processing</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[#84CC16]/20 text-[#84CC16] border border-[#84CC16]/35 flex items-center justify-center">
                     <Package className="w-3.5 h-3.5" />
                   </div>
                 </div>
                 <div>
                   <p className="text-xl font-black text-white">{processingCount}</p>
-                  <p className="text-[10px] font-semibold text-white flex items-center gap-0.5 mt-0.5">
+                  <p className="text-[10px] font-semibold text-[#84CC16] flex items-center gap-0.5 mt-0.5">
                     <ProcessingDeltaIcon className="w-3 h-3" />
                     <span>{processingDelta.text}</span>
                   </p>
@@ -400,16 +416,16 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Delivered */}
-              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2">
+              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 hover:border-[#22C55E]/35 transition-colors p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-neutral-400">Delivered</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/35 flex items-center justify-center">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   </div>
                 </div>
                 <div>
-                  <p className="text-xl font-black text-white">{deliveredCount}</p>
-                  <p className="text-[10px] font-semibold text-white flex items-center gap-0.5 mt-0.5">
+                  <p className="text-xl font-black text-[#22C55E]">{deliveredCount}</p>
+                  <p className="text-[10px] font-semibold text-[#22C55E] flex items-center gap-0.5 mt-0.5">
                     <DeliveredDeltaIcon className="w-3 h-3" />
                     <span>{deliveredDelta.text}</span>
                   </p>
@@ -417,16 +433,16 @@ export default function OrdersManagementPage() {
               </div>
 
               {/* Cancelled */}
-              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 p-3.5 space-y-2 col-span-2 sm:col-span-1">
+              <div className="rounded-xl bg-[#0b0b0b] border border-white/8 hover:border-red-400/25 transition-colors p-3.5 space-y-2 col-span-2 sm:col-span-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-neutral-400">Cancelled</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-red-500/10 text-red-300 border border-red-400/20 flex items-center justify-center">
                     <XCircle className="w-3.5 h-3.5" />
                   </div>
                 </div>
                 <div>
                   <p className="text-xl font-black text-white">{cancelledCount}</p>
-                  <p className="text-[10px] font-semibold text-white flex items-center gap-0.5 mt-0.5">
+                  <p className="text-[10px] font-semibold text-neutral-400 flex items-center gap-0.5 mt-0.5">
                     <CancelledDeltaIcon className="w-3 h-3" />
                     <span>{cancelledDelta.text}</span>
                   </p>
@@ -451,8 +467,8 @@ export default function OrdersManagementPage() {
                     onClick={() => { setActiveTab(tab.name); setPage(1); }}
                     className={`cta-touch px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                       activeTab === tab.name
-                        ? 'bg-white text-black font-bold'
-                        : 'bg-white/5 text-neutral-300 hover:bg-white/10'
+                        ? 'bg-[#84CC16] text-black font-bold shadow-[0_0_16px_rgba(132,204,22,0.3)]'
+                        : 'bg-white/5 text-neutral-300 border border-white/8 hover:border-[#84CC16]/35 hover:bg-[#84CC16]/10 hover:text-[#84CC16]'
                     }`}
                   >
                     {tab.name} ({tab.count})
@@ -472,7 +488,7 @@ export default function OrdersManagementPage() {
                       setSearchQuery(e.target.value);
                       setPage(1);
                     }}
-                    className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg bg-white/5 border border-white/10 text-base sm:text-xs text-white placeholder-neutral-500 focus:outline-none"
+                    className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg bg-white/5 border border-white/10 text-base sm:text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#84CC16]/60 focus:ring-1 focus:ring-[#84CC16]/30"
                   />
                 </div>
                 <button
@@ -482,7 +498,7 @@ export default function OrdersManagementPage() {
                     setPage(1);
                   }}
                   aria-label={`Sort orders (${direction === 'desc' ? 'newest first' : 'oldest first'})`}
-                  className="cta-base cta-touch flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white transition-colors"
+                  className="cta-base cta-touch flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-neutral-300 hover:border-[#84CC16]/35 hover:bg-[#84CC16]/10 hover:text-[#84CC16] transition-colors"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5" />
                   <span>{direction === 'desc' ? 'Newest' : 'Oldest'}</span>
@@ -502,7 +518,7 @@ export default function OrdersManagementPage() {
                           checked={allVisibleSelected}
                           onChange={toggleSelectAll}
                           aria-label="Select all visible orders"
-                          className="rounded border-white/20 bg-white/5 text-white focus:ring-0"
+                          className="rounded border-white/20 bg-white/5 accent-[#84CC16] focus:ring-0"
                         />
                       </th>
                       <th className="py-3.5 px-3">Order #</th>
@@ -531,7 +547,7 @@ export default function OrdersManagementPage() {
                             }
                           }}
                           className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-white/10' : 'hover:bg-white/[0.02]'
+                            isSelected ? 'bg-[#84CC16]/10' : 'hover:bg-white/[0.02]'
                           }`}
                         >
                           <td className="py-3.5 pl-4 pr-2" onClick={(e) => e.stopPropagation()}>
@@ -539,15 +555,15 @@ export default function OrdersManagementPage() {
                               type="checkbox"
                               checked={!!selectedCheckboxes[order.id]}
                               onChange={() => toggleCheckbox(order.id)}
-                              className="rounded border-white/20 bg-white/5 text-white focus:ring-0"
+                              className="rounded border-white/20 bg-white/5 accent-[#84CC16] focus:ring-0"
                             />
                           </td>
-                          <td className="py-3.5 px-3 font-bold text-white whitespace-nowrap">
+                          <td className="py-3.5 px-3 font-bold text-[#84CC16] whitespace-nowrap">
                             #{order.id}
                           </td>
                           <td className="py-3.5 px-3 whitespace-nowrap">
                             <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-full bg-white/20 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                              <div className="w-7 h-7 rounded-full bg-[#84CC16]/20 border border-[#84CC16]/30 text-[#84CC16] flex items-center justify-center font-bold text-xs flex-shrink-0">
                                 {order.customer.charAt(0)}
                               </div>
                               <div>
@@ -559,9 +575,9 @@ export default function OrdersManagementPage() {
                           <td className="py-3.5 px-3 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
                               <div className="flex -space-x-1.5">
-                                <div className="w-4 h-6 rounded bg-white/40 border border-white/80" />
-                                <div className="w-4 h-6 rounded bg-white/40 border border-white/80" />
-                                <div className="w-4 h-6 rounded bg-white/40 border border-white/80" />
+                                <div className="w-4 h-6 rounded bg-[#84CC16]/40 border border-[#84CC16]/80" />
+                                <div className="w-4 h-6 rounded bg-[#22C55E]/40 border border-[#22C55E]/80" />
+                                <div className="w-4 h-6 rounded bg-[#84CC16]/30 border border-[#84CC16]/70" />
                               </div>
                               <span className="text-[11px] text-neutral-400">{order.items} items</span>
                             </div>
@@ -572,26 +588,16 @@ export default function OrdersManagementPage() {
                           <td className="py-3.5 px-3 whitespace-nowrap">
                             <div className="flex items-center gap-1.5 text-neutral-300">
                               {order.payment?.toLowerCase().includes('card') ? (
-                                <CreditCard className="w-3.5 h-3.5 text-white" />
+                                <CreditCard className="w-3.5 h-3.5 text-[#84CC16]" />
                               ) : (
-                                <Smartphone className="w-3.5 h-3.5 text-white" />
+                                <Smartphone className="w-3.5 h-3.5 text-[#22C55E]" />
                               )}
                               <span>{order.payment}</span>
                             </div>
                           </td>
                           <td className="py-3.5 px-3 whitespace-nowrap">
                             <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                order.status === 'Delivered'
-                                  ? 'bg-white/15 text-white border border-white/30'
-                                  : order.status === 'Processing'
-                                  ? 'bg-white/15 text-white border border-white/30'
-                                  : order.status === 'Pending'
-                                  ? 'bg-white/15 text-white border border-white/30'
-                                  : order.status === 'Shipped'
-                                  ? 'bg-white/15 text-white border border-white/30'
-                                  : 'bg-white/15 text-white border border-white/30'
-                              }`}
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getOrderStatusBadgeClass(order.status)}`}
                             >
                               {order.status}
                             </span>
@@ -626,12 +632,12 @@ export default function OrdersManagementPage() {
                 <div className="flex items-center gap-3">
                   <span>Showing {showingFrom}-{showingTo} of {tableTotal} orders</span>
                   {selectedCount > 0 && (
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#84CC16]/30 bg-[#84CC16]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#84CC16]">
                       {selectedCount} selected
                       <button
                         type="button"
                         onClick={() => setSelectedCheckboxes({})}
-                        className="text-neutral-400 hover:text-white underline"
+                        className="text-neutral-300 hover:text-white underline"
                       >
                         Clear
                       </button>
@@ -656,7 +662,7 @@ export default function OrdersManagementPage() {
                       aria-current={page === pageNumber ? 'page' : undefined}
                       onClick={() => setPage(pageNumber)}
                       className={`cta-base cta-touch h-9 min-w-[36px] px-2 rounded-lg flex items-center justify-center text-xs transition-colors ${
-                        page === pageNumber ? 'bg-white text-black font-bold' : 'hover:bg-white/5 text-neutral-400'
+                        page === pageNumber ? 'bg-[#84CC16] text-black font-bold shadow-[0_0_12px_rgba(132,204,22,0.3)]' : 'hover:bg-white/5 text-neutral-400'
                       }`}
                     >
                       {pageNumber}
@@ -687,7 +693,7 @@ export default function OrdersManagementPage() {
                 <div>
                   <h3 className="text-base font-bold text-white">Order Details</h3>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/20">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getOrderStatusBadgeClass(activeOrder.status)}`}>
                       {activeOrder.status}
                     </span>
                     <span className="text-[11px] text-neutral-400">
@@ -695,7 +701,7 @@ export default function OrdersManagementPage() {
                     </span>
                   </div>
                 </div>
-                <span className="text-xs font-mono font-bold text-white bg-white/10 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold text-[#84CC16] bg-[#84CC16]/10 border border-[#84CC16]/25 px-2 py-0.5 rounded">
                   #{activeOrder.id}
                 </span>
               </div>
@@ -703,7 +709,7 @@ export default function OrdersManagementPage() {
               {/* Customer Box with WhatsApp Chat button */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-white text-black font-extrabold flex items-center justify-center text-sm">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#84CC16] to-[#22C55E] text-black font-extrabold flex items-center justify-center text-sm">
                     {activeOrder.customer.charAt(0)}
                   </div>
                   <div>
@@ -717,7 +723,7 @@ export default function OrdersManagementPage() {
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1 rounded-lg bg-neutral-700/60 hover:bg-neutral-700 text-white text-xs font-semibold flex items-center gap-1"
+                  className="px-3 py-1 rounded-lg bg-[#22C55E]/20 hover:bg-[#22C55E]/30 border border-[#22C55E]/35 text-[#22C55E] text-xs font-semibold flex items-center gap-1 transition-colors"
                 >
                   <MessageSquare className="w-3 h-3" />
                   <span>Chat</span>
@@ -778,7 +784,7 @@ export default function OrdersManagementPage() {
                 </div>
                 <div className="flex justify-between font-bold text-sm text-white pt-1 border-t border-white/5">
                   <span>Total</span>
-                  <span className="text-white">{formatCurrency(activeOrder.total ?? 0)}</span>
+                  <span className="text-[#84CC16]">{formatCurrency(activeOrder.total ?? 0)}</span>
                 </div>
               </div>
 
@@ -789,12 +795,18 @@ export default function OrdersManagementPage() {
                 </p>
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 text-xs">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-white" />
+                    <CreditCard className="w-4 h-4 text-[#84CC16]" />
                     <span className="text-white">
                       {activeOrder.payment} {activeOrder.cardLast4 ? `(**** ${activeOrder.cardLast4})` : ''}
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white">
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      ['paid', 'successful'].includes(activeOrder.paymentStatus.toLowerCase())
+                        ? 'bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/35'
+                        : 'bg-[#84CC16]/15 text-[#84CC16] border-[#84CC16]/30'
+                    }`}
+                  >
                     {activeOrder.paymentStatus
                       ? activeOrder.paymentStatus.charAt(0).toUpperCase() + activeOrder.paymentStatus.slice(1)
                       : 'Pending'}
@@ -810,7 +822,7 @@ export default function OrdersManagementPage() {
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 text-xs text-neutral-300">
                   <span className="truncate max-w-[200px]">{activeOrder.address}{activeOrder.area ? `, ${activeOrder.area}` : ''}</span>
                   <button onClick={copyAddress} className="text-neutral-500 hover:text-white" title="Copy Address">
-                    {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>
@@ -824,7 +836,7 @@ export default function OrdersManagementPage() {
                   onClick={() => void updateStatus(nextStatus)}
                   disabled={updatingStatus}
                   aria-busy={updatingStatus || undefined}
-                  className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs shadow-[0_0_15px_rgba(255,255,255,0.28)]"
+                  className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#84CC16] to-[#22C55E] hover:brightness-110 text-black font-bold text-xs shadow-[0_0_18px_rgba(132,204,22,0.32)] transition-all"
                 >
                   <NextStatusIcon className="w-4 h-4" />
                   <span>{updatingStatus ? 'Updating...' : nextStatusLabel}</span>
@@ -876,7 +888,7 @@ export default function OrdersManagementPage() {
                     )}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="cta-nav cta-touch shrink-0 px-3 py-1.5 rounded-lg bg-neutral-700/60 hover:bg-neutral-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                    className="cta-nav cta-touch shrink-0 px-3 py-1.5 rounded-lg bg-[#22C55E]/20 hover:bg-[#22C55E]/30 border border-[#22C55E]/35 text-[#22C55E] text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <MessageSquare className="w-3 h-3" />
                     Chat
@@ -892,13 +904,13 @@ export default function OrdersManagementPage() {
                   ))}
                   <div className="flex justify-between pt-2 font-bold text-sm text-white">
                     <span>Total</span>
-                    <span>{formatCurrency(activeOrder.total ?? 0)}</span>
+                    <span className="text-[#84CC16]">{formatCurrency(activeOrder.total ?? 0)}</span>
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white/5 text-neutral-300 flex items-center justify-between gap-2">
                   <span className="min-w-0 flex-1 break-words">{activeOrder.address}{activeOrder.area ? `, ${activeOrder.area}` : ''}</span>
                   <button onClick={copyAddress} className="cta-base cta-touch h-9 w-9 shrink-0 rounded-lg text-neutral-400 hover:bg-white/5 hover:text-white" aria-label="Copy address">
-                    {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
                 <div className="space-y-2 pt-2">
@@ -908,7 +920,7 @@ export default function OrdersManagementPage() {
                       onClick={() => void updateStatus(nextStatus)}
                       disabled={updatingStatus}
                       aria-busy={updatingStatus || undefined}
-                      className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs"
+                      className="cta-base cta-touch w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#84CC16] to-[#22C55E] hover:brightness-110 text-black font-bold text-xs shadow-[0_0_16px_rgba(132,204,22,0.3)]"
                     >
                       <NextStatusIcon className="w-4 h-4" />
                       <span>{updatingStatus ? 'Updating...' : nextStatusLabel}</span>

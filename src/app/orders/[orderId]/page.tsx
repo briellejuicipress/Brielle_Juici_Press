@@ -235,7 +235,7 @@ export default function OrderDetailPage() {
             <h1 className="break-all text-2xl md:text-3xl font-bold text-white">{order.orderNumber}</h1>
             <p className="text-neutral-400 mt-1">Placed {formatDateTime(order.createdAt)}</p>
           </div>
-          <Badge variant="outline" className={`self-start sm:self-auto text-sm px-3 py-1 ${['confirmed', 'preparing', 'out_for_delivery'].includes(order.status) ? 'border-white/20 bg-white/10 text-white' : order.status === 'delivered' ? 'border-white bg-white text-black' : order.status === 'cancelled' ? 'border-white/15 bg-transparent text-neutral-500' : 'border-white/15 bg-white/5 text-neutral-300'}`}>
+          <Badge variant="outline" className={`self-start sm:self-auto text-sm px-3 py-1 ${['confirmed', 'preparing', 'out_for_delivery'].includes(order.status) ? 'border-[#84CC16]/35 bg-[#84CC16]/15 text-[#84CC16]' : order.status === 'delivered' ? 'border-[#22C55E] bg-[#22C55E] text-black font-bold' : order.status === 'cancelled' ? 'border-red-400/25 bg-red-500/10 text-red-300' : 'border-[#84CC16]/25 bg-[#84CC16]/10 text-[#84CC16]'}`}>
             {order.status === 'pending' ? 'Pending' : order.status.replace('_', ' ')}
           </Badge>
         </div>
@@ -258,21 +258,21 @@ export default function OrderDetailPage() {
               return (
                 <div key={status} className="flex items-start gap-4">
                   <div className="flex flex-col items-center">
-                    <div className={`h-10 w-10 rounded-full flex items-center justify-center border-2 ${isCompleted ? 'bg-white border-white text-black' : isCurrent ? 'bg-white/10 border-white text-white' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center border-2 ${isCompleted ? 'bg-[#22C55E] border-[#22C55E] text-black' : isCurrent ? 'bg-[#84CC16]/15 border-[#84CC16] text-[#84CC16]' : 'bg-[#0b0b0b] border-white/15 text-neutral-500'}`}>
                       {isCompleted ? <CheckCircle className="h-6 w-6" /> : statusIcons[status as OrderStatus]}
                     </div>
                     {!isCompleted && index < orderStatusFlow.length - 1 && <div className="w-0.5 h-20 bg-white/15 mt-1" />}
                   </div>
                   <div className="flex-1 pt-1">
-                    <p className={`font-medium ${isCompleted ? 'text-white' : isCurrent ? 'text-white' : 'text-neutral-400'}`}>
+                    <p className={`font-medium ${isCompleted ? 'text-[#22C55E]' : isCurrent ? 'text-[#84CC16]' : 'text-neutral-400'}`}>
                       {statusLabels[status as OrderStatus]}
                     </p>
                     <p className="text-sm text-neutral-400">{statusDescriptions[status as OrderStatus]}</p>
                     {isCompleted && (
-                      <p className="text-xs text-white font-medium mt-1">Completed</p>
+                      <p className="text-xs text-[#22C55E] font-medium mt-1">Completed</p>
                     )}
                     {isCurrent && (
-                      <p className="text-xs text-white font-medium mt-1">Current status</p>
+                      <p className="text-xs text-[#84CC16] font-medium mt-1">Current status</p>
                     )}
                   </div>
                 </div>
@@ -431,7 +431,7 @@ export default function OrderDetailPage() {
         <Button variant="outline" asChild>
           <Link href="/orders">Back to Orders</Link>
         </Button>
-        <Button variant="lime" asChild>
+        <Button variant="lime" asChild className="bg-gradient-to-r from-[#84CC16] to-[#22C55E] text-black hover:brightness-110 shadow-[0_0_18px_rgba(132,204,22,0.3)]">
           <Link href="/catalog">Continue Shopping</Link>
         </Button>
       </div>

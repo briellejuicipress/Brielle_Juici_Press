@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Trash2, Download } from 'lucide-react';
+import { Trash2, Download, Pencil, Plus, Lock } from 'lucide-react';
 import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
 import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
@@ -11,6 +11,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -29,7 +37,7 @@ const FLAVORS = [
   { name: 'Sweet Melon', tier: 'standard' },
 ] as const;
 
-const SIZES = [250, 350, 500] as const;
+const SIZES = [250, 350, 500, 4000] as const;
 const CHANNELS = ['Wholesale', 'Events', 'Direct', 'White-label'] as const;
 const EXPENSE_CATEGORIES = [
   'Produce & ingredients',
@@ -47,11 +55,13 @@ const PRICING: Record<string, Record<number, number[][]>> = {
     250: [[1, 49, 20], [50, 199, 18], [200, 500, 16], [501, Infinity, 13]],
     350: [[1, 49, 25], [50, 199, 23], [200, 500, 21], [501, Infinity, 18]],
     500: [[1, 49, 30], [50, 199, 28], [200, 500, 26], [501, Infinity, 25]],
+    4000: [[1, Infinity, 230]],
   },
   premium: {
     250: [[1, 49, 25], [50, Infinity, 20]],
     350: [[1, 49, 30], [50, Infinity, 25]],
     500: [[1, 49, 40], [50, Infinity, 35]],
+    4000: [[1, Infinity, 230]],
   },
 };
 
@@ -86,6 +96,15 @@ const TABS = [
 const inputClass =
   'w-full border border-white/15 px-3 py-2 text-base sm:text-sm focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 bg-[#0b0b0b] text-white';
 
+type LedgerEntryMetadata = {
+  flavor?: string | null;
+  size?: number | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  channel?: string | null;
+  buyer?: string | null;
+};
+
 type LedgerEntry = {
   id?: string;
   type?: string;
@@ -96,12 +115,14 @@ type LedgerEntry = {
   reference?: string;
   occurredAt?: string;
   date?: string;
-  flavor?: string;
-  size?: number;
-  quantity?: number;
-  unitPrice?: number;
-  channel?: string;
-  buyer?: string;
+  source?: string;
+  flavor?: string | null;
+  size?: number | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  channel?: string | null;
+  buyer?: string | null;
+  metadata?: LedgerEntryMetadata | null;
 };
 
 type LedgerResponse = {
@@ -141,6 +162,8 @@ interface SaleEntry {
   total: number;
   channel: string;
   buyer: string;
+  description: string;
+  source: 'manual' | 'payment';
 }
 
 interface ExpenseEntry {
@@ -149,6 +172,7 @@ interface ExpenseEntry {
   category: string;
   description: string;
   amount: number;
+  source: 'manual' | 'payment';
 }
 
 interface TrendPoint {
@@ -156,6 +180,23 @@ interface TrendPoint {
   revenue: number;
   expenses: number;
   label: string;
+}
+
+interface SaleFormState {
+  date: string;
+  flavor: string;
+  size: number;
+  quantity: string;
+  unitPrice: string;
+  channel: string;
+  buyer: string;
+}
+
+interface ExpenseFormState {
+  date: string;
+  category: string;
+  description: string;
+  amount: string;
 }
 
 function toNumber(value: unknown): number {
@@ -182,8 +223,27 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function toDateInputValue(iso: string): string {
+  if (!iso) return todayISO();
+  return iso.slice(0, 10);
+}
+
+function toUtcOccurredAt(dateValue: string): string {
+  const clean = dateValue.trim().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    return `${clean}T12:00:00.000Z`;
+  }
+  return new Date().toISOString();
+}
+
 function formatDateShort(iso: string) {
   return iso ? formatDate(iso) : '—';
+}
+
+function formatSizeLabel(size: number) {
+  if (!size || size <= 0) return '—';
+  if (size === 4000) return '4L';
+  return `${size}ml`;
 }
 
 function getRangeStart(rangeKey: string): Date | null {
@@ -255,16 +315,38 @@ function buildBreakdown<T>(items: T[], keyFn: (item: T) => string, valueFn: (ite
 
 function toSaleEntry(entry: LedgerEntry): SaleEntry {
   const date = String(entry.occurredAt ?? entry.date ?? '');
+  const meta = entry.metadata ?? {};
+  const description = String(entry.description ?? '');
+  const reference = String(entry.reference ?? '').trim();
+  const parsedDescMatch = description.match(/^(\d+)\s*ml\s+(.+)$/i);
+  const size = toNumber(entry.size ?? meta.size ?? (parsedDescMatch ? parsedDescMatch[1] : 0));
+  const quantity = toNumber(entry.quantity ?? meta.quantity);
+  const total = toNumber(entry.amount ?? entry.total);
+  const rawUnitPrice = toNumber(entry.unitPrice ?? meta.unitPrice);
+  const unitPrice = rawUnitPrice > 0 ? rawUnitPrice : quantity > 0 && total > 0 ? Number((total / quantity).toFixed(2)) : 0;
+
+  const explicitFlavor = String(entry.flavor ?? meta.flavor ?? '').trim();
+  const flavor = explicitFlavor || (parsedDescMatch ? parsedDescMatch[2].trim() : '') || String(entry.category ?? 'Uncategorised');
+
+  const isKnownChannel = (CHANNELS as readonly string[]).includes(reference);
+  const explicitChannel = String(entry.channel ?? meta.channel ?? '').trim();
+  const channel = explicitChannel || (isKnownChannel ? reference : entry.source === 'payment' ? 'Online Store' : 'Direct');
+
+  const explicitBuyer = String(entry.buyer ?? meta.buyer ?? '').trim();
+  const buyer = explicitBuyer || (!isKnownChannel && reference ? reference : '');
+
   return {
-    id: String(entry.id ?? entry.reference ?? ''),
+    id: String(entry.id ?? reference),
     date,
-    flavor: String(entry.flavor ?? entry.category ?? 'Uncategorised'),
-    size: toNumber(entry.size),
-    quantity: toNumber(entry.quantity),
-    unitPrice: toNumber(entry.unitPrice),
-    total: toNumber(entry.amount ?? entry.total),
-    channel: String(entry.channel ?? entry.reference ?? '—'),
-    buyer: String(entry.buyer ?? entry.description ?? ''),
+    flavor,
+    size,
+    quantity,
+    unitPrice,
+    total,
+    channel,
+    buyer,
+    description,
+    source: entry.source === 'payment' ? 'payment' : 'manual',
   };
 }
 
@@ -275,6 +357,28 @@ function toExpenseEntry(entry: LedgerEntry): ExpenseEntry {
     category: String(entry.category ?? '—'),
     description: String(entry.description ?? ''),
     amount: toNumber(entry.amount ?? entry.total),
+    source: entry.source === 'payment' ? 'payment' : 'manual',
+  };
+}
+
+function defaultSaleForm(): SaleFormState {
+  return {
+    date: todayISO(),
+    flavor: FLAVORS[0].name,
+    size: 250,
+    quantity: '1',
+    unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
+    channel: CHANNELS[0],
+    buyer: '',
+  };
+}
+
+function defaultExpenseForm(): ExpenseFormState {
+  return {
+    date: todayISO(),
+    category: EXPENSE_CATEGORIES[0],
+    description: '',
+    amount: '',
   };
 }
 
@@ -327,40 +431,27 @@ export default function AdminLedgerPage() {
   const [activeTab, setActiveTab] = React.useState('overview');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [mutationError, setMutationError] = React.useState<string | null>(null);
+  const [modalError, setModalError] = React.useState<string | null>(null);
   const [savingEntry, setSavingEntry] = React.useState(false);
-  const [clearingAll, setClearingAll] = React.useState(false);
-  const [confirmClearOpen, setConfirmClearOpen] = React.useState(false);
+  const [deletingEntries, setDeletingEntries] = React.useState(false);
+
+  const [saleDialogOpen, setSaleDialogOpen] = React.useState(false);
+  const [editingSaleId, setEditingSaleId] = React.useState<string | null>(null);
+  const [saleForm, setSaleForm] = React.useState<SaleFormState>(defaultSaleForm);
+
+  const [expenseDialogOpen, setExpenseDialogOpen] = React.useState(false);
+  const [editingExpenseId, setEditingExpenseId] = React.useState<string | null>(null);
+  const [expenseForm, setExpenseForm] = React.useState<ExpenseFormState>(defaultExpenseForm);
+
+  const [selectedSaleIds, setSelectedSaleIds] = React.useState<Record<string, boolean>>({});
+  const [selectedExpenseIds, setSelectedExpenseIds] = React.useState<Record<string, boolean>>({});
+  const [confirmDelete, setConfirmDelete] = React.useState<{
+    ids: string[];
+    scope: 'sales' | 'expenses';
+    summary: string;
+  } | null>(null);
+
   const { promptReauth, dialogProps: reauthDialogProps } = useAdminReauth();
-
-  const [saleForm, setSaleForm] = React.useState<{
-    date: string;
-    flavor: string;
-    size: number;
-    quantity: number;
-    unitPrice: string;
-    channel: string;
-    buyer: string;
-  }>({
-    date: todayISO(),
-    flavor: FLAVORS[0].name,
-    size: 250,
-    quantity: 1,
-    unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
-    channel: CHANNELS[0],
-    buyer: '',
-  });
-
-  const [expenseForm, setExpenseForm] = React.useState<{
-    date: string;
-    category: string;
-    description: string;
-    amount: string;
-  }>({
-    date: todayISO(),
-    category: EXPENSE_CATEGORIES[0],
-    description: '',
-    amount: '',
-  });
 
   const {
     data,
@@ -369,15 +460,24 @@ export default function AdminLedgerPage() {
     refresh,
   } = useAnalyticsData<LedgerResponse>(`/api/admin/analytics/ledger?${buildLedgerQuery(dateRange)}`, [dateRange]);
 
-  const entries = data?.entries ?? data?.items ?? [];
+  const entries = React.useMemo(() => data?.entries ?? data?.items ?? [], [data]);
   const kpis: NonNullable<LedgerResponse['kpis']> = data?.kpis ?? {};
 
-  const sales = entries
-    .filter((entry) => ['sale', 'sales', 'income', 'revenue'].includes(String(entry.type ?? '').toLowerCase()))
-    .map(toSaleEntry);
-  const expenses = entries
-    .filter((entry) => ['expense', 'expenses', 'cost', 'outflow'].includes(String(entry.type ?? '').toLowerCase()))
-    .map(toExpenseEntry);
+  const sales = React.useMemo(
+    () =>
+      entries
+        .filter((entry) => ['sale', 'sales', 'income', 'revenue'].includes(String(entry.type ?? '').toLowerCase()))
+        .map(toSaleEntry),
+    [entries]
+  );
+
+  const expenses = React.useMemo(
+    () =>
+      entries
+        .filter((entry) => ['expense', 'expenses', 'cost', 'outflow'].includes(String(entry.type ?? '').toLowerCase()))
+        .map(toExpenseEntry),
+    [entries]
+  );
 
   const rangeStart = getRangeStart(dateRange);
   const rangeStartStr = rangeStart ? rangeStart.toISOString().slice(0, 10) : null;
@@ -385,12 +485,42 @@ export default function AdminLedgerPage() {
   const filteredExpenses = rangeStartStr ? expenses.filter((e) => e.date.slice(0, 10) >= rangeStartStr) : expenses;
 
   const q = searchQuery.trim().toLowerCase();
-  const sortedSales = [...sales]
-    .filter((s) => !q || `${s.flavor} ${s.channel} ${s.buyer} ${s.date}`.toLowerCase().includes(q))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const sortedExpenses = [...expenses]
-    .filter((e) => !q || `${e.category} ${e.description} ${e.date}`.toLowerCase().includes(q))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const sortedSales = React.useMemo(
+    () =>
+      [...sales]
+        .filter((s) => !q || `${s.flavor} ${s.size} ${s.channel} ${s.buyer} ${s.quantity} ${s.date}`.toLowerCase().includes(q))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [sales, q]
+  );
+
+  const sortedExpenses = React.useMemo(
+    () =>
+      [...expenses]
+        .filter((e) => !q || `${e.category} ${e.description} ${e.date}`.toLowerCase().includes(q))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [expenses, q]
+  );
+
+  const manualVisibleSales = React.useMemo(
+    () => sortedSales.filter((s) => s.source === 'manual' && Boolean(s.id)),
+    [sortedSales]
+  );
+  const manualVisibleExpenses = React.useMemo(
+    () => sortedExpenses.filter((ex) => ex.source === 'manual' && Boolean(ex.id)),
+    [sortedExpenses]
+  );
+
+  const activeSelectedSaleIds = manualVisibleSales
+    .filter((s) => selectedSaleIds[s.id])
+    .map((s) => s.id);
+  const activeSelectedExpenseIds = manualVisibleExpenses
+    .filter((ex) => selectedExpenseIds[ex.id])
+    .map((ex) => ex.id);
+
+  const allManualSalesSelected =
+    manualVisibleSales.length > 0 && manualVisibleSales.every((s) => Boolean(selectedSaleIds[s.id]));
+  const allManualExpensesSelected =
+    manualVisibleExpenses.length > 0 && manualVisibleExpenses.every((ex) => Boolean(selectedExpenseIds[ex.id]));
 
   const derivedRevenue = filteredSales.reduce((sum, s) => sum + toNumber(s.total), 0);
   const derivedExpenses = filteredExpenses.reduce((sum, e) => sum + toNumber(e.amount), 0);
@@ -425,170 +555,325 @@ export default function AdminLedgerPage() {
   const hasAnyData = entries.length > 0;
   const error = mutationError ?? fetchError;
 
-  async function postLedger(
+  const saleFlavorOptions = React.useMemo(() => {
+    const names: string[] = FLAVORS.map((f) => f.name);
+    if (saleForm.flavor && !names.includes(saleForm.flavor)) {
+      names.push(saleForm.flavor);
+    }
+    return names;
+  }, [saleForm.flavor]);
+
+  const saleSizeOptions = React.useMemo(() => {
+    const values: number[] = [...SIZES];
+    if (saleForm.size > 0 && !values.includes(saleForm.size)) {
+      values.push(saleForm.size);
+      values.sort((a, b) => a - b);
+    }
+    return values;
+  }, [saleForm.size]);
+
+  const expenseCategoryOptions = React.useMemo(() => {
+    const cats: string[] = [...EXPENSE_CATEGORIES];
+    if (expenseForm.category && !cats.includes(expenseForm.category)) {
+      cats.push(expenseForm.category);
+    }
+    return cats;
+  }, [expenseForm.category]);
+
+  async function saveLedger(
+    method: 'POST' | 'PATCH',
     payload: {
+      id?: string;
       type: string;
       category: string;
       description: string;
       amount: number;
       reference?: string;
-      occurredAt?: string;
+      occurredAt: string;
+      metadata?: LedgerEntryMetadata;
     },
     onSuccess?: () => void
   ): Promise<boolean> {
     setMutationError(null);
+    setModalError(null);
     setSavingEntry(true);
     try {
       const response = await fetch('/api/admin/ledger', {
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
-      if (isReauthRequiredResponse(response.status, data)) {
-        promptReauth('save a financial ledger entry', () => postLedger(payload, onSuccess));
+      const resData = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (isReauthRequiredResponse(response.status, resData)) {
+        promptReauth(
+          method === 'PATCH' ? 'update a financial ledger entry' : 'save a financial ledger entry',
+          () => saveLedger(method, payload, onSuccess)
+        );
         return false;
       }
-      if (!response.ok) throw new Error(data.error || 'Unable to save ledger entry');
+      if (!response.ok) throw new Error(resData.error || 'Unable to save ledger entry');
       onSuccess?.();
       refresh();
       return true;
     } catch (err) {
-      setMutationError(err instanceof Error ? err.message : 'We could not save this entry. Please try again.');
+      const message = err instanceof Error ? err.message : 'We could not save this entry. Please try again.';
+      setModalError(message);
+      setMutationError(message);
       return false;
     } finally {
       setSavingEntry(false);
     }
   }
 
-  function updateSaleField(field: string, value: string | number) {
+  function openAddSaleDialog() {
+    setEditingSaleId(null);
+    setModalError(null);
+    setSaleForm(defaultSaleForm());
+    setSaleDialogOpen(true);
+  }
+
+  function openEditSaleDialog(sale: SaleEntry) {
+    if (sale.source !== 'manual') return;
+    const qty = sale.quantity > 0 ? sale.quantity : 1;
+    const unitPrice =
+      sale.unitPrice > 0
+        ? sale.unitPrice
+        : sale.total > 0
+          ? Number((sale.total / qty).toFixed(2))
+          : getSuggestedPrice(sale.flavor, sale.size || 250, qty);
+    setEditingSaleId(sale.id);
+    setModalError(null);
+    setSaleForm({
+      date: toDateInputValue(sale.date),
+      flavor: sale.flavor || FLAVORS[0].name,
+      size: sale.size > 0 ? sale.size : 250,
+      quantity: String(qty),
+      unitPrice: String(unitPrice > 0 ? unitPrice : ''),
+      channel: sale.channel && (CHANNELS as readonly string[]).includes(sale.channel) ? sale.channel : CHANNELS[0],
+      buyer: sale.buyer || '',
+    });
+    setSaleDialogOpen(true);
+  }
+
+  function openAddExpenseDialog() {
+    setEditingExpenseId(null);
+    setModalError(null);
+    setExpenseForm(defaultExpenseForm());
+    setExpenseDialogOpen(true);
+  }
+
+  function openEditExpenseDialog(expense: ExpenseEntry) {
+    if (expense.source !== 'manual') return;
+    setEditingExpenseId(expense.id);
+    setModalError(null);
+    setExpenseForm({
+      date: toDateInputValue(expense.date),
+      category: expense.category || EXPENSE_CATEGORIES[0],
+      description: expense.description || '',
+      amount: expense.amount > 0 ? String(expense.amount) : '',
+    });
+    setExpenseDialogOpen(true);
+  }
+
+  function updateSaleField(field: keyof SaleFormState, value: string | number) {
+    setModalError(null);
     setSaleForm((prev) => {
-      const next = { ...prev } as Record<string, string | number>;
-      next[field] = value;
+      const next: SaleFormState = { ...prev, [field]: value } as SaleFormState;
       if (field === 'flavor' || field === 'size' || field === 'quantity') {
-        const suggested = getSuggestedPrice(String(next.flavor), Number(next.size), Number(next.quantity));
+        const parsedQty = Math.max(1, Math.floor(Number(next.quantity) || 1));
+        const suggested = getSuggestedPrice(next.flavor, Number(next.size), parsedQty);
         if (suggested > 0) next.unitPrice = String(suggested);
       }
-      return next as typeof saleForm;
+      return next;
     });
   }
 
-  async function handleAddSale(e: React.FormEvent) {
+  async function handleSaveSale(e: React.FormEvent) {
     e.preventDefault();
-    const qty = Number(saleForm.quantity) || 0;
-    const price = Number(saleForm.unitPrice) || 0;
-    if (qty <= 0 || price <= 0) {
-      setMutationError('Quantity and unit price must be greater than 0.');
+    const qtyRaw = Number(saleForm.quantity);
+    const priceRaw = Number(saleForm.unitPrice);
+    const buyer = saleForm.buyer.trim();
+
+    if (!saleForm.date) {
+      setModalError('Sale date is required.');
       return;
     }
-    const total = qty * price;
-    await postLedger(
+    if (!Number.isInteger(qtyRaw) || qtyRaw < 1) {
+      setModalError('Quantity must be a whole number of at least 1.');
+      return;
+    }
+    if (!Number.isFinite(priceRaw) || priceRaw <= 0) {
+      setModalError('Unit price must be greater than 0.');
+      return;
+    }
+    if (!buyer) {
+      setModalError('Buyer / client name is required.');
+      return;
+    }
+
+    const total = Number((qtyRaw * priceRaw).toFixed(2));
+    const size = Number(saleForm.size) || 250;
+    const isEdit = Boolean(editingSaleId);
+
+    await saveLedger(
+      isEdit ? 'PATCH' : 'POST',
       {
+        ...(isEdit ? { id: editingSaleId ?? undefined } : {}),
         type: 'sale',
         category: saleForm.flavor,
-        description: `${saleForm.size} ml ${saleForm.flavor}`,
+        description: `${size === 4000 ? '4L' : `${size} ml`} ${saleForm.flavor} × ${qtyRaw} (${buyer})`,
         amount: total,
-        reference: saleForm.buyer.trim() || saleForm.channel,
-        occurredAt: saleForm.date,
+        reference: buyer,
+        occurredAt: toUtcOccurredAt(saleForm.date),
+        metadata: {
+          flavor: saleForm.flavor,
+          size,
+          quantity: qtyRaw,
+          unitPrice: priceRaw,
+          channel: saleForm.channel,
+          buyer,
+        },
       },
       () => {
-        setSaleForm({
-          date: todayISO(),
-          flavor: FLAVORS[0].name,
-          size: 250,
-          quantity: 1,
-          unitPrice: String(getSuggestedPrice(FLAVORS[0].name, 250, 1)),
-          channel: CHANNELS[0],
-          buyer: '',
-        });
+        setSaleDialogOpen(false);
+        setEditingSaleId(null);
+        setSaleForm(defaultSaleForm());
       }
     );
   }
 
-  async function handleAddExpense(e: React.FormEvent) {
+  async function handleSaveExpense(e: React.FormEvent) {
     e.preventDefault();
-    const amount = Number(expenseForm.amount) || 0;
-    if (amount <= 0) {
-      setMutationError('Expense amount must be greater than 0.');
+    const amount = Number(expenseForm.amount);
+    const description = expenseForm.description.trim();
+
+    if (!expenseForm.date) {
+      setModalError('Expense date is required.');
       return;
     }
-    await postLedger(
+    if (!description) {
+      setModalError('Expense description is required.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setModalError('Expense amount must be greater than 0.');
+      return;
+    }
+
+    const isEdit = Boolean(editingExpenseId);
+
+    await saveLedger(
+      isEdit ? 'PATCH' : 'POST',
       {
+        ...(isEdit ? { id: editingExpenseId ?? undefined } : {}),
         type: 'expense',
         category: expenseForm.category,
-        description: expenseForm.description.trim() || expenseForm.category,
-        amount,
-        occurredAt: expenseForm.date,
+        description,
+        amount: Number(amount.toFixed(2)),
+        occurredAt: toUtcOccurredAt(expenseForm.date),
       },
       () => {
-        setExpenseForm({ date: todayISO(), category: EXPENSE_CATEGORIES[0], description: '', amount: '' });
+        setExpenseDialogOpen(false);
+        setEditingExpenseId(null);
+        setExpenseForm(defaultExpenseForm());
       }
     );
   }
 
-  async function deleteById(
-    id: string,
-    promptIfNeeded = true
-  ): Promise<'deleted' | 'protected' | 'rate_limited' | 'reauth' | 'error'> {
-    if (!id) return 'error';
+  async function executeDeleteIds(ids: string[], scope: 'sales' | 'expenses') {
+    if (ids.length === 0) return;
     setMutationError(null);
+    setDeletingEntries(true);
     try {
-      const response = await fetch(`/api/admin/ledger?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
-      if (isReauthRequiredResponse(response.status, data)) {
-        if (promptIfNeeded) {
-          promptReauth('delete a manual ledger entry', () => deleteById(id, true));
-        }
-        return 'reauth';
+      const response =
+        ids.length === 1
+          ? await fetch(`/api/admin/ledger?id=${encodeURIComponent(ids[0])}`, { method: 'DELETE' })
+          : await fetch('/api/admin/ledger', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids }),
+            });
+      const resData = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (isReauthRequiredResponse(response.status, resData)) {
+        promptReauth('delete selected manual ledger entries', () => executeDeleteIds(ids, scope));
+        return;
       }
       if (response.status === 429) {
         setMutationError('Rate limit reached while deleting entries. Wait a minute and try again.');
-        return 'rate_limited';
+        return;
       }
       if (response.status === 409) {
-        setMutationError(data.error || 'Automatic order/payment ledger entries cannot be deleted.');
-        return 'protected';
+        setMutationError(resData.error || 'Automatic order/payment ledger entries cannot be deleted.');
+        return;
       }
-      if (!response.ok) throw new Error(data.error || 'Unable to delete ledger entry');
+      if (!response.ok) throw new Error(resData.error || 'Unable to delete ledger entries');
+
+      if (scope === 'sales') {
+        setSelectedSaleIds((prev) => {
+          const next = { ...prev };
+          for (const id of ids) delete next[id];
+          return next;
+        });
+      } else {
+        setSelectedExpenseIds((prev) => {
+          const next = { ...prev };
+          for (const id of ids) delete next[id];
+          return next;
+        });
+      }
       refresh();
-      return 'deleted';
     } catch (err) {
-      setMutationError(err instanceof Error ? err.message : 'We could not delete this entry. Please try again.');
-      return 'error';
-    }
-  }
-
-  async function executeClearAll(candidates: typeof entries) {
-    setClearingAll(true);
-    try {
-      for (const entry of candidates) {
-        const outcome = await deleteById(String(entry.id ?? ''), false);
-        if (outcome === 'reauth') {
-          promptReauth('delete manual ledger entries', () => executeClearAll(candidates));
-          break;
-        }
-        if (outcome === 'rate_limited' || outcome === 'error') break;
-      }
+      setMutationError(err instanceof Error ? err.message : 'We could not delete the selected entries. Please try again.');
     } finally {
-      setClearingAll(false);
+      setDeletingEntries(false);
     }
   }
 
-  function handleClearAll() {
-    const manualCandidates = entries.filter((entry) => Boolean(entry.id));
-    if (manualCandidates.length === 0) return;
-    if (manualCandidates.length > 20) {
-      setMutationError('Bulk clear is limited to 20 entries per minute to protect financial audit limits.');
+  function toggleAllManualSales() {
+    if (allManualSalesSelected) {
+      setSelectedSaleIds({});
       return;
     }
-    setConfirmClearOpen(true);
+    const next: Record<string, boolean> = {};
+    for (const s of manualVisibleSales) next[s.id] = true;
+    setSelectedSaleIds(next);
+  }
+
+  function toggleAllManualExpenses() {
+    if (allManualExpensesSelected) {
+      setSelectedExpenseIds({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const ex of manualVisibleExpenses) next[ex.id] = true;
+    setSelectedExpenseIds(next);
   }
 
   function exportLedgerCsv() {
-    const header = ['Type', 'Date', 'Category', 'Description', 'Reference', 'Amount (GHS)'];
+    const header = ['Type', 'Source', 'Date', 'Sale / Category', 'Size', 'Qty', 'Channel', 'Buyer / Description', 'Amount (GHS)'];
     const rows = [
-      ...sortedSales.map((s) => ['Sale', s.date.slice(0, 10), s.flavor, `${s.size}ml`, s.channel, s.total.toFixed(2)]),
-      ...sortedExpenses.map((e) => ['Expense', e.date.slice(0, 10), e.category, e.description, '', e.amount.toFixed(2)]),
+      ...sortedSales.map((s) => [
+        'Sale',
+        s.source,
+        s.date.slice(0, 10),
+        s.flavor,
+        formatSizeLabel(s.size),
+        s.quantity > 0 ? String(s.quantity) : '',
+        s.channel,
+        s.buyer,
+        s.total.toFixed(2),
+      ]),
+      ...sortedExpenses.map((e) => [
+        'Expense',
+        e.source,
+        e.date.slice(0, 10),
+        e.category,
+        '',
+        '',
+        '',
+        e.description,
+        e.amount.toFixed(2),
+      ]),
     ];
     const csv = [header, ...rows]
       .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
@@ -603,7 +888,7 @@ export default function AdminLedgerPage() {
 
   if (loading) {
     return (
-      <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
+      <AdminPageShell placeholder="Search sales, buyers, or expenses..." onSearch={setSearchQuery}>
         <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-2">
@@ -624,7 +909,7 @@ export default function AdminLedgerPage() {
   }
 
   return (
-    <AdminPageShell placeholder="Search sales or expenses..." onSearch={setSearchQuery}>
+    <AdminPageShell placeholder="Search sales, buyers, or expenses..." onSearch={setSearchQuery}>
       <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide bg-[#050508] text-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -632,6 +917,18 @@ export default function AdminLedgerPage() {
           <p className="text-neutral-400 mt-1">Sales and expenses ledger</p>
         </div>
         <div data-tour="admin-ledger-controls" className="flex flex-wrap items-center gap-2">
+          {activeTab === 'sales' && (
+            <Button type="button" variant="lime" size="sm" onClick={openAddSaleDialog}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add or Log Sale
+            </Button>
+          )}
+          {activeTab === 'expenses' && (
+            <Button type="button" variant="lime" size="sm" onClick={openAddExpenseDialog}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add or Log Expense
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={exportLedgerCsv}>
             <Download className="h-4 w-4 mr-2" />
             Export CSV
@@ -673,9 +970,21 @@ export default function AdminLedgerPage() {
       {activeTab === 'overview' &&
         (!hasAnyData ? (
           <Card>
-            <CardContent className="py-20 text-center">
-              <p className="text-3xl font-bold mb-2">No records yet</p>
-              <p className="text-neutral-500 text-sm">Log your first sale or expense to see your numbers here.</p>
+            <CardContent className="py-16 text-center space-y-4">
+              <div>
+                <p className="text-3xl font-bold mb-2">No records yet</p>
+                <p className="text-neutral-500 text-sm">Log your first sale or expense to see your numbers here.</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <Button type="button" variant="lime" size="sm" onClick={() => { setActiveTab('sales'); openAddSaleDialog(); }}>
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  Add or Log Sale
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => { setActiveTab('expenses'); openAddExpenseDialog(); }}>
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  Add or Log Expense
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -752,283 +1061,579 @@ export default function AdminLedgerPage() {
         ))}
 
       {activeTab === 'sales' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">Log a sale</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAddSale} className="space-y-4">
-                <Field label="Date">
-                  <Input type="date" value={saleForm.date} onChange={(e) => updateSaleField('date', e.target.value)} className={inputClass} required />
-                </Field>
-                <Field label="Flavor">
-                  <Select value={saleForm.flavor} onValueChange={(v) => updateSaleField('flavor', v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {FLAVORS.map((f) => (
-                        <SelectItem key={f.name} value={f.name}>
-                          {f.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label="Size">
-                  <Select value={String(saleForm.size)} onValueChange={(v) => updateSaleField('size', Number(v))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {SIZES.map((s) => (
-                        <SelectItem key={s} value={String(s)}>
-                          {s} ml
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Quantity">
-                    <Input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={saleForm.quantity}
-                      onChange={(e) => updateSaleField('quantity', e.target.value)}
-                      className={inputClass}
-                      required
-                    />
-                  </Field>
-                  <Field label="Unit price (GH¢)">
-                    <Input
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      value={saleForm.unitPrice}
-                      onChange={(e) => setSaleForm((f) => ({ ...f, unitPrice: e.target.value }))}
-                      className={inputClass}
-                      required
-                    />
-                  </Field>
-                </div>
-                <p className="text-xs text-neutral-400 -mt-2">
-                  Catalog price for this quantity:{' '}
-                  {formatCurrency(getSuggestedPrice(saleForm.flavor, Number(saleForm.size), Number(saleForm.quantity)) || 0)}
-                </p>
-                <Field label="Channel">
-                  <Select value={saleForm.channel} onValueChange={(v) => updateSaleField('channel', v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {CHANNELS.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label="Buyer / client (optional)">
-                  <Input
-                    type="text"
-                    placeholder="e.g. Max Mart Accra"
-                    value={saleForm.buyer}
-                    onChange={(e) => setSaleForm((f) => ({ ...f, buyer: e.target.value }))}
-                    className={inputClass}
-                  />
-                </Field>
-                <div className="flex items-baseline justify-between pt-3 border-t border-white/8">
-                  <span className="text-sm text-neutral-500">Total</span>
-                  <span className="text-xl font-bold tabular-nums">
-                    {formatCurrency((Number(saleForm.quantity) || 0) * (Number(saleForm.unitPrice) || 0))}
-                  </span>
-                </div>
-                <Button type="submit" variant="lime" className="w-full" disabled={savingEntry}>
-                  {savingEntry ? 'Saving...' : 'Add sale'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-lg font-semibold">
                 All sales <span className="text-neutral-400 text-base">({sortedSales.length})</span>
               </h2>
-              <Badge variant="lime" className="font-mono">{formatCurrency(totalRevenue)}</Badge>
+              {activeSelectedSaleIds.length > 0 && (
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-xs">
+                  <span className="font-medium text-white">{activeSelectedSaleIds.length} selected</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSaleIds({})}
+                    className="text-neutral-400 hover:text-white underline"
+                  >
+                    Clear
+                  </button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={deletingEntries}
+                    onClick={() =>
+                      setConfirmDelete({
+                        ids: activeSelectedSaleIds,
+                        scope: 'sales',
+                        summary: `${activeSelectedSaleIds.length} selected manual sale ${activeSelectedSaleIds.length === 1 ? 'entry' : 'entries'}`,
+                      })
+                    }
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete selected
+                  </Button>
+                </div>
+              )}
             </div>
-            {sortedSales.length === 0 ? (
-              <EmptyState text="No sales logged yet. Add your first sale to start tracking revenue." />
-            ) : (
-              <Card>
-                <CardContent className="p-0 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-white text-left text-neutral-500">
-                        <th className="py-2 px-3 font-normal">Date</th>
-                        <th className="py-2 pr-3 font-normal">Flavor</th>
-                        <th className="py-2 pr-3 font-normal">Size</th>
-                        <th className="py-2 pr-3 font-normal">Channel</th>
-                        <th className="py-2 pr-3 font-normal">Buyer</th>
-                        <th className="py-2 pr-3 font-normal text-right">Qty</th>
-                        <th className="py-2 pr-3 font-normal text-right">Total</th>
-                        <th className="py-2"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedSales.map((s) => (
-                        <tr key={s.id} className="border-b border-white/5 hover:bg-white/5">
-                          <td className="py-2 px-3 whitespace-nowrap">{formatDateShort(s.date)}</td>
-                          <td className="py-2 pr-3">{s.flavor}</td>
-                          <td className="py-2 pr-3 whitespace-nowrap">{s.size ? `${s.size}ml` : '—'}</td>
-                          <td className="py-2 pr-3">{s.channel}</td>
-                          <td className="py-2 pr-3 text-neutral-500">{s.buyer || '—'}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{s.quantity || '—'}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums font-medium">{formatCurrency(s.total)}</td>
-                          <td className="py-2 text-right pr-3">
-                            <button onClick={() => deleteById(s.id)} aria-label="Delete sale" className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5 transition-colors">
-                              <Trash2 size={16} />
-                            </button>
+            <Badge variant="lime" className="font-mono">{formatCurrency(totalRevenue)}</Badge>
+          </div>
+
+          {sortedSales.length === 0 ? (
+            <EmptyState text='No sales logged yet. Click "Add or Log Sale" above to record your first sale.' />
+          ) : (
+            <Card>
+              <CardContent className="p-0 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-white/15 text-left text-neutral-400">
+                      <th className="py-3 pl-3 pr-2 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allManualSalesSelected}
+                          disabled={manualVisibleSales.length === 0}
+                          onChange={toggleAllManualSales}
+                          aria-label="Select all manual sales"
+                          className="rounded border-white/25 bg-white/5 accent-white disabled:opacity-40"
+                        />
+                      </th>
+                      <th className="py-3 pr-3 font-normal">Date</th>
+                      <th className="py-3 pr-3 font-normal">Sales</th>
+                      <th className="py-3 pr-3 font-normal">Size</th>
+                      <th className="py-3 pr-3 font-normal">Channel</th>
+                      <th className="py-3 pr-3 font-normal">Buyer</th>
+                      <th className="py-3 pr-3 font-normal text-right">Qty</th>
+                      <th className="py-3 pr-3 font-normal text-right">Total</th>
+                      <th className="py-3 pr-3 font-normal text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedSales.map((s) => {
+                      const isManual = s.source === 'manual' && Boolean(s.id);
+                      const isChecked = isManual && Boolean(selectedSaleIds[s.id]);
+                      return (
+                        <tr
+                          key={s.id}
+                          className={cn(
+                            'border-b border-white/5 transition-colors',
+                            isChecked ? 'bg-white/[0.06]' : 'hover:bg-white/5'
+                          )}
+                        >
+                          <td className="py-2.5 pl-3 pr-2">
+                            {isManual ? (
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() =>
+                                  setSelectedSaleIds((prev) => ({ ...prev, [s.id]: !prev[s.id] }))
+                                }
+                                aria-label={`Select sale ${s.flavor}${s.buyer ? ` for ${s.buyer}` : ''}`}
+                                className="rounded border-white/25 bg-white/5 accent-white"
+                              />
+                            ) : (
+                              <span title="Automatic online payment entries are protected" className="inline-flex items-center text-neutral-600">
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-neutral-200">{formatDateShort(s.date)}</td>
+                          <td className="py-2.5 pr-3 font-medium text-white">
+                            <span>{s.flavor}</span>
+                          </td>
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-neutral-300">{formatSizeLabel(s.size)}</td>
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-neutral-300">{s.channel || '—'}</td>
+                          <td className="py-2.5 pr-3 text-neutral-200">{s.buyer || '—'}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums text-white">
+                            {s.quantity > 0 ? formatNumber(s.quantity) : '—'}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums font-semibold text-white">
+                            {formatCurrency(s.total)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                            {isManual ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditSaleDialog(s)}
+                                  aria-label={`Edit sale ${s.flavor}${s.buyer ? ` for ${s.buyer}` : ''}`}
+                                  className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDelete({
+                                      ids: [s.id],
+                                      scope: 'sales',
+                                      summary: `${s.flavor}${s.buyer ? ` (${s.buyer})` : ''}`,
+                                    })
+                                  }
+                                  aria-label={`Delete sale ${s.flavor}${s.buyer ? ` for ${s.buyer}` : ''}`}
+                                  className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px]">Verified</Badge>
+                            )}
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
       {activeTab === 'expenses' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">Log an expense</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAddExpense} className="space-y-4">
-                <Field label="Date">
-                  <Input
-                    type="date"
-                    value={expenseForm.date}
-                    onChange={(e) => setExpenseForm((f) => ({ ...f, date: e.target.value }))}
-                    className={inputClass}
-                    required
-                  />
-                </Field>
-                <Field label="Category">
-                  <Select value={expenseForm.category} onValueChange={(v) => setExpenseForm((f) => ({ ...f, category: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {EXPENSE_CATEGORIES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label="Description (optional)">
-                  <Input
-                    type="text"
-                    placeholder="e.g. Pineapples, 40kg"
-                    value={expenseForm.description}
-                    onChange={(e) => setExpenseForm((f) => ({ ...f, description: e.target.value }))}
-                    className={inputClass}
-                  />
-                </Field>
-                <Field label="Amount (GH¢)">
-                  <Input
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    value={expenseForm.amount}
-                    onChange={(e) => setExpenseForm((f) => ({ ...f, amount: e.target.value }))}
-                    className={inputClass}
-                    required
-                  />
-                </Field>
-                <Button type="submit" variant="lime" className="w-full" disabled={savingEntry}>
-                  {savingEntry ? 'Saving...' : 'Add expense'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-lg font-semibold">
                 All expenses <span className="text-neutral-400 text-base">({sortedExpenses.length})</span>
               </h2>
-              <Badge variant="lime" className="font-mono">{formatCurrency(totalExpenses)}</Badge>
+              {activeSelectedExpenseIds.length > 0 && (
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-xs">
+                  <span className="font-medium text-white">{activeSelectedExpenseIds.length} selected</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExpenseIds({})}
+                    className="text-neutral-400 hover:text-white underline"
+                  >
+                    Clear
+                  </button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={deletingEntries}
+                    onClick={() =>
+                      setConfirmDelete({
+                        ids: activeSelectedExpenseIds,
+                        scope: 'expenses',
+                        summary: `${activeSelectedExpenseIds.length} selected manual expense ${activeSelectedExpenseIds.length === 1 ? 'entry' : 'entries'}`,
+                      })
+                    }
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete selected
+                  </Button>
+                </div>
+              )}
             </div>
-            {sortedExpenses.length === 0 ? (
-              <EmptyState text="No expenses logged yet. Add your first expense to start tracking costs." />
-            ) : (
-              <Card>
-                <CardContent className="p-0 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-white text-left text-neutral-500">
-                        <th className="py-2 px-3 font-normal">Date</th>
-                        <th className="py-2 pr-3 font-normal">Category</th>
-                        <th className="py-2 pr-3 font-normal">Description</th>
-                        <th className="py-2 pr-3 font-normal text-right">Amount</th>
-                        <th className="py-2"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedExpenses.map((ex) => (
-                        <tr key={ex.id} className="border-b border-white/5 hover:bg-white/5">
-                          <td className="py-2 px-3 whitespace-nowrap">{formatDateShort(ex.date)}</td>
-                          <td className="py-2 pr-3">{ex.category}</td>
-                          <td className="py-2 pr-3 text-neutral-500">{ex.description || '—'}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums font-medium">{formatCurrency(ex.amount)}</td>
-                          <td className="py-2 text-right pr-3">
-                            <button
-                              onClick={() => deleteById(ex.id)}
-                              aria-label="Delete expense"
-                              className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+            <Badge variant="lime" className="font-mono">{formatCurrency(totalExpenses)}</Badge>
+          </div>
+
+          {sortedExpenses.length === 0 ? (
+            <EmptyState text='No expenses logged yet. Click "Add or Log Expense" above to record your first expense.' />
+          ) : (
+            <Card>
+              <CardContent className="p-0 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-white/15 text-left text-neutral-400">
+                      <th className="py-3 pl-3 pr-2 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allManualExpensesSelected}
+                          disabled={manualVisibleExpenses.length === 0}
+                          onChange={toggleAllManualExpenses}
+                          aria-label="Select all manual expenses"
+                          className="rounded border-white/25 bg-white/5 accent-white disabled:opacity-40"
+                        />
+                      </th>
+                      <th className="py-3 pr-3 font-normal">Date</th>
+                      <th className="py-3 pr-3 font-normal">Category</th>
+                      <th className="py-3 pr-3 font-normal">Description</th>
+                      <th className="py-3 pr-3 font-normal text-right">Amount</th>
+                      <th className="py-3 pr-3 font-normal text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedExpenses.map((ex) => {
+                      const isManual = ex.source === 'manual' && Boolean(ex.id);
+                      const isChecked = isManual && Boolean(selectedExpenseIds[ex.id]);
+                      return (
+                        <tr
+                          key={ex.id}
+                          className={cn(
+                            'border-b border-white/5 transition-colors',
+                            isChecked ? 'bg-white/[0.06]' : 'hover:bg-white/5'
+                          )}
+                        >
+                          <td className="py-2.5 pl-3 pr-2">
+                            {isManual ? (
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() =>
+                                  setSelectedExpenseIds((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
+                                }
+                                aria-label={`Select expense ${ex.description || ex.category}`}
+                                className="rounded border-white/25 bg-white/5 accent-white"
+                              />
+                            ) : (
+                              <span title="System-synced entries are protected" className="inline-flex items-center text-neutral-600">
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-neutral-200">{formatDateShort(ex.date)}</td>
+                          <td className="py-2.5 pr-3 text-white font-medium">{ex.category}</td>
+                          <td className="py-2.5 pr-3 text-neutral-300">{ex.description || '—'}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums font-semibold text-white">{formatCurrency(ex.amount)}</td>
+                          <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                            {isManual ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditExpenseDialog(ex)}
+                                  aria-label={`Edit expense ${ex.description || ex.category}`}
+                                  className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDelete({
+                                      ids: [ex.id],
+                                      scope: 'expenses',
+                                      summary: `${ex.category}${ex.description ? ` — ${ex.description}` : ''}`,
+                                    })
+                                  }
+                                  aria-label={`Delete expense ${ex.description || ex.category}`}
+                                  className="cta-base cta-touch-square inline-flex items-center justify-center rounded-lg p-1.5 text-neutral-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px]">Verified</Badge>
+                            )}
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
-
-      <div className="flex items-center justify-center">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={clearingAll || entries.length === 0}
-          onClick={handleClearAll}
-          className="text-xs text-neutral-500 hover:text-white"
-        >
-          {clearingAll ? 'Clearing...' : 'Clear manual entries'}
-        </Button>
-      </div>
       </main>
-      <AdminConfirmDialog
-        open={confirmClearOpen}
+
+      <Dialog
+        open={saleDialogOpen}
         onOpenChange={(open) => {
-          if (!open && !clearingAll) setConfirmClearOpen(false);
+          if (!savingEntry) {
+            setSaleDialogOpen(open);
+            if (!open) {
+              setEditingSaleId(null);
+              setModalError(null);
+            }
+          }
         }}
-        title="Clear manual ledger entries?"
-        description="Deletes manual sales and expense entries in this view. Automatic verified order payments remain protected."
-        confirmLabel="Clear Manual Entries"
-        busy={clearingAll}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingSaleId ? 'Edit manual sale' : 'Add or Log Sale'}</DialogTitle>
+            <DialogDescription>
+              {editingSaleId
+                ? 'Update flavor, quantity, buyer, or channel details for this manual sale.'
+                : 'Log a direct, event, wholesale, or white-label juice sale into the financial ledger.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveSale} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Date">
+                <Input
+                  type="date"
+                  value={saleForm.date}
+                  onChange={(e) => updateSaleField('date', e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Channel">
+                <Select value={saleForm.channel} onValueChange={(v) => updateSaleField('channel', v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CHANNELS.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Flavor / Sale item">
+                <Select value={saleForm.flavor} onValueChange={(v) => updateSaleField('flavor', v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {saleFlavorOptions.map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Bottle size">
+                <Select value={String(saleForm.size)} onValueChange={(v) => updateSaleField('size', Number(v))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {saleSizeOptions.map((s) => (
+                      <SelectItem key={s} value={String(s)}>
+                        {s === 4000 ? '4L (4000 ml)' : `${s} ml`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Qty (bottles)">
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={saleForm.quantity}
+                  onChange={(e) => updateSaleField('quantity', e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Unit price (GH¢)">
+                <Input
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  value={saleForm.unitPrice}
+                  onChange={(e) => {
+                    setModalError(null);
+                    setSaleForm((f) => ({ ...f, unitPrice: e.target.value }));
+                  }}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+            </div>
+
+            <p className="text-xs text-neutral-400 -mt-2">
+              Catalog price for this quantity:{' '}
+              {formatCurrency(
+                getSuggestedPrice(saleForm.flavor, Number(saleForm.size), Math.max(1, Math.floor(Number(saleForm.quantity) || 1))) || 0
+              )}
+            </p>
+
+            <Field label="Buyer / Client">
+              <Input
+                type="text"
+                placeholder="e.g. Max Mart Accra"
+                value={saleForm.buyer}
+                onChange={(e) => {
+                  setModalError(null);
+                  setSaleForm((f) => ({ ...f, buyer: e.target.value }));
+                }}
+                className={inputClass}
+                required
+              />
+            </Field>
+
+            <div className="flex items-baseline justify-between pt-3 border-t border-white/8">
+              <span className="text-sm text-neutral-400">Calculated Total</span>
+              <span className="text-xl font-bold tabular-nums text-white">
+                {formatCurrency((Math.max(0, Number(saleForm.quantity) || 0)) * (Math.max(0, Number(saleForm.unitPrice) || 0)))}
+              </span>
+            </div>
+
+            {modalError && (
+              <p role="alert" className="rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                {modalError}
+              </p>
+            )}
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSaleDialogOpen(false)}
+                disabled={savingEntry}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="lime" disabled={savingEntry}>
+                {savingEntry ? 'Saving...' : editingSaleId ? 'Save changes' : 'Add sale'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={expenseDialogOpen}
+        onOpenChange={(open) => {
+          if (!savingEntry) {
+            setExpenseDialogOpen(open);
+            if (!open) {
+              setEditingExpenseId(null);
+              setModalError(null);
+            }
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingExpenseId ? 'Edit manual expense' : 'Add or Log Expense'}</DialogTitle>
+            <DialogDescription>
+              {editingExpenseId
+                ? 'Update category, description, date, or amount for this manual expense.'
+                : 'Record operating expenses such as produce, bottles, transport, or labour.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveExpense} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Date">
+                <Input
+                  type="date"
+                  value={expenseForm.date}
+                  onChange={(e) => {
+                    setModalError(null);
+                    setExpenseForm((f) => ({ ...f, date: e.target.value }));
+                  }}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Category">
+                <Select
+                  value={expenseForm.category}
+                  onValueChange={(v) => {
+                    setModalError(null);
+                    setExpenseForm((f) => ({ ...f, category: v }));
+                  }}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {expenseCategoryOptions.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+
+            <Field label="Description">
+              <Input
+                type="text"
+                placeholder="e.g. Pineapples, 40kg"
+                value={expenseForm.description}
+                onChange={(e) => {
+                  setModalError(null);
+                  setExpenseForm((f) => ({ ...f, description: e.target.value }));
+                }}
+                className={inputClass}
+                required
+              />
+            </Field>
+
+            <Field label="Amount (GH¢)">
+              <Input
+                type="number"
+                min={0.01}
+                step={0.01}
+                value={expenseForm.amount}
+                onChange={(e) => {
+                  setModalError(null);
+                  setExpenseForm((f) => ({ ...f, amount: e.target.value }));
+                }}
+                className={inputClass}
+                required
+              />
+            </Field>
+
+            {modalError && (
+              <p role="alert" className="rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                {modalError}
+              </p>
+            )}
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setExpenseDialogOpen(false)}
+                disabled={savingEntry}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="lime" disabled={savingEntry}>
+                {savingEntry ? 'Saving...' : editingExpenseId ? 'Save changes' : 'Add expense'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminConfirmDialog
+        open={confirmDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingEntries) setConfirmDelete(null);
+        }}
+        title={
+          confirmDelete && confirmDelete.ids.length > 1
+            ? `Delete ${confirmDelete.ids.length} selected entries?`
+            : 'Delete manual ledger entry?'
+        }
+        description={
+          confirmDelete
+            ? `This will permanently delete ${confirmDelete.summary} from the manual ledger and record the action in the financial audit log. Automatic payment entries remain untouched.`
+            : ''
+        }
+        confirmLabel={
+          confirmDelete && confirmDelete.ids.length > 1 ? `Delete ${confirmDelete.ids.length} Entries` : 'Delete Entry'
+        }
+        busy={deletingEntries}
         onConfirm={async () => {
-          const manualCandidates = entries.filter((entry) => Boolean(entry.id));
-          setConfirmClearOpen(false);
-          await executeClearAll(manualCandidates);
+          if (!confirmDelete) return;
+          const target = confirmDelete;
+          setConfirmDelete(null);
+          await executeDeleteIds(target.ids, target.scope);
         }}
       />
       <AdminReauthDialog {...reauthDialogProps} />

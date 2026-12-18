@@ -690,6 +690,7 @@ export type Database = {
           entry_type: string
           gross_amount: number
           id: string
+          metadata: Json
           occurred_at: string
           payment_method: string | null
           reference: string | null
@@ -706,6 +707,7 @@ export type Database = {
           entry_type: string
           gross_amount?: number
           id?: string
+          metadata?: Json
           occurred_at?: string
           payment_method?: string | null
           reference?: string | null
@@ -722,6 +724,7 @@ export type Database = {
           entry_type?: string
           gross_amount?: number
           id?: string
+          metadata?: Json
           occurred_at?: string
           payment_method?: string | null
           reference?: string | null
@@ -2088,6 +2091,10 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["user_role"][]
       }
+      delete_financial_entries: {
+        Args: { p_actor_id: string; p_ids: string[] }
+        Returns: number
+      }
       delete_financial_entry: {
         Args: { p_actor_id: string; p_id: string }
         Returns: boolean
@@ -2129,6 +2136,7 @@ export type Database = {
           p_amount: number
           p_category: string
           p_description: string
+          p_metadata?: Json
           p_occurred_at: string
           p_reference: string
           p_type: string
@@ -2163,6 +2171,20 @@ export type Database = {
           p_status: string
         }
         Returns: Json
+      }
+      update_financial_entry: {
+        Args: {
+          p_actor_id: string
+          p_amount: number
+          p_category: string
+          p_description: string
+          p_id: string
+          p_metadata?: Json
+          p_occurred_at: string
+          p_reference: string
+          p_type: string
+        }
+        Returns: boolean
       }
     }
     Enums: {

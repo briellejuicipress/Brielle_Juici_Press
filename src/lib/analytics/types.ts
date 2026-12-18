@@ -320,6 +320,15 @@ export interface ScorecardsAnalytics {
   items: ScorecardItem[];
 }
 
+export interface LedgerEntryMetadata {
+  flavor?: string | null;
+  size?: number | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  channel?: string | null;
+  buyer?: string | null;
+}
+
 export interface LedgerEntry {
   id: string;
   type: string;
@@ -333,6 +342,13 @@ export interface LedgerEntry {
   occurredAt: string;
   createdBy: string | null;
   source: string;
+  flavor?: string | null;
+  size?: number | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  channel?: string | null;
+  buyer?: string | null;
+  metadata?: LedgerEntryMetadata | null;
 }
 
 export interface LedgerAnalytics {
@@ -357,7 +373,12 @@ export interface CreateLedgerEntryInput {
   amount: number;
   reference?: string | null;
   occurredAt?: string | null;
+  metadata?: LedgerEntryMetadata | null;
   actorId: string;
+}
+
+export interface UpdateLedgerEntryInput extends CreateLedgerEntryInput {
+  id: string;
 }
 
 export interface AdjustInventoryStockInput {

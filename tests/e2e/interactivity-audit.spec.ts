@@ -476,7 +476,24 @@ test('admin ledger, inventory, delivery, campaign, and reconciliation mutations 
       url: '/api/admin/ledger',
       data: { type: 'expense', category: 'Produce', description: 'Unauth test', amount: 10 },
     },
+    {
+      method: 'PATCH',
+      url: '/api/admin/ledger',
+      data: {
+        id: '00000000-0000-4000-8000-000000000001',
+        type: 'expense',
+        category: 'Produce',
+        description: 'Unauth update test',
+        amount: 15,
+        occurredAt: '2026-12-18T12:00:00.000Z',
+      },
+    },
     { method: 'DELETE', url: '/api/admin/ledger?id=00000000-0000-4000-8000-000000000001' },
+    {
+      method: 'DELETE',
+      url: '/api/admin/ledger',
+      data: { ids: ['00000000-0000-4000-8000-000000000001'] },
+    },
     {
       method: 'POST',
       url: '/api/admin/inventory/adjust',

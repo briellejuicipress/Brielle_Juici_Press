@@ -27,34 +27,28 @@ test('Three.js scenes are lazy-loaded, stop RAF offscreen, support low-power fal
   assert.ok(caps.includes('hardwareConcurrency'));
   assert.ok(caps.includes('shouldEnable3D'));
 
-  for (const loaderPath of [
-    'src/components/motion/HeroAtmosphereLoader.tsx',
-    'src/components/motion/ProductBottleSceneLoader.tsx',
-  ]) {
-    const loader = readFile(loaderPath);
-    assert.ok(loader.includes('next/dynamic'));
-    assert.ok(loader.includes('ssr: false'));
-  }
+  const loader = readFile('src/components/motion/HeroAtmosphereLoader.tsx');
+  assert.ok(loader.includes('next/dynamic'));
+  assert.ok(loader.includes('ssr: false'));
 
-  for (const scenePath of [
-    'src/components/motion/HeroAtmosphere.tsx',
-    'src/components/motion/ProductBottleScene.tsx',
-  ]) {
-    const src = readFile(scenePath);
-    assert.ok(src.includes('shouldEnable3D()'));
-    assert.ok(src.includes('IntersectionObserver'));
-    assert.ok(src.includes('visibilitychange'));
-    assert.ok(src.includes('stopLoop'));
-    assert.ok(src.includes('renderer.dispose()'));
-    assert.ok(src.includes('.dispose()'));
-  }
+  const src = readFile('src/components/motion/HeroAtmosphere.tsx');
+  assert.ok(src.includes('shouldEnable3D()'));
+  assert.ok(src.includes('IntersectionObserver'));
+  assert.ok(src.includes('visibilitychange'));
+  assert.ok(src.includes('stopLoop'));
+  assert.ok(src.includes('renderer.dispose()'));
+  assert.ok(src.includes('.dispose()'));
+
+  assert.equal(fs.existsSync(path.join(root, 'src/components/motion/ProductBottleScene.tsx')), false);
+  assert.equal(fs.existsSync(path.join(root, 'src/components/motion/ProductBottleSceneLoader.tsx')), false);
 });
 
-test('Three.js scenes are strictly excluded from admin, checkout, order, and account routes', () => {
+test('Three.js scenes are strictly excluded from admin, checkout, order, catalog product detail, and account routes', () => {
   const adminAndCriticalDirs = [
     'src/app/admin',
     'src/app/checkout',
     'src/app/orders',
+    'src/app/catalog',
     'src/app/account',
     'src/app/login',
   ];
@@ -63,6 +57,7 @@ test('Three.js scenes are strictly excluded from admin, checkout, order, and acc
       const text = fs.readFileSync(file, 'utf8');
       assert.ok(!text.includes('HeroAtmosphere'), `Unexpected 3D hero import in ${file}`);
       assert.ok(!text.includes('ProductBottleScene'), `Unexpected 3D bottle import in ${file}`);
+      assert.ok(!text.includes('Craft &amp; Blend') && !text.includes('Craft & Blend'), `Unexpected Craft & Blend in ${file}`);
       assert.ok(!text.includes("from 'three'"), `Unexpected direct Three.js import in ${file}`);
     }
   }

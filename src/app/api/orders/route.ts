@@ -4,10 +4,25 @@ import { z } from 'zod';
 import { authorizeApi } from '@/lib/api-auth';
 import { hasPermission } from '@/lib/auth/permissions';
 import { rateLimit } from '@/lib/security/rate-limit';
-import { createOrder, getOrder, listOrders, OrderError, updateOrderStatus } from '@/lib/commerce/orders';
+import {
+  createManualOrder,
+  createOrder,
+  deleteOrders,
+  getOrder,
+  listOrders,
+  OrderError,
+  updateOrderDetails,
+  updateOrderStatus,
+} from '@/lib/commerce/orders';
 import { calculatePricing } from '@/lib/commerce/pricing';
 import { commerceError } from '@/lib/commerce/api-error';
-import { createCommerceOrderSchema } from '@/lib/commerce/schemas';
+import {
+  createCommerceOrderSchema,
+  createManualOrderSchema,
+  deleteOrdersBatchSchema,
+  updateOrderDetailsSchema,
+} from '@/lib/commerce/schemas';
+import { recordSecurityAudit } from '@/lib/security/server-audit';
 import type { CommerceOrder } from '@/lib/commerce/types';
 
 export const dynamic = 'force-dynamic';
@@ -93,15 +108,60 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = await rateLimit(request, 'orders:create', 10, 60_000);
+  const limited = await rateLimit(request, 'orders:create', 20, 60_000);
   if (limited) return limited;
 
   try {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid order details' }, { status: 400 });
+    }
+
+    if (
+      rawBody &&
+      typeof rawBody === 'object' &&
+      !Array.isArray(rawBody) &&
+      (rawBody as Record<string, unknown>).manual === true
+    ) {
+      const auth = await authorizeApi({
+        permission: 'orders.update',
+        requireOwner: true,
+        requireRecentReauth: true,
+      });
+      if (!auth.ok) return auth.response;
+
+      const parsedManual = createManualOrderSchema.safeParse(rawBody);
+      if (!parsedManual.success) {
+        const issue = parsedManual.error.issues[0]?.message || 'Invalid manual order details';
+        return NextResponse.json({ error: issue }, { status: 400 });
+      }
+
+      const created = await createManualOrder({
+        ...parsedManual.data,
+        actorId: auth.userId,
+      });
+      if (!created.order) {
+        return NextResponse.json({ error: 'Unable to load created order' }, { status: 503 });
+      }
+
+      await recordSecurityAudit('orders.create_manual', {
+        actorId: auth.userId,
+        details: { orderNumber: created.order.orderNumber, total: created.order.total },
+      });
+
+      return NextResponse.json(
+        { success: true, order: created.order },
+        { status: 201, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
     const auth = await authorizeApi();
     if (!auth.ok) return auth.response;
 
     const headerKey = request.headers.get('idempotency-key');
-    const parsed = createCommerceOrderSchema.safeParse(await request.json());
+    const parsed = createCommerceOrderSchema.safeParse(rawBody);
     if (!parsed.success) return NextResponse.json({ error: 'Invalid order details' }, { status: 400 });
 
     const idempotencyKey = headerKey?.trim() || parsed.data.idempotencyKey;
@@ -168,16 +228,118 @@ export async function PATCH(request: NextRequest) {
   if (limited) return limited;
 
   try {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid order update' }, { status: 400 });
+    }
+
+    const bodyRecord =
+      rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
+        : {};
+
+    const isFullEdit =
+      bodyRecord.mode === 'edit' ||
+      'customer' in bodyRecord ||
+      'email' in bodyRecord ||
+      'phone' in bodyRecord ||
+      'address' in bodyRecord ||
+      'area' in bodyRecord ||
+      'deliveryInstructions' in bodyRecord ||
+      'paymentProvider' in bodyRecord ||
+      'paymentStatus' in bodyRecord ||
+      'deliveryFee' in bodyRecord ||
+      'discount' in bodyRecord ||
+      'items' in bodyRecord;
+
+    if (isFullEdit) {
+      const auth = await authorizeApi({
+        permission: 'orders.update',
+        requireOwner: true,
+        requireRecentReauth: true,
+      });
+      if (!auth.ok) return auth.response;
+
+      const parsedEdit = updateOrderDetailsSchema.safeParse(rawBody);
+      if (!parsedEdit.success) {
+        const issue = parsedEdit.error.issues[0]?.message || 'Invalid order edit payload';
+        return NextResponse.json({ error: issue }, { status: 400 });
+      }
+
+      const updated = await updateOrderDetails({
+        ...parsedEdit.data,
+        actorId: auth.userId,
+      });
+      if (!updated) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+      await recordSecurityAudit('orders.edit', {
+        actorId: auth.userId,
+        details: { orderNumber: updated.orderNumber, fields: Object.keys(parsedEdit.data) },
+      });
+
+      return NextResponse.json(
+        { success: true, order: updated },
+        { headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
     const auth = await authorizeApi({ permission: 'orders.update' });
     if (!auth.ok) return auth.response;
 
-    const parsed = updateOrderSchema.safeParse(await request.json());
+    const parsed = updateOrderSchema.safeParse(rawBody);
     if (!parsed.success) return NextResponse.json({ error: 'Invalid order update' }, { status: 400 });
 
     const order = await updateOrderStatus(parsed.data.orderId, parsed.data.status);
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
 
     return NextResponse.json({ success: true, order });
+  } catch (error) {
+    return orderError(error);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const limited = await rateLimit(request, 'orders:delete', 30, 60_000);
+  if (limited) return limited;
+
+  try {
+    const auth = await authorizeApi({
+      permission: 'orders.update',
+      requireOwner: true,
+      requireRecentReauth: true,
+    });
+    if (!auth.ok) return auth.response;
+
+    let rawBody: unknown = null;
+    try {
+      rawBody = await request.json();
+    } catch {
+      const idParam = request.nextUrl.searchParams.get('id')?.trim();
+      if (idParam) rawBody = { identifiers: [idParam] };
+    }
+
+    const parsed = deleteOrdersBatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]?.message || 'Select at least one order to delete';
+      return NextResponse.json({ error: issue }, { status: 400 });
+    }
+
+    const result = await deleteOrders(parsed.data.identifiers, auth.userId);
+    if (result.deletedCount === 0) {
+      return NextResponse.json({ error: 'Matching order not found' }, { status: 404 });
+    }
+
+    await recordSecurityAudit('orders.delete', {
+      actorId: auth.userId,
+      details: { deletedCount: result.deletedCount, orderNumbers: result.deletedOrderNumbers },
+    });
+
+    return NextResponse.json(
+      { success: true, ...result },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (error) {
     return orderError(error);
   }

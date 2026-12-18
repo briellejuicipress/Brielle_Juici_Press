@@ -25,6 +25,10 @@ import {
   ArrowUpRight,
   ArrowUpDown,
   Check,
+  Plus,
+  Pencil,
+  Trash2,
+  Eye,
 } from 'lucide-react';
 import {
   AdminConfirmDialog,
@@ -33,9 +37,27 @@ import {
 } from '@/components/analytics/AdminChartPrimitives';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
+import { OrderFormDialog } from '@/components/admin/OrderFormDialog';
+import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 type OrderStatus = 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';
-type OrderItemDetail = { name: string; qty: number; price: number; img?: string };
+type OrderItemDetail = {
+  name: string;
+  qty: number;
+  price: number;
+  img?: string;
+  productId?: string | null;
+  productSlug?: string | null;
+};
 type AdminOrder = {
   id: string;
   orderNumber: string;
@@ -48,6 +70,7 @@ type AdminOrder = {
   discount: number;
   deliveryFee: number;
   payment: string;
+  paymentMethod?: string;
   paymentStatus: string;
   status: OrderStatus;
   date: string;
@@ -147,7 +170,13 @@ export default function OrdersManagementPage() {
   const [updatingStatus, setUpdatingStatus] = React.useState(false);
   const [detailSheetOpen, setDetailSheetOpen] = React.useState(false);
   const [confirmCancelOrder, setConfirmCancelOrder] = React.useState<AdminOrder | null>(null);
+  const [confirmDeleteIdentifiers, setConfirmDeleteIdentifiers] = React.useState<string[] | null>(null);
+  const [deletingOrders, setDeletingOrders] = React.useState(false);
+  const [orderModalMode, setOrderModalMode] = React.useState<'create' | 'edit' | null>(null);
+  const [editingOrder, setEditingOrder] = React.useState<AdminOrder | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const reauth = useAdminReauth();
 
   const {
     data: analytics,
@@ -194,10 +223,70 @@ export default function OrdersManagementPage() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [searchQuery, activeTab, page, sort, direction]);
+  }, [searchQuery, activeTab, page, sort, direction, reloadNonce]);
 
   const toggleCheckbox = (id: string) => {
     setSelectedCheckboxes((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const openCreateOrderModal = () => {
+    setEditingOrder(null);
+    setOrderModalMode('create');
+  };
+
+  const openEditOrderModal = (order: AdminOrder) => {
+    setEditingOrder(order);
+    setOrderModalMode('edit');
+  };
+
+  const performDeleteOrders = async (identifiers: string[]) => {
+    if (identifiers.length === 0 || deletingOrders) return;
+    setDeletingOrders(true);
+    setActionError(null);
+    try {
+      const executeDelete = async () => {
+        const res = await fetch('/api/orders', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifiers }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          code?: string;
+          deletedCount?: number;
+        };
+        if (isReauthRequiredResponse(res.status, data)) {
+          return 'reauth' as const;
+        }
+        if (!res.ok) {
+          throw new Error(data.error || 'Unable to delete selected orders');
+        }
+        return 'ok' as const;
+      };
+
+      const outcome = await executeDelete();
+      if (outcome === 'reauth') {
+        setConfirmDeleteIdentifiers(null);
+        reauth.promptReauth(
+          identifiers.length === 1 ? 'delete this order' : `delete ${identifiers.length} orders`,
+          () => performDeleteOrders(identifiers)
+        );
+        return;
+      }
+
+      setConfirmDeleteIdentifiers(null);
+      setSelectedCheckboxes({});
+      if (selectedOrder && (identifiers.includes(selectedOrder.id) || (selectedOrder.orderNumber && identifiers.includes(selectedOrder.orderNumber)))) {
+        setSelectedOrder(null);
+        setDetailSheetOpen(false);
+      }
+      setReloadNonce((n) => n + 1);
+      refreshAnalytics();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to delete selected orders');
+    } finally {
+      setDeletingOrders(false);
+    }
   };
 
   const performStatusUpdate = async (targetOrder: AdminOrder, status: OrderStatus) => {
@@ -345,10 +434,21 @@ export default function OrdersManagementPage() {
                 </div>
               </div>
 
-              {/* Date Filter Dropdown */}
-              <div className="flex items-center gap-2 self-start sm:self-auto bg-[#0b0b0b] border border-[#84CC16]/20 px-3 py-1.5 rounded-xl text-xs text-neutral-300">
-                <Calendar className="w-3.5 h-3.5 text-[#84CC16]" />
-                <span>{dateLabel}</span>
+              {/* Header Controls: Date Filter & Add Manual Order */}
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center gap-2 bg-[#0b0b0b] border border-[#84CC16]/20 px-3 py-2 rounded-xl text-xs text-neutral-300">
+                  <Calendar className="w-3.5 h-3.5 text-[#84CC16]" />
+                  <span>{dateLabel}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateOrderModal}
+                  aria-label="Add Order"
+                  className="cta-base cta-touch h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-gradient-to-r from-[#84CC16] to-[#22C55E] hover:brightness-110 text-black font-bold text-xs shadow-[0_0_16px_rgba(132,204,22,0.28)] whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>Add Order</span>
+                </button>
               </div>
             </div>
 
@@ -606,19 +706,82 @@ export default function OrdersManagementPage() {
                             <p className="text-white">{order.createdAt ? formatDate(order.createdAt) : order.date || '—'}</p>
                             <p className="text-[10px] text-neutral-500">{order.time}</p>
                           </td>
-                          <td className="py-3.5 pr-4 pl-2 text-right">
-                            <button
-                              type="button"
-                              aria-label={`View details for order #${order.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedOrder(order);
-                                setDetailSheetOpen(true);
-                              }}
-                              className="cta-base cta-touch h-9 w-9 rounded-lg text-neutral-500 hover:bg-white/5 hover:text-white"
-                            >
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
+                          <td className="py-3.5 pr-4 pl-2 text-right" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`Order actions for #${order.orderNumber || order.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="cta-base cta-touch h-9 w-9 rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white inline-flex items-center justify-center"
+                                >
+                                  <MoreVertical className="w-4 h-4" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-48 border-white/10 bg-[#121216] text-white"
+                              >
+                                <DropdownMenuLabel className="text-[11px] font-semibold text-neutral-400">
+                                  Order #{order.orderNumber || order.id}
+                                </DropdownMenuLabel>
+                                <DropdownMenuSeparator className="bg-white/10" />
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    setSelectedOrder(order);
+                                    setDetailSheetOpen(true);
+                                  }}
+                                  className="gap-2 text-xs focus:bg-white/10 focus:text-white cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-[#84CC16]" />
+                                  <span>View Details</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() => openEditOrderModal(order)}
+                                  className="gap-2 text-xs focus:bg-white/10 focus:text-white cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5 text-[#22C55E]" />
+                                  <span>Edit Order</span>
+                                </DropdownMenuItem>
+                                {statusTransitions[order.status]
+                                  .filter((next) => next !== 'Cancelled')
+                                  .map((next) => (
+                                    <DropdownMenuItem
+                                      key={next}
+                                      disabled={updatingStatus}
+                                      onSelect={() => void performStatusUpdate(order, next)}
+                                      className="gap-2 text-xs focus:bg-white/10 focus:text-white cursor-pointer"
+                                    >
+                                      {next === 'Processing' ? (
+                                        <Package className="w-3.5 h-3.5 text-[#84CC16]" />
+                                      ) : next === 'Shipped' ? (
+                                        <Truck className="w-3.5 h-3.5 text-[#22C55E]" />
+                                      ) : (
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+                                      )}
+                                      <span>Mark as {next}</span>
+                                    </DropdownMenuItem>
+                                  ))}
+                                {statusTransitions[order.status].includes('Cancelled') && (
+                                  <DropdownMenuItem
+                                    disabled={updatingStatus}
+                                    onSelect={() => setConfirmCancelOrder(order)}
+                                    className="gap-2 text-xs text-amber-300 focus:bg-amber-500/15 focus:text-amber-200 cursor-pointer"
+                                  >
+                                    <Ban className="w-3.5 h-3.5" />
+                                    <span>Cancel Order</span>
+                                  </DropdownMenuItem>
+                                )}
+                                <DropdownMenuSeparator className="bg-white/10" />
+                                <DropdownMenuItem
+                                  onSelect={() => setConfirmDeleteIdentifiers([order.orderNumber || order.id])}
+                                  className="gap-2 text-xs text-red-300 focus:bg-red-500/15 focus:text-red-200 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Order</span>
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </td>
                         </tr>
                       );
@@ -632,16 +795,31 @@ export default function OrdersManagementPage() {
                 <div className="flex items-center gap-3">
                   <span>Showing {showingFrom}-{showingTo} of {tableTotal} orders</span>
                   {selectedCount > 0 && (
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#84CC16]/30 bg-[#84CC16]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#84CC16]">
-                      {selectedCount} selected
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[#84CC16]/30 bg-[#84CC16]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#84CC16]">
+                        {selectedCount} selected
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCheckboxes({})}
+                          className="text-neutral-300 hover:text-white underline"
+                        >
+                          Clear
+                        </button>
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setSelectedCheckboxes({})}
-                        className="text-neutral-300 hover:text-white underline"
+                        onClick={() => {
+                          const ids = Object.entries(selectedCheckboxes)
+                            .filter(([, checked]) => checked)
+                            .map(([id]) => id);
+                          if (ids.length > 0) setConfirmDeleteIdentifiers(ids);
+                        }}
+                        className="cta-base inline-flex items-center gap-1.5 rounded-full border border-red-400/30 bg-red-500/15 px-3 py-1 text-[11px] font-semibold text-red-200 hover:bg-red-500/25"
                       >
-                        Clear
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete selected</span>
                       </button>
-                    </span>
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
@@ -682,14 +860,14 @@ export default function OrdersManagementPage() {
             </div>
           </main>
 
-          {/* Right Panel: Order Details - Exact replica of Image 2 */}
+          {/* Right Panel: Order Details */}
           <aside
             data-lenis-prevent="true"
-            className="hidden lg:flex w-80 xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto"
+            className="hidden xl:flex w-80 2xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-5 2xl:p-6 flex-col justify-between overflow-y-auto"
           >
             <div className="space-y-6">
               {/* Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-white">Order Details</h3>
                   <div className="flex items-center gap-2 mt-1">
@@ -701,9 +879,31 @@ export default function OrdersManagementPage() {
                     </span>
                   </div>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#84CC16] bg-[#84CC16]/10 border border-[#84CC16]/25 px-2 py-0.5 rounded">
-                  #{activeOrder.id}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-xs font-mono font-bold text-[#84CC16] bg-[#84CC16]/10 border border-[#84CC16]/25 px-2 py-0.5 rounded">
+                    #{activeOrder.orderNumber || activeOrder.id || '—'}
+                  </span>
+                  {activeOrder.id && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditOrderModal(activeOrder)}
+                        aria-label={`Edit order #${activeOrder.orderNumber || activeOrder.id}`}
+                        className="cta-base h-8 w-8 rounded-lg border border-white/10 bg-white/5 text-neutral-300 hover:border-[#84CC16]/40 hover:text-white inline-flex items-center justify-center"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteIdentifiers([activeOrder.orderNumber || activeOrder.id])}
+                        aria-label={`Delete order #${activeOrder.orderNumber || activeOrder.id}`}
+                        className="cta-base h-8 w-8 rounded-lg border border-red-400/20 bg-red-500/10 text-red-200 hover:bg-red-500/25 inline-flex items-center justify-center"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Customer Box with WhatsApp Chat button */}
@@ -868,13 +1068,39 @@ export default function OrdersManagementPage() {
         </div>
 
         <Sheet open={detailSheetOpen} onOpenChange={setDetailSheetOpen}>
-          <SheetContent side="right" data-lenis-prevent="true" className="w-full max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden">
+          <SheetContent side="right" data-lenis-prevent="true" className="w-[min(88vw,24rem)] max-w-sm sm:max-w-sm overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] xl:hidden">
             <SheetHeader className="text-left pb-4 pr-10">
-              <SheetTitle className="break-all">Order Details #{activeOrder.id}</SheetTitle>
+              <SheetTitle className="break-all">Order Details #{activeOrder.orderNumber || activeOrder.id}</SheetTitle>
               <SheetDescription>
                 {activeOrder.status} • {activeOrder.createdAt ? formatDate(activeOrder.createdAt) : activeOrder.date || '—'}
               </SheetDescription>
             </SheetHeader>
+            {activeOrder.id && (
+              <div className="mb-4 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailSheetOpen(false);
+                    openEditOrderModal(activeOrder);
+                  }}
+                  className="cta-base cta-touch flex-1 h-9 rounded-xl border border-[#84CC16]/35 bg-[#84CC16]/10 px-3 text-xs font-semibold text-[#84CC16] hover:bg-[#84CC16]/20"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit Order</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailSheetOpen(false);
+                    setConfirmDeleteIdentifiers([activeOrder.orderNumber || activeOrder.id]);
+                  }}
+                  className="cta-base cta-touch h-9 rounded-xl border border-red-400/25 bg-red-500/15 px-3 text-xs font-semibold text-red-200 hover:bg-red-500/25"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            )}
             {selectedOrder && (
               <div className="space-y-5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/5 border border-white/5">
@@ -968,6 +1194,49 @@ export default function OrdersManagementPage() {
             confirmCancelOrder ? performStatusUpdate(confirmCancelOrder, 'Cancelled') : Promise.resolve()
           }
         />
+
+        <AdminConfirmDialog
+          open={confirmDeleteIdentifiers !== null && confirmDeleteIdentifiers.length > 0}
+          onOpenChange={(open) => {
+            if (!open && !deletingOrders) setConfirmDeleteIdentifiers(null);
+          }}
+          title={
+            confirmDeleteIdentifiers && confirmDeleteIdentifiers.length > 1
+              ? `Delete ${confirmDeleteIdentifiers.length} selected orders?`
+              : `Delete order #${confirmDeleteIdentifiers?.[0] || ''}?`
+          }
+          description="This permanently removes the selected order(s), associated order items, and manual payment records, and restores deducted inventory stock for active items."
+          confirmLabel={
+            confirmDeleteIdentifiers && confirmDeleteIdentifiers.length > 1
+              ? `Delete ${confirmDeleteIdentifiers.length} Orders`
+              : 'Delete Order'
+          }
+          busy={deletingOrders}
+          onConfirm={() =>
+            confirmDeleteIdentifiers ? performDeleteOrders(confirmDeleteIdentifiers) : Promise.resolve()
+          }
+        />
+
+        <OrderFormDialog
+          open={orderModalMode !== null}
+          mode={orderModalMode === 'edit' ? 'edit' : 'create'}
+          initialOrder={editingOrder}
+          onOpenChange={(open) => {
+            if (!open) {
+              setOrderModalMode(null);
+              setEditingOrder(null);
+            }
+          }}
+          onSuccess={() => {
+            setReloadNonce((n) => n + 1);
+            refreshAnalytics();
+          }}
+          onRequireReauth={(label, retry) => {
+            reauth.promptReauth(label, retry);
+          }}
+        />
+
+        <AdminReauthDialog {...reauth.dialogProps} />
     </AdminPageShell>
   );
 }

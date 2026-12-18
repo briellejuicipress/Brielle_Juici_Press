@@ -12,7 +12,6 @@ import { Separator } from '@/components/ui/separator';
 import { Reveal } from '@/components/motion/Reveal';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { GsapGalleryStage } from '@/components/motion/GsapStagger';
-import { ProductBottleSceneLoader } from '@/components/motion/ProductBottleSceneLoader';
 import { Star, Plus, Minus, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { formatCurrency } from '@/lib/utils';
@@ -20,32 +19,15 @@ import { Product } from '@/types';
 import { useCartStore } from '@/hooks/store';
 import { AddToCartButton } from '@/components/motion/CtaButtons';
 
-const reviews = [
-  {
-    id: '1',
-    user: 'Kwame A.',
-    rating: 5,
-    comment: 'Absolutely delicious! The mint and lime give it the perfect refreshing kick.',
-    date: '2024-01-10',
-    verified: true,
-  },
-  {
-    id: '2',
-    user: 'Ama M.',
-    rating: 5,
-    comment: "Best juice I've ever had. Fresh, natural, no artificial taste.",
-    date: '2024-01-08',
-    verified: true,
-  },
-  {
-    id: '3',
-    user: 'Kofi O.',
-    rating: 4,
-    comment: 'Great taste but a bit pricey for everyday drinking.',
-    date: '2024-01-05',
-    verified: true,
-  },
-];
+interface ProductReviewItem {
+  id: string;
+  customerName: string;
+  rating: number;
+  title: string | null;
+  content: string;
+  verified: boolean;
+  createdAt: string;
+}
 
 const EMPTY_SOURCE: CatalogProduct = {
   id: '',
@@ -78,7 +60,9 @@ export default function ProductDetailPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [relatedProducts, setRelatedProducts] = React.useState<CatalogProduct[]>([]);
-  const [galleryMode, setGalleryMode] = React.useState<'studio' | 'blend'>('studio');
+  const [liveReviews, setLiveReviews] = React.useState<ProductReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = React.useState(true);
+  const [liveAverageRating, setLiveAverageRating] = React.useState<number | null>(null);
   const [zoomed, setZoomed] = React.useState(false);
   const isLoading = pending || loadedSlug !== slug;
 
@@ -126,6 +110,22 @@ export default function ProductDetailPage() {
         );
       })
       .catch(() => undefined);
+    return () => controller.abort();
+  }, [slug]);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/reviews?slug=${encodeURIComponent(slug)}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || controller.signal.aborted) return;
+        setLiveReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setLiveAverageRating(typeof data.averageRating === 'number' ? data.averageRating : null);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setReviewsLoading(false);
+      });
     return () => controller.abort();
   }, [slug]);
 
@@ -322,98 +322,40 @@ export default function ProductDetailPage() {
         <div className="grid gap-10 lg:grid-cols-2">
           <Reveal variant="left" className="space-y-4">
             <GsapGalleryStage
-              transitionKey={galleryMode}
+              transitionKey="studio"
               className="group relative aspect-square overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b]"
             >
-              {galleryMode === 'studio' ? (
-                <>
-                  {hasPrimaryImage && primaryImage ? (
-                    <Image
-                      src={primaryImage.url}
-                      alt={product.name}
-                      fill
-                      className={`object-cover transition-transform duration-700 ease-out ${
-                        zoomed ? 'scale-125 cursor-zoom-out' : 'group-hover:scale-105 cursor-zoom-in'
-                      }`}
-                      onClick={() => setZoomed((z) => !z)}
-                      priority
-                      sizes="(max-width: 1024px) 100vw, 50vw"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white/[0.03] text-neutral-600">
-                      <Leaf className="h-12 w-12" />
-                      <span className="text-xs font-semibold uppercase tracking-widest">
-                        Cold-Pressed
-                      </span>
-                    </div>
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-                  {hasPrimaryImage && (
-                    <button
-                      type="button"
-                      onClick={() => setZoomed((z) => !z)}
-                      aria-label={zoomed ? 'Reset product image zoom' : 'Zoom product image'}
-                      className="cta-base cta-touch absolute bottom-4 right-4 z-10 rounded-full border border-white/20 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md hover:border-white/40 hover:bg-black"
-                    >
-                      {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
-                      <span>{zoomed ? 'Reset' : 'Zoom'}</span>
-                    </button>
-                  )}
-                </>
+              {hasPrimaryImage && primaryImage ? (
+                <Image
+                  src={primaryImage.url}
+                  alt={product.name}
+                  fill
+                  className={`object-cover transition-transform duration-700 ease-out ${
+                    zoomed ? 'scale-125 cursor-zoom-out' : 'group-hover:scale-105 cursor-zoom-in'
+                  }`}
+                  onClick={() => setZoomed((z) => !z)}
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                />
               ) : (
-                <div
-                  data-lenis-prevent="true"
-                  className="relative flex h-full w-full flex-col justify-between gap-4 overflow-y-auto bg-gradient-to-br from-[#0e0e12] via-[#0b0b0b] to-[#121215] p-5 sm:p-8"
-                >
-                  <ProductBottleSceneLoader
-                    category={product.categoryId}
-                    productName={product.name}
-                  />
-                  <div className="relative z-[1] pointer-events-none space-y-2 max-w-[76%]">
-                    <span className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
-                      Batch Breakdown
-                    </span>
-                    <h2 className="text-2xl font-extrabold text-white">{product.name}</h2>
-                    <p className="text-xs text-neutral-400">
-                      {product.shortDescription || product.description}
-                    </p>
-                  </div>
-
-                  <div className="relative z-[1] pointer-events-none space-y-3 max-w-[78%]">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                      Verified Ingredients
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {product.ingredients.length > 0 ? (
-                        product.ingredients.map((ingredient) => (
-                          <span
-                            key={ingredient}
-                            className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
-                          >
-                            {ingredient}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-neutral-400">100% pure cold-pressed fruit</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="relative z-[1] pointer-events-none grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-left">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-neutral-500">Serving</p>
-                      <p className="text-sm font-bold text-white">{product.nutritionInfo.servingSize}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-neutral-500">Calories</p>
-                      <p className="text-sm font-bold text-white">{product.nutritionInfo.calories} kcal</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-neutral-500">Added Sugar</p>
-                      <p className="text-sm font-bold text-white">0g</p>
-                    </div>
-                  </div>
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white/[0.03] text-neutral-600">
+                  <Leaf className="h-12 w-12" />
+                  <span className="text-xs font-semibold uppercase tracking-widest">
+                    Cold-Pressed
+                  </span>
                 </div>
+              )}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+              {hasPrimaryImage && (
+                <button
+                  type="button"
+                  onClick={() => setZoomed((z) => !z)}
+                  aria-label={zoomed ? 'Reset product image zoom' : 'Zoom product image'}
+                  className="cta-base cta-touch absolute bottom-4 right-4 z-10 rounded-full border border-white/20 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md hover:border-white/40 hover:bg-black"
+                >
+                  {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+                  <span>{zoomed ? 'Reset' : 'Zoom'}</span>
+                </button>
               )}
 
               {product.isFeatured && (
@@ -425,64 +367,6 @@ export default function ProductDetailPage() {
                 </Badge>
               )}
             </GsapGalleryStage>
-
-            <div
-              data-tour="product-gallery-tabs"
-              className="grid grid-cols-2 gap-3"
-              role="tablist"
-              aria-label="Product gallery views"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={galleryMode === 'studio'}
-                onClick={() => setGalleryMode('studio')}
-                className={`flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all ${
-                  galleryMode === 'studio'
-                    ? 'border-white/45 bg-white/10 text-white'
-                    : 'border-white/10 bg-[#0b0b0b] text-neutral-400 hover:border-white/25 hover:text-white'
-                }`}
-              >
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-black/50">
-                  {hasPrimaryImage && primaryImage ? (
-                    <Image src={primaryImage.url} alt="" fill sizes="44px" className="object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Leaf className="h-4 w-4" />
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-white">Studio View</p>
-                  <p className="truncate text-[10px] text-neutral-400">Tap image to inspect</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={galleryMode === 'blend'}
-                onClick={() => {
-                  setZoomed(false);
-                  setGalleryMode('blend');
-                }}
-                className={`flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all ${
-                  galleryMode === 'blend'
-                    ? 'border-white/45 bg-white/10 text-white'
-                    : 'border-white/10 bg-[#0b0b0b] text-neutral-400 hover:border-white/25 hover:text-white'
-                }`}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-                  <Droplet className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-white">Craft &amp; Blend</p>
-                  <p className="truncate text-[10px] text-neutral-400">
-                    {product.ingredients.length} ingredients
-                  </p>
-                </div>
-              </button>
-            </div>
           </Reveal>
 
           <Reveal variant="right" delay={120} className="space-y-6">
@@ -497,13 +381,19 @@ export default function ProductDetailPage() {
               <h1 className="mb-2 text-3xl font-bold tracking-tight text-white md:text-4xl">
                 {product.name}
               </h1>
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex items-center gap-1">
-                  <Star className="h-5 w-5 fill-white text-white" aria-hidden="true" />
-                  <span className="font-medium text-white">{product.rating.toFixed(1)}</span>
-                  <span className="text-neutral-500">({product.reviewCount} reviews)</span>
+              {(liveReviews.length > 0 || product.reviewCount > 0) && (
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    <Star className="h-5 w-5 fill-white text-white" aria-hidden="true" />
+                    <span className="font-medium text-white">
+                      {(liveAverageRating ?? product.rating).toFixed(1)}
+                    </span>
+                    <span className="text-neutral-500">
+                      ({liveReviews.length || product.reviewCount} reviews)
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
               <p className="mb-6 text-lg text-neutral-400">
                 {product.shortDescription || product.description}
               </p>
@@ -647,46 +537,59 @@ export default function ProductDetailPage() {
               <TabsContent value="reviews" className="animate-rise space-y-4 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold text-white">
-                    Customer Reviews ({product.reviewCount})
+                    Customer Reviews ({liveReviews.length})
                   </h3>
-                  <Badge variant="lime">{product.rating.toFixed(1)} Average</Badge>
+                  {liveAverageRating !== null && (
+                    <Badge variant="lime">{liveAverageRating.toFixed(1)} Average</Badge>
+                  )}
                 </div>
-                <div className="space-y-3">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="rounded-xl border border-white/8 bg-[#0b0b0b] p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 font-medium text-white">
-                          {review.user.charAt(0)}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-white">{review.user}</p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-neutral-500">
-                            <span className="flex items-center gap-1">
-                              {[...Array(5)].map((_, index) => (
-                                <Star
-                                  key={index}
-                                  className={`h-4 w-4 ${
-                                    index < review.rating
-                                      ? 'fill-white text-white'
-                                      : 'text-neutral-600'
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                              ))}
-                            </span>
-                            <span>{new Date(review.date).toLocaleDateString()}</span>
-                            {review.verified && (
-                              <Badge variant="success" className="text-xs">
-                                Verified
-                              </Badge>
-                            )}
+                {reviewsLoading ? (
+                  <p className="text-xs text-neutral-400">Loading verified reviews...</p>
+                ) : liveReviews.length === 0 ? (
+                  <div className="rounded-xl border border-white/8 bg-[#0b0b0b] p-5 text-sm text-neutral-400">
+                    No verified customer reviews yet for {product.name}.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {liveReviews.map((review) => (
+                      <div key={review.id} className="rounded-xl border border-white/8 bg-[#0b0b0b] p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 font-medium text-white">
+                            {review.customerName.charAt(0)}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium text-white">{review.customerName}</p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-neutral-500">
+                              <span className="flex items-center gap-1">
+                                {[...Array(5)].map((_, index) => (
+                                  <Star
+                                    key={index}
+                                    className={`h-4 w-4 ${
+                                      index < review.rating
+                                        ? 'fill-white text-white'
+                                        : 'text-neutral-600'
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                ))}
+                              </span>
+                              <span>{new Date(review.createdAt).toLocaleDateString()}</span>
+                              {review.verified && (
+                                <Badge variant="success" className="text-xs">
+                                  Verified
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                         </div>
+                        {review.title && (
+                          <p className="mt-3 text-sm font-medium text-white">{review.title}</p>
+                        )}
+                        <p className="mt-2 text-sm leading-relaxed text-neutral-400">{review.content}</p>
                       </div>
-                      <p className="mt-3 text-sm leading-relaxed text-neutral-400">{review.comment}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </TabsContent>
             </Tabs>
 

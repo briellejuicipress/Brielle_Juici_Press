@@ -112,7 +112,7 @@ export function AdminHeader({
           onClick={onOpenMobileMenu}
           data-tour="admin-mobile-menu"
           aria-label="Open admin navigation"
-          className="lg:hidden cta-base flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+          className="md:hidden cta-base flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
         >
           <Menu className="h-5 w-5" />
         </button>

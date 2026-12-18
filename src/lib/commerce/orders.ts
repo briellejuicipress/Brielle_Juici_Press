@@ -1,7 +1,13 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import type { CommerceOrder, CreateOrderInput, CustomerOrderSummary } from './types';
+import type {
+  CommerceOrder,
+  CreateManualOrderInput,
+  CreateOrderInput,
+  CustomerOrderSummary,
+  UpdateOrderDetailsInput,
+} from './types';
 
 interface OrderRow {
   id: string;
@@ -23,6 +29,7 @@ interface OrderRow {
   placed_at: string;
   created_at: string;
   order_items: Array<{
+    product_id: string | null;
     product_name: string;
     product_slug: string | null;
     quantity: number;
@@ -55,7 +62,7 @@ const orderSelect = [
   'delivery_instructions',
   'placed_at',
   'created_at',
-  'order_items(product_name,product_slug,quantity,unit_price)',
+  'order_items(product_id,product_name,product_slug,quantity,unit_price)',
   'payments(payment_method,provider,status,metadata)',
 ].join(',');
 
@@ -151,6 +158,8 @@ function mapOrder(row: OrderRow): CommerceOrder {
     time: formatTime(row.placed_at),
     createdAt: row.placed_at,
     itemDetails: (row.order_items ?? []).map((item) => ({
+      productId: item.product_id ?? null,
+      productSlug: item.product_slug ?? null,
       name: item.product_name,
       qty: numberValue(item.quantity),
       price: numberValue(item.unit_price),
@@ -254,6 +263,118 @@ export async function updateOrderStatus(
   }
 
   return getOrder(orderNumber);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function serializeManualOrderItems(items: CreateManualOrderInput['items']) {
+  return items.map((item) => ({
+    productId: item.productId ?? null,
+    productName: item.productName,
+    productSlug: item.productSlug ?? null,
+    imageUrl: item.imageUrl ?? null,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice ?? null,
+  }));
+}
+
+export async function createManualOrder(input: CreateManualOrderInput): Promise<{ order: CommerceOrder | null }> {
+  const supabase = client();
+  if (!supabase) throw new OrderError('DATABASE_UNAVAILABLE', 'Order database is unavailable', 503);
+
+  const { data, error } = await supabase.rpc('create_manual_brielle_order', {
+    p_actor_id: input.actorId,
+    p_customer_id: null,
+    p_contact_name: input.customer,
+    p_contact_email: input.email ? input.email.trim() : null,
+    p_contact_phone: input.phone,
+    p_delivery_address: input.address,
+    p_delivery_area: input.area ?? '',
+    p_delivery_instructions: input.deliveryInstructions ?? '',
+    p_status: titleStatuses[input.status],
+    p_payment_method: input.paymentProvider,
+    p_payment_status: input.paymentStatus,
+    p_delivery_fee: input.deliveryFee,
+    p_discount: input.discount,
+    p_placed_at: input.placedAt ?? null,
+    p_deduct_stock: input.deductStock !== false,
+    p_items: serializeManualOrderItems(input.items),
+  });
+
+  if (error) {
+    const message = error.message || 'Unable to create manual order';
+    if (message.includes('Insufficient stock')) throw new OrderError('INSUFFICIENT_STOCK', message, 409);
+    if (message.includes('not found')) throw new OrderError('PRODUCT_NOT_FOUND', message, 404);
+    if (message.includes('required') || message.includes('valid')) {
+      throw new OrderError('INVALID_ORDER', message, 400);
+    }
+    throw new OrderError('ORDER_CREATE_FAILED', 'Unable to create manual order', 503);
+  }
+
+  const created = (data ?? {}) as { id?: string; orderNumber?: string };
+  if (!created.orderNumber) {
+    throw new OrderError('ORDER_CREATE_FAILED', 'Manual order could not be resolved', 500);
+  }
+  const order = await getOrder(created.orderNumber);
+  return { order };
+}
+
+export async function updateOrderDetails(input: UpdateOrderDetailsInput): Promise<CommerceOrder | null> {
+  const supabase = client();
+  if (!supabase) throw new OrderError('DATABASE_UNAVAILABLE', 'Order database is unavailable', 503);
+
+  const isUuid = UUID_PATTERN.test(input.orderId);
+  const { data, error } = await supabase.rpc('update_brielle_order_details', {
+    p_actor_id: input.actorId,
+    p_order_id: isUuid ? input.orderId : null,
+    p_order_number: isUuid ? null : input.orderId,
+    p_contact_name: input.customer ?? null,
+    p_contact_email: input.email !== undefined ? input.email ?? '' : null,
+    p_contact_phone: input.phone ?? null,
+    p_delivery_address: input.address ?? null,
+    p_delivery_area: input.area ?? null,
+    p_delivery_instructions: input.deliveryInstructions ?? null,
+    p_status: input.status ? titleStatuses[input.status] : null,
+    p_payment_method: input.paymentProvider ?? null,
+    p_payment_status: input.paymentStatus ?? null,
+    p_delivery_fee: input.deliveryFee ?? null,
+    p_discount: input.discount ?? null,
+    p_items: input.items ? serializeManualOrderItems(input.items) : null,
+  });
+
+  if (error) {
+    const message = error.message || 'Unable to update order';
+    if (message.includes('Order not found')) return null;
+    if (message.includes('Insufficient stock')) throw new OrderError('INSUFFICIENT_STOCK', message, 409);
+    if (message.includes('not found')) throw new OrderError('PRODUCT_NOT_FOUND', message, 404);
+    if (message.includes('at least') || message.includes('required') || message.includes('valid')) {
+      throw new OrderError('INVALID_ORDER', message, 400);
+    }
+    throw new OrderError('UPDATE_FAILED', 'Unable to update order', 503);
+  }
+
+  const updated = (data ?? {}) as { orderNumber?: string };
+  return getOrder(updated.orderNumber ?? input.orderId);
+}
+
+export async function deleteOrders(
+  identifiers: string[],
+  actorId: string
+): Promise<{ deletedCount: number; deletedOrderNumbers: string[] }> {
+  const supabase = client();
+  if (!supabase) throw new OrderError('DATABASE_UNAVAILABLE', 'Order database is unavailable', 503);
+
+  const { data, error } = await supabase.rpc('delete_brielle_orders', {
+    p_actor_id: actorId,
+    p_identifiers: identifiers,
+  });
+  if (error) throw new OrderError('DELETE_FAILED', 'Unable to delete orders', 503);
+
+  const payload = (data ?? {}) as { deletedCount?: number; deletedOrderNumbers?: string[] };
+  return {
+    deletedCount: Number(payload.deletedCount ?? 0),
+    deletedOrderNumbers: Array.isArray(payload.deletedOrderNumbers) ? payload.deletedOrderNumbers : [],
+  };
 }
 
 export async function getCustomerOrderSummary(customerId: string): Promise<CustomerOrderSummary> {

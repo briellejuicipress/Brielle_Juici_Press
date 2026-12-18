@@ -2087,6 +2087,34 @@ export type Database = {
         }
         Returns: Json
       }
+      create_manual_brielle_order: {
+        Args: {
+          p_actor_id: string
+          p_contact_email?: string | null
+          p_contact_name?: string
+          p_contact_phone?: string
+          p_customer_id?: string | null
+          p_deduct_stock?: boolean
+          p_delivery_address?: string
+          p_delivery_area?: string
+          p_delivery_fee?: number
+          p_delivery_instructions?: string
+          p_discount?: number
+          p_items?: Json
+          p_payment_method?: Database["public"]["Enums"]["payment_method"]
+          p_payment_status?: Database["public"]["Enums"]["payment_status"]
+          p_placed_at?: string | null
+          p_status?: Database["public"]["Enums"]["order_status"]
+        }
+        Returns: Json
+      }
+      delete_brielle_orders: {
+        Args: {
+          p_actor_id: string
+          p_identifiers: string[]
+        }
+        Returns: Json
+      }
       current_user_roles: {
         Args: never
         Returns: Database["public"]["Enums"]["user_role"][]
@@ -2154,6 +2182,26 @@ export type Database = {
           p_unit: string
         }
         Returns: undefined
+      }
+      update_brielle_order_details: {
+        Args: {
+          p_actor_id: string
+          p_contact_email?: string | null
+          p_contact_name?: string | null
+          p_contact_phone?: string | null
+          p_delivery_address?: string | null
+          p_delivery_area?: string | null
+          p_delivery_fee?: number | null
+          p_delivery_instructions?: string | null
+          p_discount?: number | null
+          p_items?: Json | null
+          p_order_id?: string | null
+          p_order_number?: string | null
+          p_payment_method?: Database["public"]["Enums"]["payment_method"] | null
+          p_payment_status?: Database["public"]["Enums"]["payment_status"] | null
+          p_status?: Database["public"]["Enums"]["order_status"] | null
+        }
+        Returns: Json
       }
       update_brielle_order_status: {
         Args: {

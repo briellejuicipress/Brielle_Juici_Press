@@ -91,6 +91,8 @@ export interface PricingResult {
 }
 
 export interface OrderItemDetail {
+  productId?: string | null;
+  productSlug?: string | null;
   name: string;
   qty: number;
   price: number;
@@ -148,4 +150,48 @@ export interface CreateOrderInput {
   items: Array<{ productId: string; quantity: number }>;
   idempotencyKey: string;
   requestHash: string;
+}
+
+export interface ManualOrderItemInput {
+  productId?: string | null;
+  productName: string;
+  productSlug?: string | null;
+  imageUrl?: string | null;
+  quantity: number;
+  unitPrice?: number;
+}
+
+export interface CreateManualOrderInput {
+  actorId: string;
+  customer: string;
+  email?: string | null;
+  phone: string;
+  address: string;
+  area?: string;
+  deliveryInstructions?: string;
+  status: CommerceOrder['status'];
+  paymentProvider: 'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod' | 'bank_transfer';
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  deliveryFee: number;
+  discount: number;
+  placedAt?: string | null;
+  deductStock?: boolean;
+  items: ManualOrderItemInput[];
+}
+
+export interface UpdateOrderDetailsInput {
+  actorId: string;
+  orderId: string;
+  customer?: string;
+  email?: string | null;
+  phone?: string;
+  address?: string;
+  area?: string;
+  deliveryInstructions?: string;
+  status?: CommerceOrder['status'];
+  paymentProvider?: 'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod' | 'bank_transfer';
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded';
+  deliveryFee?: number;
+  discount?: number;
+  items?: ManualOrderItemInput[];
 }

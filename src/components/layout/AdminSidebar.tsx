@@ -138,7 +138,7 @@ export function AdminSidebar({
           ? 'w-full'
           : cn(
               'hidden md:flex border-r border-white/8',
-              isCompact ? 'w-[72px]' : 'w-[72px] lg:w-[220px]'
+              isCompact ? 'w-[64px]' : 'w-[64px] lg:w-[200px] xl:w-[216px] 2xl:w-[224px]'
             )
       )}
     >

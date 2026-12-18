@@ -37,7 +37,7 @@ export function AppShell({
 
       {/* Mobile drawer sidebar */}
       <Sheet open={isSidebarOpen} onOpenChange={onSidebarToggle ? (open => !open && onSidebarToggle()) : undefined}>
-        <SheetContent side="left" className="w-72 max-w-[260px] p-0">
+        <SheetContent side="left" className="w-[min(80vw,256px)] max-w-[256px] sm:max-w-[256px] p-0">
           <Sidebar
             collapsed={sidebarCollapsed}
             onCollapseToggle={onSidebarCollapseToggle}

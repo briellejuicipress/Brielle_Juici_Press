@@ -151,8 +151,8 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Pineapple', 'Fresh Mint'],
     nutrition: { calories: 115, carbs: 28, protein: 1, fat: 0 },
     image: '/products/cool-tropics.png',
-    rating: 4.9,
-    reviews: 148,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-CT'),
   },
   {
@@ -171,8 +171,8 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Pineapple', 'Passionfruit'],
     nutrition: { calories: 125, carbs: 30, protein: 1, fat: 0 },
     image: '/products/golden-passion.png',
-    rating: 4.9,
-    reviews: 164,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-GP'),
   },
   {
@@ -191,8 +191,8 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Pineapple', 'Beetroot'],
     nutrition: { calories: 120, carbs: 28, protein: 2, fat: 0 },
     image: '/products/crimson-gold.png',
-    rating: 4.8,
-    reviews: 112,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-CG'),
   },
   {
@@ -211,8 +211,8 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Pineapple', 'Fresh Ginger'],
     nutrition: { calories: 118, carbs: 29, protein: 1, fat: 0 },
     image: '/products/ginger-zing.png',
-    rating: 4.9,
-    reviews: 192,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-GZ'),
   },
   {
@@ -231,8 +231,8 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Pineapple', 'Soursop'],
     nutrition: { calories: 130, carbs: 32, protein: 2, fat: 0 },
     image: '/products/tropic-mist.png',
-    rating: 4.9,
-    reviews: 136,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-TM'),
   },
   {
@@ -251,11 +251,14 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     ingredients: ['Watermelon', 'Ripe Banana'],
     nutrition: { calories: 110, carbs: 27, protein: 1, fat: 0 },
     image: '/products/sweet-melon.png',
-    rating: 4.8,
-    reviews: 128,
+    rating: 0,
+    reviews: 0,
     variants: createStandardVariants('BJP-SM'),
   },
 ] as const;
+
+export const DEFAULT_DELIVERY_FEE = 10;
+export const DEFAULT_FREE_DELIVERY_THRESHOLD = 150;
 
 export const ORDER_FORM_FLAVORS = CANONICAL_CATALOG_PRODUCTS.map((product) => ({
   name: product.name,

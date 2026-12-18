@@ -67,3 +67,54 @@ export const createCommerceOrderSchema = z.object({
   })).min(1).max(100),
   idempotencyKey: z.string().trim().min(8).max(100).regex(/^[A-Za-z0-9_-]+$/),
 });
+
+export const manualOrderItemSchema = z.object({
+  productId: z.string().uuid().nullable().optional(),
+  productName: z.string().trim().min(1).max(160),
+  productSlug: z.string().trim().max(160).nullable().optional(),
+  imageUrl: z.string().trim().max(500).nullable().optional(),
+  quantity: z.coerce.number().int().min(1).max(500),
+  unitPrice: z.coerce.number().finite().min(0).max(50000).optional(),
+});
+
+export const createManualOrderSchema = z.object({
+  manual: z.literal(true).optional(),
+  customer: z.string().trim().min(2).max(120),
+  email: z.union([z.string().trim().email().max(180), z.literal('')]).optional().nullable(),
+  phone: z.string().trim().min(7).max(40),
+  address: z.string().trim().min(3).max(240),
+  area: z.string().trim().max(120).optional().default(''),
+  deliveryInstructions: z.string().trim().max(300).optional().default(''),
+  status: z.enum(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']).default('Pending'),
+  paymentProvider: z
+    .enum(['mtn_momo', 'telecel_cash', 'at_money', 'card', 'cod', 'bank_transfer'])
+    .default('cod'),
+  paymentStatus: z.enum(['pending', 'paid', 'failed', 'refunded']).default('pending'),
+  deliveryFee: z.coerce.number().finite().min(0).max(2000).optional().default(0),
+  discount: z.coerce.number().finite().min(0).max(50000).optional().default(0),
+  placedAt: z.string().datetime().optional().nullable(),
+  deductStock: z.boolean().optional().default(true),
+  items: z.array(manualOrderItemSchema).min(1).max(50),
+});
+
+export const updateOrderDetailsSchema = z.object({
+  orderId: z.string().trim().min(1).max(80),
+  customer: z.string().trim().min(2).max(120).optional(),
+  email: z.union([z.string().trim().email().max(180), z.literal('')]).optional().nullable(),
+  phone: z.string().trim().min(7).max(40).optional(),
+  address: z.string().trim().min(3).max(240).optional(),
+  area: z.string().trim().max(120).optional(),
+  deliveryInstructions: z.string().trim().max(300).optional(),
+  status: z.enum(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']).optional(),
+  paymentProvider: z
+    .enum(['mtn_momo', 'telecel_cash', 'at_money', 'card', 'cod', 'bank_transfer'])
+    .optional(),
+  paymentStatus: z.enum(['pending', 'paid', 'failed', 'refunded']).optional(),
+  deliveryFee: z.coerce.number().finite().min(0).max(2000).optional(),
+  discount: z.coerce.number().finite().min(0).max(50000).optional(),
+  items: z.array(manualOrderItemSchema).min(1).max(50).optional(),
+});
+
+export const deleteOrdersBatchSchema = z.object({
+  identifiers: z.array(z.string().trim().min(1).max(80)).min(1).max(100),
+});

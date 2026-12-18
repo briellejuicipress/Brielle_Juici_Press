@@ -16,7 +16,6 @@ const CONFIG_KEY = 'bjp:config';
 const ORDER_PREFIX = 'bjp:order:';
 
 const KEY_PERMISSIONS: Readonly<Record<string, Permission>> = {
-  brielle_all_orders: 'orders.update',
   'brielle:sales': 'ledger.read',
   'brielle:expenses': 'ledger.read',
 };
@@ -28,7 +27,7 @@ function permissionForKey(key: string | null, prefix: string | null, reading: bo
   }
   if (target === CONFIG_KEY || target === 'bjp_config') return 'settings.manage';
   if (KEY_PERMISSIONS[target]) return KEY_PERMISSIONS[target]!;
-  if (target.startsWith('brielle_all_orders') || target.startsWith('brielle:sales') || target.startsWith('brielle:expenses')) {
+  if (target.startsWith('brielle:sales') || target.startsWith('brielle:expenses')) {
     return reading ? 'orders.read' : 'orders.update';
   }
   return 'settings.manage';

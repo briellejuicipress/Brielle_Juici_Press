@@ -25,7 +25,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { PRODUCTS } from '@/lib/data';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { Magnetic } from '@/components/motion/Magnetic';
 import { TourTrigger } from '@/components/onboarding/GuidedTour';
@@ -55,7 +54,7 @@ export function Navbar() {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [scrolled, setScrolled] = React.useState(false);
-  const [liveProducts, setLiveProducts] = React.useState<CatalogProduct[]>(PRODUCTS);
+  const [liveProducts, setLiveProducts] = React.useState<CatalogProduct[]>([]);
   const loadedProductsRef = React.useRef(false);
   const cartTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const searchTriggerRef = React.useRef<HTMLButtonElement | null>(null);
@@ -287,7 +286,7 @@ export function Navbar() {
         <SheetContent
           side="right"
           data-lenis-prevent="true"
-          className="flex w-[88vw] max-w-xs flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0b0b0b] p-5 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] text-white"
+          className="flex w-[min(80vw,17.5rem)] max-w-[280px] sm:max-w-[280px] flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0b0b0b] p-5 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] text-white"
         >
           <div className="flex min-h-0 flex-1 flex-col gap-5">
             <SheetHeader className="text-left shrink-0 pr-10">

@@ -39,9 +39,9 @@ const SheetContent = React.forwardRef<
         side === 'bottom' &&
           'inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto border-t border-white/10 pb-[max(1.25rem,env(safe-area-inset-bottom))]',
         side === 'left' &&
-          'inset-y-0 left-0 h-dvh max-h-dvh w-[88vw] max-w-sm border-r border-white/10 sm:w-3/4',
+          'inset-y-0 left-0 h-dvh max-h-dvh w-[min(82vw,18rem)] max-w-[300px] sm:max-w-[300px] border-r border-white/10',
         side === 'right' &&
-          'inset-y-0 right-0 h-dvh max-h-dvh w-[88vw] max-w-sm border-l border-white/10 sm:w-3/4',
+          'inset-y-0 right-0 h-dvh max-h-dvh w-[min(88vw,24rem)] max-w-[384px] sm:max-w-[384px] border-l border-white/10',
         className
       )}
       {...props}

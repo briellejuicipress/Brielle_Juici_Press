@@ -39,7 +39,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
         side="right"
         hideCloseButton
         data-lenis-prevent="true"
-        className="flex h-dvh max-h-dvh w-full max-w-md flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0c0c0c] p-0 text-white"
+        className="flex h-dvh max-h-dvh w-[min(90vw,24rem)] max-w-sm sm:max-w-sm flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0c0c0c] p-0 text-white"
       >
         <div className="flex min-h-0 flex-1 flex-col">
           <SheetHeader className="flex shrink-0 flex-row items-center justify-between border-b border-white/10 px-4 py-4 sm:px-6 sm:py-5">

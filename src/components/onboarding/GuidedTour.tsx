@@ -80,12 +80,11 @@ export const TOUR_CATALOG: Record<TourId, TourStepSpec[]> = {
     {
       selectors: [
         '[data-tour="menu-categories"]',
-        '[data-tour="product-gallery-tabs"]',
         '[data-tour="hero-cta"]',
       ],
       title: 'Flavour Filters & Product Views',
       description:
-        'Filter juices by category or switch between Studio photography and Craft & Blend inspection on any bottle page.',
+        'Filter juices by category and inspect cold-pressed bottle photography on any product page.',
       side: 'bottom',
       align: 'start',
     },

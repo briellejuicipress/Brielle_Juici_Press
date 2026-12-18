@@ -10,7 +10,6 @@ import { useAuth } from '@/lib/auth/auth-context';
 import {
   Truck, CreditCard, Banknote, CheckCircle2, ArrowRight, ArrowLeft, Tag, ShoppingBag, Lock, Leaf, Sparkles, Smartphone, AlertCircle } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
-import { COUPONS } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { NavigationCtaLink } from '@/components/motion/CtaButtons';
 import { openBrielleAssistant } from '@/lib/support/assistant-events';
@@ -92,12 +91,12 @@ export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   // Form Fields
-  const [name, setName] = React.useState('Nana Mensah');
-  const [phone, setPhone] = React.useState('+233 24 567 8901');
-  const [email, setEmail] = React.useState('nana.mensah@gmail.com');
+  const [name, setName] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const [email, setEmail] = React.useState('');
   const [area, setArea] = React.useState('East Legon');
-  const [address, setAddress] = React.useState('14 Boundary Road, near American House');
-  const [notes, setNotes] = React.useState('Please call when at the gate. Keep chilled.');
+  const [address, setAddress] = React.useState('');
+  const [notes, setNotes] = React.useState('');
   const [savedAddresses, setSavedAddresses] = React.useState<SavedAddress[]>([]);
   const [step1Error, setStep1Error] = React.useState<string | null>(null);
   const [needsSignIn, setNeedsSignIn] = React.useState(false);
@@ -106,7 +105,7 @@ export default function CheckoutPage() {
 
   // Payment
   const [paymentMethod, setPaymentMethod] = React.useState<'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod'>('mtn_momo');
-  const [momoNumber, setMomoNumber] = React.useState('0245678901');
+  const [momoNumber, setMomoNumber] = React.useState('');
   const [channels, setChannels] = React.useState<PaymentChannels | null>(null);
   const [paymentError, setPaymentError] = React.useState<string | null>(null);
 
@@ -191,8 +190,7 @@ export default function CheckoutPage() {
 
         if (!res.ok) {
           setAppliedDiscount(null);
-          const hints = requestedCouponCode ? `Try ${COUPONS.map((entry) => entry.code).join(', ')}` : '';
-          setCouponError(data.error ? `${data.error}${hints ? `. ${hints}` : ''}` : 'Unable to calculate pricing.');
+          setCouponError(data.error ? data.error : 'Unable to calculate pricing.');
           if (requestedCouponCode) {
             const fallbackRes = await fetch('/api/pricing/quote', {
               method: 'POST',

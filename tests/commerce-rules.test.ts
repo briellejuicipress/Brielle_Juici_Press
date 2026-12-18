@@ -3,7 +3,12 @@ import test from 'node:test';
 import { calculateDeliveryFee } from '../src/lib/commerce/pricing-math.ts';
 import { evaluateCouponRules, type CouponRulesInput } from '../src/lib/commerce/coupon-rules.ts';
 import { pricingQuoteSchema, productInputSchema } from '../src/lib/commerce/schemas.ts';
-import { calculateOrderPricing } from '../src/lib/data.ts';
+import {
+  CANONICAL_CATALOG_PRODUCTS,
+  DEFAULT_DELIVERY_FEE,
+  DEFAULT_FREE_DELIVERY_THRESHOLD,
+} from '../src/lib/commerce/catalog-constants.ts';
+import { calculatePricingTotals } from '../src/lib/commerce/pricing-math.ts';
 
 const now = Date.parse('2026-11-24T12:00:00Z');
 
@@ -83,15 +88,29 @@ test('commerce schemas guard inventory stock, quantities and product references'
   assert.equal(pricingQuoteSchema.safeParse({ items: [{ productId: 'bad-id', quantity: 1 }] }).success, false);
 });
 
-test('demo order pricing applies coupon thresholds and guards quantities without a database', () => {
-  assert.equal(calculateOrderPricing([{ name: 'Watermelon Bliss', qty: 2 }]).rawSubtotal, 70);
-  assert.throws(() => calculateOrderPricing([{ name: 'Watermelon Bliss', qty: 0 }]), /Invalid item quantity/);
-  assert.throws(() => calculateOrderPricing([{ name: 'No Such Juice', qty: 1 }]), /Unknown product/);
+test('canonical catalog pricing applies delivery thresholds without mock product tables', () => {
+  const coolTropics = CANONICAL_CATALOG_PRODUCTS.find((p) => p.slug === 'cool-tropics');
+  const gingerZing = CANONICAL_CATALOG_PRODUCTS.find((p) => p.slug === 'ginger-zing');
+  assert.ok(coolTropics && gingerZing);
+  assert.equal(coolTropics.rating, 0);
+  assert.equal(coolTropics.reviews, 0);
 
-  const discounted = calculateOrderPricing([{ name: 'Green Detox', qty: 3 }], 'reset20');
-  assert.equal(discounted.discount, 25.2);
-  assert.equal(discounted.subtotal, 100.8);
-  assert.equal(discounted.deliveryFee, 10);
-  assert.equal(discounted.total, 110.8);
-  assert.equal(calculateOrderPricing([{ name: 'Green Detox', qty: 5 }]).deliveryFee, 0);
+  const twoBottles = calculatePricingTotals({
+    subtotal: coolTropics.price * 2,
+    discount: 0,
+    deliveryFee: DEFAULT_DELIVERY_FEE,
+    freeDeliveryThreshold: DEFAULT_FREE_DELIVERY_THRESHOLD,
+  });
+  assert.equal(twoBottles.subtotal, 40);
+  assert.equal(twoBottles.deliveryFee, DEFAULT_DELIVERY_FEE);
+  assert.equal(twoBottles.total, 50);
+
+  const freeShippingOrder = calculatePricingTotals({
+    subtotal: gingerZing.price * 8,
+    discount: 0,
+    deliveryFee: DEFAULT_DELIVERY_FEE,
+    freeDeliveryThreshold: DEFAULT_FREE_DELIVERY_THRESHOLD,
+  });
+  assert.equal(freeShippingOrder.deliveryFee, 0);
+  assert.equal(freeShippingOrder.total, 160);
 });

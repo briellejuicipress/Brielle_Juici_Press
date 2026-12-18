@@ -489,7 +489,7 @@ export default function AdminDeliveryPage() {
       </Tabs>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" data-lenis-prevent className="w-full max-w-2xl p-0">
+        <SheetContent side="right" data-lenis-prevent className="w-[min(92vw,30rem)] max-w-lg sm:max-w-lg p-0">
           {selectedDelivery && (
             <div className="h-full flex flex-col">
               <SheetHeader className="px-4 sm:px-6 py-4 pr-12 border-b border-white/8">

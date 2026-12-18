@@ -964,7 +964,7 @@ export default function ProductsManagementPage() {
           </main>
 
           {/* Right Product Editor Panel (Exact replica of Image 3) */}
-          <aside data-lenis-prevent="true" className="hidden lg:flex w-80 xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-6 flex-col justify-between overflow-y-auto">
+          <aside data-lenis-prevent="true" className="hidden xl:flex w-80 2xl:w-96 shrink-0 bg-[#0c0c0c] border-l border-white/8 p-5 2xl:p-6 flex-col justify-between overflow-y-auto">
             <div className="space-y-5">
               {/* Top Bar */}
               <div className="flex items-center justify-between gap-2">
@@ -1053,7 +1053,7 @@ export default function ProductsManagementPage() {
         </div>
 
         <Sheet open={mobileEditorOpen} onOpenChange={setMobileEditorOpen}>
-          <SheetContent side="right" data-lenis-prevent className="w-full sm:max-w-md overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-4 sm:p-6 lg:hidden">
+          <SheetContent side="right" data-lenis-prevent className="w-[min(90vw,24rem)] max-w-sm sm:max-w-sm overflow-y-auto bg-[#0c0c0c] border-l border-white/10 p-4 sm:p-6 xl:hidden">
             <SheetHeader className="text-left pb-3 pr-10">
               <SheetTitle className="break-words">{selectedProduct.id ? `Edit ${selectedProduct.name}` : 'New Product'}</SheetTitle>
               <SheetDescription>Update product details, pricing, stock, or media.</SheetDescription>

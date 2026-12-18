@@ -60,7 +60,7 @@ export function AdminPageShell({
           side="left"
           hideCloseButton
           data-lenis-prevent="true"
-          className="w-[272px] max-w-[88vw] p-0 bg-[#050508] border-r border-white/10 lg:hidden"
+          className="w-[min(80vw,256px)] max-w-[260px] sm:max-w-[260px] p-0 bg-[#050508] border-r border-white/10 md:hidden lg:hidden"
         >
           <SheetTitle className="sr-only">Admin Navigation</SheetTitle>
           <SheetDescription className="sr-only">

@@ -63,23 +63,16 @@ test('homepage hero, menu gallery transitions, and storytelling pages run smooth
   await expect(page.getByRole('heading', { name: 'What Juice Lovers Say' })).toBeVisible();
 });
 
-test('product detail toggles lazy 3D bottle storytelling inside Craft & Blend without polluting checkout or admin routes', async ({
+test('product detail removes Craft & Blend 3D canvas while checkout and admin routes remain free of 3D canvases', async ({
   page,
 }) => {
   await mockProducts(page);
   await page.goto('/catalog/pineapple-ginger-boost', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Pineapple Ginger Boost' })).toBeVisible();
 
-  // Studio view should not mount the Craft & Blend 3D canvas initially
+  // Product detail should have zero 3D canvases and no Craft & Blend tab
   await expect(page.locator('canvas')).toHaveCount(0);
-
-  // Switch gallery tab to Craft & Blend (mounts selective 3D bottle showcase when WebGL is available)
-  await page.getByRole('tab', { name: /craft & blend/i }).click();
-  await expect(page.getByText('Batch Breakdown')).toBeVisible();
-
-  // Switch back to Studio View (must clean up 3D canvas completely)
-  await page.getByRole('tab', { name: /studio view/i }).click();
-  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /craft & blend/i })).toHaveCount(0);
 
   // Checkout and admin routes remain free of 3D canvases
   await page.goto('/checkout', { waitUntil: 'domcontentloaded' });

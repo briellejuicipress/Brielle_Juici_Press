@@ -1,7 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { DELIVERY_FEE, FREE_DELIVERY_THRESHOLD } from '@/lib/data';
+import {
+  DEFAULT_DELIVERY_FEE,
+  DEFAULT_FREE_DELIVERY_THRESHOLD,
+} from '@/lib/commerce/catalog-constants';
 
 interface StoreConfig {
   deliveryFee: number;
@@ -9,8 +12,8 @@ interface StoreConfig {
 }
 
 const DEFAULT_CONFIG: StoreConfig = {
-  deliveryFee: DELIVERY_FEE,
-  freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD,
+  deliveryFee: DEFAULT_DELIVERY_FEE,
+  freeDeliveryThreshold: DEFAULT_FREE_DELIVERY_THRESHOLD,
 };
 
 const StoreConfigContext = React.createContext<StoreConfig>(DEFAULT_CONFIG);

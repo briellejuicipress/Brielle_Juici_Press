@@ -610,10 +610,8 @@ test('product detail gallery tabs, related blends, mobile nav drawer, and checko
   await waitForNavbarHydration(page);
   await expect(page.getByRole('heading', { name: 'Pineapple Ginger Boost' })).toBeVisible();
 
-  await page.getByRole('tab', { name: /craft & blend/i }).click();
-  await expect(page.getByText('Batch Breakdown')).toBeVisible();
-  await expect(page.getByText('Pineapple', { exact: true }).first()).toBeVisible();
-
+  await expect(page.getByRole('tab', { name: /craft & blend/i })).toHaveCount(0);
+  await expect(page.locator('canvas')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'More Cold-Pressed Blends' })).toBeVisible();
   await page.getByRole('button', { name: 'Increase quantity' }).click();
   await expect(page.getByText(/Subtotal \(2 bottles\)/i)).toBeVisible();

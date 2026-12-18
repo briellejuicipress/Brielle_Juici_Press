@@ -3,7 +3,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Product, CartItem, User } from '@/types';
-import { DELIVERY_FEE, FREE_DELIVERY_THRESHOLD } from '@/lib/data';
+import {
+  DEFAULT_DELIVERY_FEE,
+  DEFAULT_FREE_DELIVERY_THRESHOLD,
+} from '@/lib/commerce/catalog-constants';
 
 interface CartState {
   items: CartItem[];
@@ -51,7 +54,8 @@ interface CheckoutState {
 
 function computeTotals(items: CartItem[]) {
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const deliveryFee = subtotal > FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : DELIVERY_FEE;
+  const deliveryFee =
+    subtotal > DEFAULT_FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : DEFAULT_DELIVERY_FEE;
   return {
     items,
     subtotal,

@@ -54,7 +54,7 @@ export function Sidebar({ collapsed = false, onCollapseToggle, viewMode }: Sideb
     <div
       className={cn(
         'flex h-full flex-col bg-black transition-all duration-300 ease-in-out',
-        collapsed ? 'w-[72px]' : 'w-[260px]'
+        collapsed ? 'w-[64px]' : 'w-[224px]'
       )}
       role="navigation"
       aria-label={viewMode === 'customer' ? 'Customer navigation' : 'Admin navigation'}

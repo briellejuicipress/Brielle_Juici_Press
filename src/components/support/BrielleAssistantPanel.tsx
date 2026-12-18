@@ -302,7 +302,7 @@ export function BrielleAssistantPanel({
         side="right"
         hideCloseButton
         data-lenis-prevent="true"
-        className="flex h-dvh max-h-dvh w-full max-w-md flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0b0b0b] p-0 text-white"
+        className="flex h-dvh max-h-dvh w-[min(90vw,24rem)] max-w-sm sm:max-w-sm flex-col justify-between overflow-hidden border-l border-white/10 bg-[#0b0b0b] p-0 text-white"
       >
         <SheetHeader className="flex flex-row items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5">

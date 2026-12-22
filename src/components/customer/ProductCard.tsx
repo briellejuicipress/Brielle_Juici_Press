@@ -7,7 +7,7 @@ import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatCurrency } from '@/lib/utils';
 import { Product } from '@/types';
-import { Star, Plus, Minus, Leaf } from 'lucide-react';
+import { Star, Leaf } from 'lucide-react';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { AddToCartButton } from '@/components/motion/CtaButtons';
 
@@ -23,13 +23,10 @@ export function ProductCard({ product, variant = 'default', onAddToCart, showAdd
   const hasImage = Boolean(primaryImage?.url && primaryImage.url.trim().length > 0);
   const rating = product.rating || 0;
   const reviewCount = product.reviewCount || 0;
-  const [quantity, setQuantity] = React.useState(1);
-
-  const maxStock = product.stockQuantity > 0 ? product.stockQuantity : 99;
 
   const triggerAdd = () => {
     if (product.stockQuantity <= 0) return false;
-    onAddToCart?.(product, quantity);
+    onAddToCart?.(product, 1);
     return true;
   };
 
@@ -134,35 +131,15 @@ export function ProductCard({ product, variant = 'default', onAddToCart, showAdd
           )}
         </CardContent>
         {showAddToCart && (
-          <CardFooter className="p-4 pt-0 flex-wrap gap-2">
-            <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="cta-base cta-touch flex h-8 w-7 items-center justify-center rounded-md text-neutral-400 hover:text-white"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-5 text-center text-xs font-semibold text-white">{quantity}</span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
-                disabled={quantity >= maxStock}
-                aria-label="Increase quantity"
-                className="cta-base cta-touch flex h-8 w-7 items-center justify-center rounded-md text-neutral-400 hover:text-white"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
+          <CardFooter className="p-4 pt-0">
             <AddToCartButton
               productId={product.id}
               productName={product.name}
-              quantity={quantity}
+              quantity={1}
               stock={product.stockQuantity}
               showCartIcon
               onAdd={triggerAdd}
-              className="min-w-[120px] flex-1"
+              className="w-full"
             />
           </CardFooter>
         )}
@@ -223,34 +200,14 @@ export function ProductCard({ product, variant = 'default', onAddToCart, showAdd
         </div>
       </CardContent>
       {showAddToCart && (
-        <CardFooter className="p-4 pt-0 flex-wrap gap-2">
-          <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1">
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              aria-label="Decrease quantity"
-              className="cta-base cta-touch flex h-8 w-7 items-center justify-center rounded-md text-neutral-400 hover:text-white"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="w-5 text-center text-xs font-semibold text-white">{quantity}</span>
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
-              disabled={quantity >= maxStock}
-              aria-label="Increase quantity"
-              className="cta-base cta-touch flex h-8 w-7 items-center justify-center rounded-md text-neutral-400 hover:text-white"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </div>
+        <CardFooter className="p-4 pt-0">
           <AddToCartButton
             productId={product.id}
             productName={product.name}
-            quantity={quantity}
+            quantity={1}
             stock={product.stockQuantity}
             onAdd={triggerAdd}
-            className="min-w-[120px] flex-1"
+            className="w-full"
           />
         </CardFooter>
       )}

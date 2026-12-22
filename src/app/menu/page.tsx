@@ -9,8 +9,6 @@ import type { CatalogProduct } from '@/lib/commerce/types';
 import { useCartStore } from '@/hooks/store';
 import {
   Heart,
-  Minus,
-  Plus,
   Leaf,
   FlaskConical,
   Droplet,
@@ -41,16 +39,6 @@ export default function MenuPage() {
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = React.useState('All');
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [quantities, setQuantities] = React.useState<Record<string, number>>({
-    '1': 1,
-    '2': 1,
-    '3': 1,
-    '4': 1,
-    '5': 1,
-    '6': 1,
-    '7': 1,
-    '8': 1,
-  });
   const [wishlist, setWishlist] = React.useState<Record<string, boolean>>({});
   const [likedId, setLikedId] = React.useState<string | null>(null);
 
@@ -165,15 +153,6 @@ export default function MenuPage() {
     };
   }, [selectedCategory]);
 
-  const updateQty = (id: string, delta: number) => {
-    const product = products.find((p) => p.id === id);
-    const maxStock = product && product.stock > 0 ? product.stock : 99;
-    setQuantities((prev) => ({
-      ...prev,
-      [id]: Math.min(maxStock, Math.max(1, (prev[id] || 1) + delta)),
-    }));
-  };
-
   const toggleWishlist = (id: string) => {
     setWishlist((prev) => {
       const next = { ...prev, [id]: !prev[id] };
@@ -190,7 +169,6 @@ export default function MenuPage() {
 
   const handleAddToCart = (product: CatalogProduct) => {
     if (product.stock <= 0) return;
-    const qty = quantities[product.id] || 1;
     addItem(
       {
         id: product.id,
@@ -242,7 +220,7 @@ export default function MenuPage() {
         createdAt: '2025-01-01',
         updatedAt: '2025-01-01',
       },
-      qty
+      1
     );
 
     setAddedToast(product.name);
@@ -369,7 +347,7 @@ export default function MenuPage() {
                       productId={featuredProduct?.id}
                       productName={featuredProduct?.name ?? 'THE ROYAL BOX'}
                       stock={featuredProduct?.stock ?? 0}
-                      quantity={featuredProduct ? quantities[featuredProduct.id] || 1 : 1}
+                      quantity={1}
                       showCartIcon
                       size="default"
                       className="rounded-full px-5 sm:px-6"
@@ -473,7 +451,6 @@ export default function MenuPage() {
               }`}
             >
               {filteredProducts.map((product, index) => {
-                const qty = quantities[product.id] || 1;
                 const isFavorite = wishlist[product.id];
                 const isAdded = addedToast === product.name;
 
@@ -574,37 +551,11 @@ export default function MenuPage() {
                         </div>
                       </div>
 
-                      <div className="relative z-[4] flex flex-wrap items-center gap-2">
-                        <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1 py-0.5">
-                          <button
-                            type="button"
-                            onClick={() => updateQty(product.id, -1)}
-                            className="cta-base cta-touch flex h-7 w-6 items-center justify-center rounded text-neutral-400 hover:text-white"
-                            aria-label="Decrease quantity"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span
-                            key={qty}
-                            className="animate-badge-pop w-5 text-center text-xs font-semibold text-white"
-                          >
-                            {qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateQty(product.id, 1)}
-                            disabled={product.stock > 0 && qty >= product.stock}
-                            className="cta-base cta-touch flex h-7 w-6 items-center justify-center rounded text-neutral-400 hover:text-white"
-                            aria-label="Increase quantity"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-
+                      <div className="relative z-[4]">
                         <AddToCartButton
                           productId={product.id}
                           productName={product.name}
-                          quantity={qty}
+                          quantity={1}
                           stock={product.stock}
                           added={isAdded}
                           showCartIcon
@@ -613,7 +564,7 @@ export default function MenuPage() {
                             handleAddToCart(product);
                             return true;
                           }}
-                          className="min-w-[116px] flex-1 rounded-lg"
+                          className="w-full rounded-lg"
                         />
                       </div>
                     </div>

@@ -12,7 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { Reveal } from '@/components/motion/Reveal';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { GsapGalleryStage } from '@/components/motion/GsapStagger';
-import { Star, Plus, Minus, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight } from 'lucide-react';
+import { Star, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/commerce/types';
 import { formatCurrency } from '@/lib/utils';
 import { Product } from '@/types';
@@ -187,13 +187,11 @@ export default function ProductDetailPage() {
     };
   }, [source]);
 
-  const [quantity, setQuantity] = React.useState(1);
-  const maxStock = product && product.stockQuantity > 0 ? product.stockQuantity : 99;
   const primaryImage = product.images[0];
   const hasPrimaryImage = Boolean(primaryImage?.url && primaryImage.url.trim().length > 0);
 
   const handleAddToCart = () => {
-    addItem(product, quantity);
+    addItem(product, 1);
     return true;
   };
 
@@ -438,56 +436,13 @@ export default function ProductDetailPage() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-3xl font-bold text-white">{formatCurrency(product.price)}</p>
-                  {quantity > 1 && (
-                    <p className="mt-0.5 text-xs text-neutral-400">
-                      Subtotal ({quantity}{' '}
-                      {product.categoryId.toLowerCase() === 'packages'
-                        ? quantity === 1
-                          ? 'package'
-                          : 'packages'
-                        : quantity === 1
-                          ? 'bottle'
-                          : 'bottles'}
-                      ):{' '}
-                      <span className="font-semibold text-white">
-                        {formatCurrency(product.price * quantity)}
-                      </span>
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    aria-label="Decrease quantity"
-                    className="h-11 w-11 border-white/10 text-white hover:bg-white/10"
-                  >
-                    <Minus className="h-5 w-5" />
-                  </Button>
-                  <span
-                    key={quantity}
-                    className="w-10 animate-hit-pop text-center text-lg font-semibold"
-                  >
-                    {quantity}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setQuantity(Math.min(maxStock, quantity + 1))}
-                    disabled={quantity >= maxStock}
-                    aria-label="Increase quantity"
-                    className="h-11 w-11 border-white/10 text-white hover:bg-white/10"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </Button>
                 </div>
               </div>
 
               <AddToCartButton
                 productId={product.id}
                 productName={product.name}
-                quantity={quantity}
+                quantity={1}
                 stock={product.stockQuantity}
                 showCartIcon
                 size="xl"

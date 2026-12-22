@@ -242,3 +242,19 @@ test('admin shell, sidebar, scorecard contrast, confirmation dialogs, and chart 
     assert.match(source, /AdminChartTooltip/, `${chartView} must render AdminChartTooltip`);
   }
 });
+
+test('customer product cards and detail view render Add to Cart without quantity counters', () => {
+  for (const relPath of [
+    'src/app/menu/page.tsx',
+    'src/components/customer/ProductCard.tsx',
+    'src/app/catalog/[slug]/page.tsx',
+  ]) {
+    const source = readFileSync(resolve(process.cwd(), relPath), 'utf8');
+    assert.match(source, /<AddToCartButton/, `${relPath} must keep AddToCartButton`);
+    assert.doesNotMatch(
+      source,
+      /Decrease quantity|Increase quantity/,
+      `${relPath} must omit pre-add quantity counter buttons`
+    );
+  }
+});

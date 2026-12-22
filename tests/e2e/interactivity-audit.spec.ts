@@ -112,11 +112,10 @@ test('menu search, category filter, wishlist persistence, stock limits, and sing
   const boostCard = page
     .locator('div.group')
     .filter({ has: page.locator('h3', { hasText: 'Pineapple Ginger Boost' }) })
-    .filter({ has: page.getByRole('button', { name: 'Increase quantity' }) })
     .first();
-  await boostCard.getByRole('button', { name: 'Increase quantity' }).click();
-  await expect(boostCard.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
+  await expect(boostCard.getByRole('button', { name: 'Increase quantity' })).toHaveCount(0);
   await boostCard.getByRole('button', { name: 'Add to Cart' }).click();
+  await boostCard.getByRole('button', { name: /added/i }).click();
 
   await page.getByRole('button', { name: /shopping cart, 2 items/i }).click();
   const cart = page.getByRole('dialog');
@@ -614,9 +613,9 @@ test('product detail gallery tabs, related blends, mobile nav drawer, and checko
   await expect(page.getByRole('tab', { name: /craft & blend/i })).toHaveCount(0);
   await expect(page.locator('canvas')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'More Cold-Pressed Blends' })).toBeVisible();
-  await page.getByRole('button', { name: 'Increase quantity' }).click();
-  await expect(page.getByText(/Subtotal \(2 bottles\)/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Increase quantity' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Add to Cart' }).click();
+  await page.getByRole('button', { name: /added/i }).click();
   await expect(page.getByRole('button', { name: /shopping cart, 2 items/i })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });

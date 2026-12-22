@@ -119,8 +119,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'e2e-local-supabase-anon-key-000000',
       SUPABASE_SERVICE_ROLE_KEY: 'e2e-local-supabase-service-role-key-000000',
       APP_OWNER_USER_ID: '',
-      PAYSTACK_MODE: 'test',
-      PAYSTACK_ALLOW_LIVE: 'false',
+      MTN_MOMO_ENVIRONMENT: 'sandbox',
+      MTN_MOMO_ALLOW_PRODUCTION: 'false',
     } as Record<string, string>,
   },
 });

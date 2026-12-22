@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { unmatchedWebhookEventKey } from '../src/lib/payments/payment-validation.ts';
+import { unmatchedCallbackEventKey } from '../src/lib/payments/payment-validation.ts';
 import { isSettledPaymentStatus } from '../src/lib/payments/payment-types.ts';
 import { evaluateCouponRules, type CouponRulesInput } from '../src/lib/commerce/coupon-rules.ts';
 import { clientIdentifier } from '../src/lib/security/client-identity.ts';
@@ -16,12 +16,12 @@ function request(headers: Record<string, string>) {
   };
 }
 
-test('unmatched webhook events never claim the normal event key', () => {
+test('unmatched callback events never claim a normal transaction key', () => {
   const bodyHash = 'a'.repeat(64);
-  const unmatched = unmatchedWebhookEventKey(bodyHash);
+  const unmatched = unmatchedCallbackEventKey(bodyHash);
   assert.equal(unmatched, `unmatched:${bodyHash}`);
-  assert.notEqual(unmatched, 'charge.success|123|brl-1|success|1000|GHS');
-  assert.equal(unmatchedWebhookEventKey('b'.repeat(600)).length, 500);
+  assert.notEqual(unmatched, 'mtn.callback:123');
+  assert.equal(unmatchedCallbackEventKey('b'.repeat(600)).length, 500);
 });
 
 test('settled payment statuses are recognized consistently', () => {

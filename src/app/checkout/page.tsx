@@ -48,20 +48,28 @@ function createIdempotencyKey(prefix: string): string {
 
 type PaymentChannels = {
   success: boolean;
-  mode: 'test' | 'live';
-  card: boolean;
+  provider?: string;
+  mode: 'sandbox' | 'production';
+  targetEnvironment?: string;
+  currency?: string;
+  configured: boolean;
   mobileMoney: boolean;
+  cashOnDelivery: boolean;
   note: string;
 };
 
 type InitializedPayment = {
-  kind: 'redirect' | 'mobile_money';
+  kind: 'mobile_money';
   reference: string;
+  externalTransactionId?: string | null;
   orderNumber: string;
-  mode: 'test' | 'live';
+  mode: 'sandbox' | 'production';
+  currency?: string;
+  amountPesewas?: number;
   status: string;
-  authorizationUrl?: string;
+  lifecycleState?: string;
   displayText?: string;
+  reused?: boolean;
 };
 
 const ACCRA_AREAS = [
@@ -104,7 +112,7 @@ export default function CheckoutPage() {
   const dirtyMomoRef = React.useRef(false);
 
   // Payment
-  const [paymentMethod, setPaymentMethod] = React.useState<'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod'>('mtn_momo');
+  const [paymentMethod, setPaymentMethod] = React.useState<'mtn_momo' | 'cod'>('mtn_momo');
   const [momoNumber, setMomoNumber] = React.useState('');
   const [channels, setChannels] = React.useState<PaymentChannels | null>(null);
   const [paymentError, setPaymentError] = React.useState<string | null>(null);
@@ -230,11 +238,8 @@ export default function CheckoutPage() {
         if (controller.signal.aborted) return;
         setChannels(data);
         setPaymentMethod((current) => {
-          if (current === 'card' && !data.card) {
-            return data.mobileMoney ? 'mtn_momo' : 'cod';
-          }
-          if (current !== 'card' && current !== 'cod' && !data.mobileMoney) {
-            return data.card ? 'card' : 'cod';
+          if (current === 'mtn_momo' && !data.mobileMoney) {
+            return 'cod';
           }
           return current;
         });
@@ -258,14 +263,18 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsProcessing(true);
+    if (isProcessing) return;
     setPaymentError(null);
     setNeedsSignIn(false);
+    setIsProcessing(true);
 
     try {
-      const res = await fetch('/api/orders', {
+      const orderRes = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+        headers: {
+          'Content-Type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
         body: JSON.stringify({
           customer: name.trim(),
           email: email.trim() || undefined,
@@ -275,74 +284,70 @@ export default function CheckoutPage() {
           deliveryInstructions: notes.trim(),
           couponCode: appliedDiscount?.code ?? null,
           paymentProvider: paymentMethod,
-          items: JSON.parse(cartKey) as Array<{ productId: string; quantity: number }>,
+          cardLast4: null,
+          items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
           idempotencyKey,
         }),
       });
 
-      const data = (await res.json()) as { success?: boolean; order?: CreatedOrder; error?: string };
-      if (!res.ok || !data.success || !data.order) {
-        if (res.status === 401) {
-          setNeedsSignIn(true);
-          setPaymentError('Please sign in to your account to complete checkout.');
-        } else {
-          setPaymentError(data.error || 'Failed to place order');
-          setIdempotencyKey(createIdempotencyKey('order'));
-        }
-        setIsProcessing(false);
-        return;
-      }
-
-      const order = data.order;
-      const orderTarget = order.uuid ?? order.id;
-
-      if (paymentMethod === 'cod') {
-        clearCart();
-        router.push(`/checkout/confirmation/${order.id}`);
-        return;
-      }
-
-      const initRes = await fetch('/api/payments/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: orderTarget,
-          channel: paymentMethod === 'card' ? 'card' : 'mobile_money',
-          mobileProvider: paymentMethod === 'card' ? undefined : paymentMethod,
-          phone: paymentMethod === 'card' ? undefined : momoNumber.trim(),
-          idempotencyKey: paymentIdempotencyKey,
-        }),
-      });
-      const initData = (await initRes.json()) as {
+      const orderData = (await orderRes.json().catch(() => ({}))) as {
         success?: boolean;
-        payment?: InitializedPayment;
+        order?: CreatedOrder;
         error?: string;
         code?: string;
       };
 
-      if (!initRes.ok || !initData.success || !initData.payment) {
-        setPaymentError(initData.error || 'Payment could not be started');
+      if (orderRes.status === 401) {
+        setNeedsSignIn(true);
+        setPaymentError('Please sign in to your account to complete checkout.');
+        setIsProcessing(false);
+        return;
+      }
+
+      if (!orderRes.ok || !orderData.success || !orderData.order) {
+        setPaymentError(orderData.error || 'Unable to place your order. Please check your details.');
+        setIdempotencyKey(createIdempotencyKey('order'));
+        setIsProcessing(false);
+        return;
+      }
+
+      const createdOrder = orderData.order;
+      if (paymentMethod === 'cod') {
+        clearCart();
+        router.push(`/checkout/confirmation/${createdOrder.id}`);
+        return;
+      }
+
+      const payRes = await fetch('/api/payments/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: createdOrder.uuid ?? createdOrder.id,
+          channel: 'mobile_money',
+          method: 'mtn_momo',
+          phone: momoNumber.trim(),
+          idempotencyKey: paymentIdempotencyKey,
+        }),
+      });
+
+      const payData = (await payRes.json().catch(() => ({}))) as {
+        success?: boolean;
+        payment?: InitializedPayment;
+        error?: string;
+      };
+
+      if (!payRes.ok || !payData.success || !payData.payment) {
         setPaymentIdempotencyKey(createIdempotencyKey('pay'));
         clearCart();
-        router.push(`/checkout/confirmation/${order.id}?payment=init_failed`);
+        router.push(`/checkout/confirmation/${createdOrder.id}?payment=init_failed`);
         return;
       }
 
-      const payment = initData.payment;
       clearCart();
-
-      if (payment.kind === 'redirect' && payment.authorizationUrl) {
-        window.location.assign(payment.authorizationUrl);
-        return;
-      }
-
-      setIsProcessing(false);
-      router.replace(
-        `/checkout/confirmation/${order.id}?reference=${encodeURIComponent(payment.reference)}&payment=awaiting_approval`
+      router.push(
+        `/checkout/confirmation/${createdOrder.id}?reference=${encodeURIComponent(payData.payment.reference)}`
       );
-    } catch (err) {
-      console.error(err);
-      setIdempotencyKey(createIdempotencyKey('order'));
+    } catch {
       setPaymentError('Unable to complete checkout. Please check your orders and try again.');
       setIsProcessing(false);
     }
@@ -659,12 +664,12 @@ export default function CheckoutPage() {
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-lg font-bold text-white">Select Payment Method</h2>
-                      <p className="text-xs text-neutral-400">Instant Mobile Money, Card via Paystack, or Cash</p>
+                      <p className="text-xs text-neutral-400">Direct MTN Mobile Money Collections or Cash on Delivery</p>
                     </div>
                   </div>
 
                   <span className="shrink-0 text-[10px] text-white bg-white/10 border border-white/20 px-2.5 py-0.5 rounded-full font-bold">
-                    {channels?.mode === 'live' ? 'Paystack Live' : 'Paystack Test Mode'}
+                    {channels?.mode === 'production' ? 'MTN MoMo Live' : 'MTN MoMo Sandbox'}
                   </span>
                 </div>
 
@@ -693,8 +698,8 @@ export default function CheckoutPage() {
                         <p className="font-bold text-sm text-white">MTN Mobile Money (MoMo)</p>
                         <p className="text-[11px] text-neutral-400">
                           {channels && !channels.mobileMoney
-                            ? 'Currently unavailable on merchant gateway'
-                            : 'Instant prompt to your phone for PIN approval'}
+                            ? channels.note || 'MTN Mobile Money gateway configuration pending'
+                            : 'Check your phone and approve the MTN Mobile Money payment request'}
                         </p>
                       </div>
                     </div>
@@ -706,129 +711,6 @@ export default function CheckoutPage() {
                       onChange={() => {
                         setPaymentError(null);
                         setPaymentMethod('mtn_momo');
-                      }}
-                      className="shrink-0 text-white focus:ring-0"
-                    />
-                  </label>
-
-                  {/* Telecel Cash */}
-                  <label
-                    onClick={() => {
-                      if (channels && !channels.mobileMoney) return;
-                      setPaymentError(null);
-                      setPaymentMethod('telecel_cash');
-                    }}
-                    className={`flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border transition-all ${
-                      channels && !channels.mobileMoney
-                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
-                        : paymentMethod === 'telecel_cash'
-                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.2)]'
-                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
-                      <div className="w-10 h-10 shrink-0 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
-                        TC
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm text-white">Telecel Cash (Vodafone)</p>
-                        <p className="text-[11px] text-neutral-400">
-                          {channels && !channels.mobileMoney
-                            ? 'Currently unavailable on merchant gateway'
-                            : 'Enter your Telecel voucher or receive prompt'}
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      disabled={Boolean(channels && !channels.mobileMoney)}
-                      checked={paymentMethod === 'telecel_cash'}
-                      onChange={() => {
-                        setPaymentError(null);
-                        setPaymentMethod('telecel_cash');
-                      }}
-                      className="shrink-0 text-white focus:ring-0"
-                    />
-                  </label>
-
-                  {/* AT Money */}
-                  <label
-                    onClick={() => {
-                      if (channels && !channels.mobileMoney) return;
-                      setPaymentError(null);
-                      setPaymentMethod('at_money');
-                    }}
-                    className={`flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border transition-all ${
-                      channels && !channels.mobileMoney
-                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
-                        : paymentMethod === 'at_money'
-                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.2)]'
-                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
-                      <div className="w-10 h-10 shrink-0 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
-                        ATL
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm text-white">AT Money (AirtelTigo)</p>
-                        <p className="text-[11px] text-neutral-400">
-                          {channels && !channels.mobileMoney
-                            ? 'Currently unavailable on merchant gateway'
-                            : 'Receive an on-screen and USSD approval prompt'}
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      disabled={Boolean(channels && !channels.mobileMoney)}
-                      checked={paymentMethod === 'at_money'}
-                      onChange={() => {
-                        setPaymentError(null);
-                        setPaymentMethod('at_money');
-                      }}
-                      className="shrink-0 text-white focus:ring-0"
-                    />
-                  </label>
-
-                  {/* Debit / Credit Card via Paystack */}
-                  <label
-                    onClick={() => {
-                      if (channels && !channels.card) return;
-                      setPaymentError(null);
-                      setPaymentMethod('card');
-                    }}
-                    className={`flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border transition-all ${
-                      channels && !channels.card
-                        ? 'opacity-50 cursor-not-allowed bg-white/[0.02] border-white/5'
-                        : paymentMethod === 'card'
-                        ? 'cursor-pointer bg-white/10 border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.2)]'
-                        : 'cursor-pointer bg-white/5 border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
-                      <div className="w-10 h-10 shrink-0 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs">
-                        <CreditCard className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm text-white">Debit / Credit Card (Visa & Mastercard)</p>
-                        <p className="text-[11px] text-neutral-400">
-                          {channels && !channels.card
-                            ? channels.note || 'Online card checkout requires Paystack configuration'
-                            : 'Secure checkout powered by Paystack Ghana'}
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      disabled={Boolean(channels && !channels.card)}
-                      checked={paymentMethod === 'card'}
-                      onChange={() => {
-                        setPaymentError(null);
-                        setPaymentMethod('card');
                       }}
                       className="shrink-0 text-white focus:ring-0"
                     />
@@ -869,11 +751,11 @@ export default function CheckoutPage() {
                 </div>
 
                 {/* Conditional Fields based on method */}
-                {paymentMethod !== 'card' && paymentMethod !== 'cod' && (
-                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2 text-xs">
+                {paymentMethod === 'mtn_momo' && (
+                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2.5 text-xs">
                     <label className="flex items-center gap-2 text-neutral-300 font-medium">
                       <Smartphone className="w-3.5 h-3.5" />
-                      Mobile Money Number for Prompt
+                      MTN Mobile Money Number for Approval Prompt
                     </label>
                     <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                       <input
@@ -884,23 +766,13 @@ export default function CheckoutPage() {
                           setMomoNumber(e.target.value);
                           setPaymentError(null);
                         }}
-                        placeholder="024 XXX XXXX"
+                        placeholder="024 XXX XXXX or 233 24 XXX XXXX"
                         className="min-w-0 flex-1 h-11 px-3 rounded-xl bg-white/5 border border-white/10 text-base sm:text-sm text-white focus:outline-none focus:border-white/20"
                       />
-                      <span className="shrink-0 text-[11px] text-neutral-400">GH₵ {total.toFixed(2)} prompt</span>
+                      <span className="shrink-0 text-[11px] text-neutral-400">GH₵ {total.toFixed(2)}</span>
                     </div>
-                  </div>
-                )}
-
-                {paymentMethod === 'card' && (
-                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2 text-xs">
-                    <div className="flex items-center gap-2 text-white font-semibold">
-                      <Lock className="w-3.5 h-3.5" />
-                      Card details are entered on Paystack
-                    </div>
-                    <p className="text-neutral-400 leading-relaxed">
-                      After you confirm, you will be redirected to Paystack&apos;s secure checkout. Never enter card
-                      numbers, CVV or bank PINs here. BRIELLE does not store card details.
+                    <p className="text-[11px] text-neutral-400 leading-relaxed">
+                      Check your phone and approve the MTN Mobile Money payment request after confirming. Never enter your MoMo PIN or OTP on our website.
                     </p>
                   </div>
                 )}
@@ -929,23 +801,24 @@ export default function CheckoutPage() {
                     state={paymentError ? 'error' : 'idle'}
                     showStateIcon={false}
                     onClick={() => {
-                      if (paymentMethod !== 'card' && paymentMethod !== 'cod') {
+                      if (paymentMethod === 'mtn_momo') {
                         if (channels && !channels.mobileMoney) {
-                          setPaymentError('Mobile Money is currently unavailable. Please choose another method.');
+                          setPaymentError('MTN Mobile Money is currently unavailable. Please choose Cash on Delivery.');
                           return;
                         }
                         const digits = momoNumber.replace(/\D/g, '');
-                        const validGh =
-                          (digits.startsWith('0') && digits.length === 10) ||
-                          (digits.startsWith('233') && digits.length === 12);
+                        const normalizedSubscriber = digits.startsWith('00233')
+                          ? digits.slice(5)
+                          : digits.startsWith('233')
+                          ? digits.slice(3)
+                          : digits.startsWith('0')
+                          ? digits.slice(1)
+                          : '';
+                        const validGh = /^(?:2[0345678]|5[0345679])\d{7}$/.test(normalizedSubscriber);
                         if (!validGh) {
-                          setPaymentError('Enter a valid 10-digit Ghanaian Mobile Money number (e.g. 0245678901).');
+                          setPaymentError('Enter a valid Ghanaian Mobile Money number (e.g. 0245678901 or 233245678901).');
                           return;
                         }
-                      }
-                      if (paymentMethod === 'card' && channels && !channels.card) {
-                        setPaymentError('Card payments are currently unavailable. Please choose Cash on Delivery.');
-                        return;
                       }
                       setPaymentError(null);
                       setStep(3);
@@ -995,19 +868,18 @@ export default function CheckoutPage() {
                       </button>
                     </div>
                     <p className="font-semibold text-white">
-                      {paymentMethod === 'mtn_momo'
-                        ? 'MTN Mobile Money'
-                        : paymentMethod === 'telecel_cash'
-                        ? 'Telecel Cash'
-                        : paymentMethod === 'at_money'
-                        ? 'AT Money (AirtelTigo)'
-                        : paymentMethod === 'card'
-                        ? 'Paystack Card'
-                        : 'Cash on Delivery'}
+                      {paymentMethod === 'mtn_momo' ? 'MTN Mobile Money' : 'Cash on Delivery'}
                     </p>
-                    <p className="text-neutral-400">Total to charge: GH₵ {total.toFixed(2)}</p>
+                    <p className="text-neutral-400">
+                      Total to charge: GH₵ {total.toFixed(2)}
+                      {paymentMethod === 'mtn_momo' && channels?.mode === 'sandbox'
+                        ? ` (MTN Sandbox ${channels.currency ?? 'EUR'} test prompt)`
+                        : ''}
+                    </p>
                     <p className="text-[11px] text-white font-semibold mt-1">
-                      Instant WhatsApp & SMS receipt
+                      {paymentMethod === 'mtn_momo'
+                        ? 'Check your phone and approve the MTN Mobile Money payment request.'
+                        : 'Pay cash or mobile transfer upon rider delivery'}
                     </p>
                   </div>
                 </div>
@@ -1046,13 +918,21 @@ export default function CheckoutPage() {
                     variant="checkout"
                     size="xl"
                     state={isProcessing ? 'loading' : paymentError ? 'error' : 'idle'}
-                    loadingLabel="Confirming with Paystack..."
+                    loadingLabel={
+                      paymentMethod === 'mtn_momo'
+                        ? 'Sending MTN MoMo request...'
+                        : 'Placing order...'
+                    }
                     showStateIcon={isProcessing || Boolean(paymentError)}
                     disabled={isProcessing}
                     onClick={handlePlaceOrder}
                     className="w-full sm:w-auto px-8 text-sm"
                   >
-                    <span>Place Order · GH₵ {total.toFixed(2)}</span>
+                    <span>
+                      {paymentMethod === 'mtn_momo'
+                        ? `Pay Now · GH₵ ${total.toFixed(2)}`
+                        : `Place Order · GH₵ ${total.toFixed(2)}`}
+                    </span>
                     {!isProcessing && <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />}
                   </Button>
                 </div>

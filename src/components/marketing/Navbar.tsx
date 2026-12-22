@@ -383,11 +383,11 @@ export function Navbar() {
                 ref={searchInputRef}
                 type="text"
                 autoFocus
-                placeholder="Search fresh cold-pressed juices..."
+                placeholder="Search festive boxes or cold-pressed juices..."
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="min-w-0 flex-1 bg-transparent py-2 text-base text-white placeholder-neutral-500 focus:outline-none sm:text-base"
-                aria-label="Search juices"
+                aria-label="Search packages and juices"
               />
               <button
                 type="button"
@@ -405,7 +405,7 @@ export function Navbar() {
             >
               {searchQuery.trim() && results.length === 0 && (
                 <div className="py-8 text-center text-sm text-neutral-500">
-                  No juices matched “{searchQuery}”. Try watermelon, detox or citrus.
+                  No items matched “{searchQuery}”. Try Royal Box, Golden Box, or Festive Box.
                 </div>
               )}
 
@@ -436,7 +436,7 @@ export function Navbar() {
                           </span>
                         </span>
                         <span className="text-sm font-bold text-white">
-                          GH₵ {product.price.toFixed(2)}
+                          GH₵ {product.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </Link>
                     </li>
@@ -448,10 +448,15 @@ export function Navbar() {
                 <>
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
                     <Sparkles className="h-3.5 w-3.5 text-white" />
-                    Popular Flavors
+                    {liveProducts.length > 0 && liveProducts.every((p) => p.category.toLowerCase() === 'packages')
+                      ? 'Christmas Festive Packages'
+                      : 'Popular Selections'}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {['Watermelon Bliss', 'Green Detox', 'Pineapple Glow', 'Tropical Sunset', 'Citrus Cleanse'].map(
+                    {(liveProducts.length > 0
+                      ? liveProducts.slice(0, 5).map((p) => p.name)
+                      : ['THE ROYAL BOX', 'THE GOLDEN BOX', 'THE FESTIVE BOX']
+                    ).map(
                       (item) => (
                         <button
                           key={item}

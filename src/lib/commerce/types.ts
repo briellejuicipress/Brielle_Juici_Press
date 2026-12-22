@@ -145,7 +145,7 @@ export interface CreateOrderInput {
   deliveryInstructions: string;
   couponCode: string | null;
   payment: string;
-  paymentProvider: 'mtn_momo' | 'telecel_cash' | 'at_money' | 'card' | 'cod';
+  paymentProvider: 'mtn_momo' | 'cod';
   cardLast4: string | null;
   items: Array<{ productId: string; quantity: number }>;
   idempotencyKey: string;

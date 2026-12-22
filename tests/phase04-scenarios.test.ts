@@ -1,274 +1,234 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
 import test from 'node:test';
+import { getMtnMoMoConfig } from '../src/lib/payments/mtn-momo-config.ts';
+import { MTNMoMoProvider } from '../src/lib/payments/mtn-momo.ts';
+import { PaymentProviderError } from '../src/lib/payments/payment-provider.ts';
 import {
   canTransitionPayment,
   isSettledPaymentStatus,
-  normalizePaymentStatus,
+  mapMtnStatusToDbStatus,
   type ExpectedPayment,
-  type ProviderTransaction,
+  type ProviderTransactionStatusResponse,
 } from '../src/lib/payments/payment-types.ts';
 import {
-  computeWebhookEventKey,
-  deriveEventState,
-  ghsToPesewas,
-  providerStatusToState,
+  computeCallbackEventKey,
+  mtnCallbackSchema,
+  normalizeGhanaMsisdn,
+  rejectClientSuppliedMoneyFields,
+  unmatchedCallbackEventKey,
   verifyProviderTransaction,
 } from '../src/lib/payments/payment-validation.ts';
-import { verifyPaystackSignature } from '../src/lib/payments/webhook-signature.ts';
 
-// Reusable fixtures for testing Phase 04 financial scenarios
-const defaultExpected: ExpectedPayment = {
-  reference: 'brl-ord1048-0123456789abcdef',
-  orderId: '00000000-0000-0000-0000-000000001048',
-  orderNumber: 'ORD-1048',
-  amountPesewas: 12000, // GH₵ 120.00
+const expectedSandboxPayment: ExpectedPayment = {
+  reference: '11111111-1111-4111-8111-111111111111',
+  externalTransactionId: 'BRL-ORD2048-A1-abc123',
+  orderId: '00000000-0000-0000-0000-000000002048',
+  orderNumber: 'ORD-2048',
+  amountPesewas: 12000,
   currency: 'GHS',
-  mode: 'test',
-  customerId: 'cust-123',
+  mode: 'production',
+  customerId: 'cust-2048',
+  payerMsisdn: '233245678901',
 };
 
-const baseSuccessfulTransaction: ProviderTransaction = {
-  reference: defaultExpected.reference,
-  status: 'success',
-  amount: 12000,
-  currency: 'GHS',
-  domain: 'test',
-  channel: 'card',
-  gatewayResponse: 'Successful',
-  paidAt: '2026-11-27T10:00:00.000Z',
-  metadata: {
-    brielleReference: defaultExpected.reference,
-    orderId: defaultExpected.orderId,
-  },
-  raw: {
-    reference: defaultExpected.reference,
-    status: 'success',
-    amount: 12000,
+function makeMtnStatus(
+  overrides: Partial<ProviderTransactionStatusResponse> = {}
+): ProviderTransactionStatusResponse {
+  return {
+    referenceId: expectedSandboxPayment.reference,
+    externalId: expectedSandboxPayment.externalTransactionId ?? null,
+    financialTransactionId: '9876543210',
+    amount: '120.00',
+    amountPesewas: 12000,
     currency: 'GHS',
-    domain: 'test',
-    metadata: {
-      brielleReference: defaultExpected.reference,
-      orderId: defaultExpected.orderId,
-    },
-  },
-};
+    payerPartyIdType: 'MSISDN',
+    payerPartyId: '233245678901',
+    status: 'SUCCESSFUL',
+    reason: null,
+    environment: 'mtnghana',
+    payerMessage: 'BRIELLE Juici Press',
+    payeeNote: 'Order ORD-2048',
+    raw: { status: 'SUCCESSFUL', amount: '120.00', currency: 'GHS' },
+    ...overrides,
+  };
+}
 
-// Scenario 1: Successful card payment
-test('Scenario 1: Successful card payment verifies authoritative amount, reference, currency, and mode', () => {
-  const outcome = verifyProviderTransaction(defaultExpected, baseSuccessfulTransaction);
+test('Scenario 1-3: Phone normalization & missing credentials fail closed safely', () => {
+  assert.equal(normalizeGhanaMsisdn('0241234567'), '233241234567');
+  assert.equal(normalizeGhanaMsisdn('0591234567'), '233591234567');
+  assert.equal(normalizeGhanaMsisdn('+233501234567'), '233501234567');
+  assert.equal(normalizeGhanaMsisdn('not-a-phone'), null);
+
+  const prev = process.env.MTN_MOMO_API_KEY;
+  delete process.env.MTN_MOMO_API_KEY;
+  try {
+    assert.throws(() => getMtnMoMoConfig(), /not configured/i);
+  } finally {
+    if (prev !== undefined) process.env.MTN_MOMO_API_KEY = prev;
+  }
+});
+
+test('Scenario 4-5: RequestToPay HTTP 202 initiates PENDING without settling order', async () => {
+  const provider = new MTNMoMoProvider({
+    configLoader: () => ({
+      environment: 'sandbox',
+      baseUrl: 'https://sandbox.momodeveloper.mtn.com',
+      targetEnvironment: 'sandbox',
+      collectionSubscriptionKey: 'sub-key',
+      apiUser: '11111111-1111-4111-8111-111111111111',
+      apiKey: 'api-key',
+      callbackUrl: null,
+      currency: 'EUR',
+      timeoutMs: 4000,
+      maxPollDurationSeconds: 180,
+      productionAuthorized: false,
+    }),
+    fetchImpl: (async (url: string | URL | Request) => {
+      if (String(url).includes('/collection/token/')) {
+        return new Response(JSON.stringify({ access_token: 'access-tok', expires_in: 3600 }), { status: 200 });
+      }
+      return new Response(null, { status: 202 });
+    }) as typeof fetch,
+  });
+
+  const res = await provider.requestToPay({
+    referenceId: expectedSandboxPayment.reference,
+    externalId: expectedSandboxPayment.externalTransactionId!,
+    amountPesewas: 12000,
+    currency: 'EUR',
+    payerMsisdn: '233245678901',
+    payerMessage: 'BRIELLE',
+    payeeNote: 'Order',
+  });
+  assert.equal(res.accepted, true);
+  assert.equal(res.providerStatus, 'PENDING');
+  assert.equal(isSettledPaymentStatus('pending'), false);
+});
+
+test('Scenario 6: Successful verified MTN MoMo settlement captures financialTransactionId', () => {
+  const outcome = verifyProviderTransaction(expectedSandboxPayment, makeMtnStatus());
   assert.equal(outcome.ok, true);
-  if (outcome.ok) {
-    assert.equal(outcome.status, 'successful');
-    assert.equal(outcome.providerStatus, 'success');
-    assert.equal(outcome.providerReference, defaultExpected.reference);
-    assert.equal(canTransitionPayment('pending', outcome.status), true);
-  }
+  assert.equal(outcome.targetStatus, 'successful');
+  assert.equal(canTransitionPayment('pending', outcome.targetStatus), true);
 });
 
-// Scenario 2: Failed payment
-test('Scenario 2: Failed payment is correctly recognized and does NOT mark order as successful', () => {
-  const failedTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    status: 'failed',
-    gatewayResponse: 'Declined: Insufficient Funds',
-    raw: { ...baseSuccessfulTransaction.raw, status: 'failed' },
-  };
+test('Scenario 7-10: Declined, timed out, insufficient funds, and unregistered numbers map distinctly', () => {
+  const rejected = verifyProviderTransaction(
+    expectedSandboxPayment,
+    makeMtnStatus({ status: 'FAILED', reason: 'REJECTED', financialTransactionId: null })
+  );
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.targetStatus, 'cancelled');
 
-  const outcome = verifyProviderTransaction(defaultExpected, failedTx);
-  assert.equal(outcome.ok, false);
-  if (!outcome.ok) {
-    assert.equal(outcome.reason, 'UNSUCCESSFUL');
-  }
+  const expired = verifyProviderTransaction(
+    expectedSandboxPayment,
+    makeMtnStatus({ status: 'FAILED', reason: 'TRANSACTION_TIMED_OUT', financialTransactionId: null })
+  );
+  assert.equal(expired.ok, false);
+  assert.equal(expired.targetStatus, 'expired');
 
-  const mappedState = providerStatusToState(failedTx.status);
-  assert.equal(mappedState, 'failed');
-  assert.equal(canTransitionPayment('pending', mappedState!), true);
-  // An order cannot be fulfilled when payment state is 'failed'
-  assert.notEqual(mappedState, 'successful');
+  const lowFunds = verifyProviderTransaction(
+    expectedSandboxPayment,
+    makeMtnStatus({ status: 'FAILED', reason: 'NOT_ENOUGH_FUNDS', financialTransactionId: null })
+  );
+  assert.equal(lowFunds.ok, false);
+  assert.equal(lowFunds.targetStatus, 'failed');
+  assert.match(lowFunds.customerMessage ?? '', /Insufficient/i);
+
+  const notFound = verifyProviderTransaction(
+    expectedSandboxPayment,
+    makeMtnStatus({ status: 'FAILED', reason: 'PAYER_NOT_FOUND', financialTransactionId: null })
+  );
+  assert.equal(notFound.targetStatus, 'failed');
+  assert.match(notFound.customerMessage ?? '', /not active on MTN Mobile Money/i);
 });
 
-// Scenario 3: Abandoned checkout
-test('Scenario 3: Abandoned checkout maps to abandoned status and preserves unfulfilled order', () => {
-  const abandonedTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    status: 'abandoned',
-    raw: { ...baseSuccessfulTransaction.raw, status: 'abandoned' },
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, abandonedTx);
-  assert.equal(outcome.ok, false);
-  const mappedState = providerStatusToState(abandonedTx.status);
-  assert.equal(mappedState, 'abandoned');
-  // Order remains unpaid/unfulfilled
-  assert.equal(isSettledPaymentStatus(mappedState!), false);
+test('Scenario 11-14: Untrusted amount, currency, reference, externalId, or malformed callback never fulfills order', () => {
+  assert.equal(
+    verifyProviderTransaction(expectedSandboxPayment, makeMtnStatus({ amountPesewas: 6000 })).targetStatus,
+    'requires_reconciliation'
+  );
+  assert.equal(
+    verifyProviderTransaction(expectedSandboxPayment, makeMtnStatus({ currency: 'USD' })).targetStatus,
+    'requires_reconciliation'
+  );
+  assert.equal(
+    verifyProviderTransaction(expectedSandboxPayment, makeMtnStatus({ referenceId: '22222222-2222-4222-8222-222222222222' })).mismatch,
+    'reference_mismatch'
+  );
+  assert.equal(
+    verifyProviderTransaction(expectedSandboxPayment, makeMtnStatus({ externalId: 'FOREIGN-ID' })).mismatch,
+    'external_id_mismatch'
+  );
+  assert.equal(mtnCallbackSchema.safeParse({ status: 'SUCCESSFUL', unknownEvilField: true }).success, false);
+  assert.match(rejectClientSuppliedMoneyFields({ total: 500 }) ?? '', /total/);
 });
 
-// Scenario 4: Pending Mobile Money authorization (e.g. pay_offline)
-test('Scenario 4: Pending Mobile Money authorization (pay_offline) does NOT fulfill order', () => {
-  const pendingMoMoTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    status: 'pay_offline',
-    channel: 'mobile_money',
-    raw: { ...baseSuccessfulTransaction.raw, status: 'pay_offline' },
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, pendingMoMoTx);
-  // pay_offline is NOT a completed transaction; must NOT pass as ok
-  assert.equal(outcome.ok, false);
-  const state = providerStatusToState(pendingMoMoTx.status);
-  assert.equal(state, 'processing');
-  // Order cannot be fulfilled while processing
-  assert.equal(isSettledPaymentStatus(state!), false);
-});
-
-// Scenario 5: Successful Mobile Money authorization
-test('Scenario 5: Successful Mobile Money authorization verifies and fulfills order', () => {
-  const successMoMoTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    channel: 'mobile_money',
-    gatewayResponse: 'Approved by MoMo Subscriber',
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, successMoMoTx);
-  assert.equal(outcome.ok, true);
-  if (outcome.ok) {
-    assert.equal(outcome.status, 'successful');
-    assert.equal(canTransitionPayment('processing', outcome.status), true);
-  }
-});
-
-// Scenario 6: Duplicate webhook
-test('Scenario 6: Duplicate webhook event keys are strictly identical for deduplication', () => {
-  const webhookData = {
-    id: 998877,
-    reference: defaultExpected.reference,
-    amount: 12000,
+test('Scenario 15-17: Duplicate callbacks collapse idempotently and delayed failures cannot downgrade settled payments', () => {
+  const k1 = computeCallbackEventKey({
+    source: 'callback',
+    referenceId: expectedSandboxPayment.reference,
+    status: 'SUCCESSFUL',
+    financialTransactionId: '9876543210',
+    amount: '120.00',
     currency: 'GHS',
-    status: 'success',
-    paid_at: '2026-11-27T10:00:00Z',
-  };
-
-  const key1 = computeWebhookEventKey('charge.success', webhookData);
-  const key2 = computeWebhookEventKey('charge.success', webhookData);
-  assert.equal(key1, key2);
-
-  // If repeat charge.success arrives for an already settled payment, deriveEventState returns ALREADY_SETTLED
-  const derived = deriveEventState('successful', 'charge.success', baseSuccessfulTransaction);
-  assert.equal(derived.status, null);
-  assert.equal(derived.reason, 'ALREADY_SETTLED');
-});
-
-// Scenario 7: Invalid webhook signature
-test('Scenario 7: Invalid webhook signature is rejected with constant-time security', () => {
-  const rawBody = Buffer.from(JSON.stringify({ event: 'charge.success', data: { reference: defaultExpected.reference } }));
-  const secrets = { webhookSecrets: ['whsec_valid_secret_key_123'], secretKeys: ['sk_test_valid_secret'] };
-  const timestamp = Math.floor(Date.now() / 1000);
-
-  // Valid signature
-  const validHmac = createHmac('sha512', 'whsec_valid_secret_key_123').update(`${timestamp}.`).update(rawBody).digest('hex');
-  const validHeader = `t=${timestamp},v1=whk_prod:${validHmac}`;
-  const validResult = verifyPaystackSignature(rawBody, { signing: validHeader }, secrets, timestamp);
-  assert.equal(validResult.valid, true);
-
-  // Tampered payload with valid header
-  const tamperedBody = Buffer.from(JSON.stringify({ event: 'charge.success', data: { amount: 1 } }));
-  const tamperedResult = verifyPaystackSignature(tamperedBody, { signing: validHeader }, secrets, timestamp);
-  assert.equal(tamperedResult.valid, false);
-  assert.equal(tamperedResult.reason, 'invalid-signature');
-
-  // Bad signature string
-  const badHeader = `t=${timestamp},v1=whk_prod:${'0'.repeat(128)}`;
-  const badResult = verifyPaystackSignature(rawBody, { signing: badHeader }, secrets, timestamp);
-  assert.equal(badResult.valid, false);
-  assert.equal(badResult.reason, 'invalid-signature');
-});
-
-// Scenario 8: Incorrect transaction amount
-test('Scenario 8: Incorrect transaction amount is rejected and prevents order fulfillment', () => {
-  const wrongAmountTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    amount: 6000, // Attempted to pay 60 GHS instead of 120 GHS
-    raw: { ...baseSuccessfulTransaction.raw, amount: 6000 },
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, wrongAmountTx);
-  assert.equal(outcome.ok, false);
-  if (!outcome.ok) {
-    assert.equal(outcome.reason, 'AMOUNT_MISMATCH');
-  }
-});
-
-// Scenario 9: Incorrect currency
-test('Scenario 9: Incorrect currency (e.g. USD instead of GHS) is rejected', () => {
-  const wrongCurrencyTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    currency: 'USD',
-    raw: { ...baseSuccessfulTransaction.raw, currency: 'USD' },
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, wrongCurrencyTx);
-  assert.equal(outcome.ok, false);
-  if (!outcome.ok) {
-    assert.equal(outcome.reason, 'CURRENCY_MISMATCH');
-  }
-});
-
-// Scenario 10: Unknown transaction reference
-test('Scenario 10: Provider transaction with mismatched reference is rejected', () => {
-  const mismatchedRefTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    reference: 'brl-unknown-reference-999',
-    raw: { ...baseSuccessfulTransaction.raw, reference: 'brl-unknown-reference-999' },
-  };
-
-  const outcome = verifyProviderTransaction(defaultExpected, mismatchedRefTx);
-  assert.equal(outcome.ok, false);
-  if (!outcome.ok) {
-    assert.equal(outcome.reason, 'REFERENCE_MISMATCH');
-  }
-});
-
-// Scenario 11: Delayed webhook / stale event
-test('Scenario 11: Delayed webhook cannot downgrade an already verified successful payment', () => {
-  // An older event arriving late trying to move from 'successful' back to 'pending' or 'failed'
-  assert.equal(canTransitionPayment('successful', 'pending'), false);
+  });
+  const k2 = computeCallbackEventKey({
+    source: 'callback',
+    referenceId: expectedSandboxPayment.reference,
+    status: 'SUCCESSFUL',
+    financialTransactionId: '9876543210',
+    amount: '120.00',
+    currency: 'GHS',
+  });
+  assert.equal(k1, k2);
   assert.equal(canTransitionPayment('successful', 'failed'), false);
-  assert.equal(canTransitionPayment('successful', 'abandoned'), false);
-  assert.equal(canTransitionPayment('successful', 'processing'), false);
-});
-
-// Scenario 12: Reversed payment
-test('Scenario 12: Reversed or refunded payment transitions properly and is recognized as settled', () => {
+  assert.equal(canTransitionPayment('successful', 'cancelled'), false);
+  assert.equal(canTransitionPayment('successful', 'pending'), false);
   assert.equal(canTransitionPayment('successful', 'reversed'), true);
-  assert.equal(canTransitionPayment('successful', 'refunded'), true);
   assert.equal(isSettledPaymentStatus('reversed'), true);
-  assert.equal(isSettledPaymentStatus('refunded'), true);
-  // Reversed payments cannot be transitioned back to successful
-  assert.equal(canTransitionPayment('reversed', 'successful'), false);
+  assert.equal(unmatchedCallbackEventKey('a'.repeat(64)), `unmatched:${'a'.repeat(64)}`);
 });
 
-// Scenario 13: Repeated verification request
-test('Scenario 13: Repeated verification request returns already settled without double fulfillment', () => {
-  const derived = deriveEventState('successful', 'charge.success', baseSuccessfulTransaction);
-  assert.equal(derived.status, null);
-  assert.equal(derived.reason, 'ALREADY_SETTLED');
-  assert.equal(isSettledPaymentStatus('successful'), true);
-});
+test('Scenario 18-20: API timeout/network failures preserve retryability without false failure or double charge', async () => {
+  const provider = new MTNMoMoProvider({
+    configLoader: () => ({
+      environment: 'sandbox',
+      baseUrl: 'https://sandbox.momodeveloper.mtn.com',
+      targetEnvironment: 'sandbox',
+      collectionSubscriptionKey: 'sub-key',
+      apiUser: '11111111-1111-4111-8111-111111111111',
+      apiKey: 'api-key',
+      callbackUrl: null,
+      currency: 'EUR',
+      timeoutMs: 3000,
+      maxPollDurationSeconds: 180,
+      productionAuthorized: false,
+    }),
+    fetchImpl: (async (url: string | URL | Request) => {
+      if (String(url).includes('/collection/token/')) {
+        return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
+      }
+      const err = new Error('Timed out');
+      err.name = 'TimeoutError';
+      throw err;
+    }) as typeof fetch,
+  });
 
-// Scenario 14: Customer returning before payment completion
-test('Scenario 14: Customer returning before payment completion remains pending/processing and unfulfilled', () => {
-  const pendingTx: ProviderTransaction = {
-    ...baseSuccessfulTransaction,
-    status: 'pending',
-    raw: { ...baseSuccessfulTransaction.raw, status: 'pending' },
-  };
+  await assert.rejects(
+    () =>
+      provider.requestToPay({
+        referenceId: expectedSandboxPayment.reference,
+        externalId: expectedSandboxPayment.externalTransactionId!,
+        amountPesewas: 12000,
+        currency: 'EUR',
+        payerMsisdn: '233245678901',
+        payerMessage: 'BRIELLE',
+        payeeNote: 'Order',
+      }),
+    (err: unknown) => err instanceof PaymentProviderError && err.code === 'MTN_REQUEST_TIMEOUT' && err.retryable
+  );
 
-  const outcome = verifyProviderTransaction(defaultExpected, pendingTx);
-  assert.equal(outcome.ok, false);
-  const state = providerStatusToState(pendingTx.status);
-  assert.equal(state, 'processing');
-  assert.equal(isSettledPaymentStatus(state!), false);
-  // Payment is not marked successful simply because customer returned to the site
-  assert.notEqual(state, 'successful');
+  assert.equal(mapMtnStatusToDbStatus('PENDING'), 'pending');
+  assert.equal(canTransitionPayment('unknown', 'successful'), true);
 });

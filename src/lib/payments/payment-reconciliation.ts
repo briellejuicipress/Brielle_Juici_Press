@@ -1,155 +1,132 @@
 import 'server-only';
-import { verifyPaystackTransaction, PaystackError } from './paystack.ts';
-import { createReconciliationFlag, listPaymentsForReconciliation } from './payment-store.ts';
-import { normalizePaymentStatus, type PaymentRecord } from './payment-types.ts';
+import { getMtnMoMoConfig } from './mtn-momo-config.ts';
+import { defaultMtnMoMoProvider } from './mtn-momo.ts';
+import { PaymentProviderError, type PaymentProvider } from './payment-provider.ts';
+import {
+  applyPaymentTransition,
+  createReconciliationFlag,
+  listPaymentsForReconciliation,
+  listReconciliationFlags,
+} from './payment-store.ts';
+import { verifyPayment } from './verify-payment.ts';
 
 export interface ReconciliationSummary {
-  examined: number;
-  flagsCreated: number;
-  flags: Array<{ reference: string; flagType: string; severity: 'low' | 'medium' | 'high' }>;
-  providerErrors: number;
+  checked: number;
+  settled: number;
+  failedOrExpired: number;
+  stillPending: number;
+  flagged: number;
+  errors: Array<{ reference: string; error: string }>;
 }
 
-function flagTypeForStatus(payment: PaymentRecord): string | null {
-  const status = normalizePaymentStatus(payment.status);
-  if (status === 'successful' && !['paid', 'successful'].includes(payment.orderPaymentStatus)) {
-    return 'SUCCESSFUL_PAYMENT_NOT_IN_ORDER';
-  }
-  if ((status === 'reversed' || status === 'refunded') && ['paid', 'successful'].includes(payment.orderPaymentStatus)) {
-    return 'REVERSED_PAYMENT_STILL_PAID_IN_ORDER';
-  }
-  if (status === 'pending' || status === 'processing') return 'PENDING_TRANSACTION';
-  if (status === 'failed' || status === 'abandoned') return 'FAILED_TRANSACTION';
-  return null;
-}
+export async function runPaymentReconciliation(options?: {
+  limit?: number;
+  provider?: PaymentProvider;
+}): Promise<ReconciliationSummary> {
+  const cfg = getMtnMoMoConfig();
+  const provider = options?.provider ?? defaultMtnMoMoProvider;
+  const staleThresholdMs = cfg.maxPollDurationSeconds * 1000;
 
-export async function runPaymentReconciliation(options: { limit?: number; pendingAfterMinutes?: number } = {}): Promise<ReconciliationSummary> {
-  const payments = await listPaymentsForReconciliation(options.limit ?? 200);
-  const summary: ReconciliationSummary = { examined: payments.length, flagsCreated: 0, flags: [], providerErrors: 0 };
-  const pendingCutoff = Date.now() - (options.pendingAfterMinutes ?? 30) * 60_000;
-  const seen = new Set<string>();
+  const [candidates, existingFlags] = await Promise.all([
+    listPaymentsForReconciliation(options?.limit ?? 40),
+    listReconciliationFlags(),
+  ]);
 
-  const flag = async (
-    payment: PaymentRecord,
-    flagType: string,
-    severity: 'low' | 'medium' | 'high',
-    expected: Record<string, unknown>,
-    actual: Record<string, unknown>,
-    detail: string
-  ) => {
-    const created = await createReconciliationFlag({
-      reference: payment.reference,
-      orderId: payment.orderId,
-      flagType,
-      severity,
-      expected,
-      actual,
-      detail,
-    });
-    if (created) {
-      summary.flagsCreated += 1;
-      summary.flags.push({ reference: payment.reference, flagType, severity });
-    }
+  const openFlagRefs = new Set(
+    existingFlags
+      .filter((flag) => (flag.status === 'open' || flag.status === 'investigating') && flag.reference)
+      .map((flag) => flag.reference as string)
+  );
+
+  const summary: ReconciliationSummary = {
+    checked: 0,
+    settled: 0,
+    failedOrExpired: 0,
+    stillPending: 0,
+    flagged: 0,
+    errors: [],
   };
 
-  for (const payment of payments) {
-    if (seen.has(payment.reference)) {
-      await flag(
-        payment,
-        'DUPLICATE_REFERENCE',
-        'high',
-        { reference: payment.reference },
-        { paymentId: payment.id },
-        'The same payment reference appears on more than one local record.'
-      );
-      continue;
-    }
-    seen.add(payment.reference);
-
-    const localFlag = flagTypeForStatus(payment);
-    if (localFlag) {
-      await flag(
-        payment,
-        localFlag,
-        localFlag === 'SUCCESSFUL_PAYMENT_NOT_IN_ORDER' ? 'high' : 'medium',
-        { status: payment.status, orderPaymentStatus: payment.orderPaymentStatus },
-        { status: payment.status, orderPaymentStatus: payment.orderPaymentStatus, orderStatus: payment.orderStatus },
-        'Local payment and order states disagree; no automatic correction applied.'
-      );
-    }
-
-    if (
-      (payment.status === 'pending' || payment.status === 'processing') &&
-      new Date(payment.createdAt).getTime() < pendingCutoff
-    ) {
-      await flag(
-        payment,
-        'STALE_PENDING_TRANSACTION',
-        'medium',
-        { maxAgeMinutes: options.pendingAfterMinutes ?? 30 },
-        { createdAt: payment.createdAt, status: payment.status },
-        'Payment has remained pending beyond the expected authorization window.'
-      );
-    }
-
+  for (const payment of candidates) {
+    summary.checked += 1;
     try {
-      const provider = await verifyPaystackTransaction(payment.reference);
-      const providerAmount = typeof provider.raw.amount === 'number' ? provider.raw.amount : Number.NaN;
-      const providerCurrency = typeof provider.raw.currency === 'string' ? provider.raw.currency : '';
-      const providerReference = typeof provider.raw.reference === 'string' ? provider.raw.reference : '';
+      const result = await verifyPayment({
+        reference: payment.reference,
+        bypassOwnership: true,
+        source: 'reconcile',
+        provider,
+      });
 
-      if (providerReference !== payment.reference) {
-        await flag(
-          payment,
-          'PROVIDER_REFERENCE_MISMATCH',
-          'high',
-          { reference: payment.reference },
-          { reference: providerReference },
-          'Paystack returned a different reference for this payment.'
-        );
+      if (result.verified) {
+        summary.settled += 1;
+      } else if (
+        result.payment.status === 'failed' ||
+        result.payment.status === 'cancelled' ||
+        result.payment.status === 'expired'
+      ) {
+        summary.failedOrExpired += 1;
+      } else if (result.payment.status === 'requires_reconciliation') {
+        summary.flagged += 1;
+      } else {
+        summary.stillPending += 1;
+        const createdMs = Date.parse(payment.initiatedAt ?? payment.createdAt);
+        const ageMs = Number.isFinite(createdMs) ? Date.now() - createdMs : 0;
+        if (ageMs >= staleThresholdMs && !openFlagRefs.has(payment.reference)) {
+          await createReconciliationFlag({
+            reference: payment.reference,
+            orderId: payment.orderId,
+            flagType: 'stale_pending_payment',
+            severity: 'medium',
+            detail: `MTN MoMo transaction remained pending past ${cfg.maxPollDurationSeconds}s without terminal confirmation`,
+            expected: {
+              reference: payment.reference,
+              amountPesewas: payment.amountPesewas,
+              currency: payment.currency,
+            },
+            actual: {
+              status: result.payment.status,
+              providerStatus: result.payment.providerStatus,
+              ageSeconds: Math.round(ageMs / 1000),
+            },
+          });
+          openFlagRefs.add(payment.reference);
+          summary.flagged += 1;
+        }
       }
-      if (providerAmount !== payment.amountPesewas) {
-        await flag(
-          payment,
-          'AMOUNT_MISMATCH',
-          'high',
-          { amountPesewas: payment.amountPesewas },
-          { amountPesewas: providerAmount },
-          'Verified Paystack amount differs from the BRIELLE payment record.'
-        );
+    } catch (err) {
+      if (err instanceof PaymentProviderError && err.code === 'TRANSACTION_NOT_FOUND') {
+        const ageMs = Date.now() - Date.parse(payment.initiatedAt ?? payment.createdAt);
+        if (ageMs >= 5 * 60_000) {
+          await applyPaymentTransition({
+            eventKey: `mtn.reconcile.missing:${payment.reference}`,
+            eventType: 'mtn.reconcile.missing_on_provider',
+            reference: payment.reference,
+            newStatus: 'requires_reconciliation',
+            providerStatus: 'NOT_FOUND_ON_PROVIDER',
+            details: {
+              failureReason: 'Transaction reference was not found on MTN Collections status endpoint',
+            },
+          });
+          if (!openFlagRefs.has(payment.reference)) {
+            await createReconciliationFlag({
+              reference: payment.reference,
+              orderId: payment.orderId,
+              flagType: 'missing_on_provider',
+              severity: 'high',
+              detail: 'Payment record was not found on MTN MoMo Collections after initiation',
+              expected: { reference: payment.reference, amountPesewas: payment.amountPesewas },
+              actual: { code: err.code },
+            });
+            openFlagRefs.add(payment.reference);
+          }
+          summary.flagged += 1;
+          continue;
+        }
       }
-      if (providerCurrency.toUpperCase() !== 'GHS' || payment.currency.toUpperCase() !== 'GHS') {
-        await flag(
-          payment,
-          'CURRENCY_MISMATCH',
-          'high',
-          { currency: 'GHS' },
-          { providerCurrency, localCurrency: payment.currency },
-          'A non-GHS currency was observed during reconciliation.'
-        );
-      }
-      if (provider.domain && provider.domain !== payment.mode) {
-        await flag(
-          payment,
-          'MODE_MISMATCH',
-          'high',
-          { mode: payment.mode },
-          { domain: provider.domain },
-          'Paystack transaction environment differs from the stored payment mode.'
-        );
-      }
-    } catch (error) {
-      summary.providerErrors += 1;
-      await flag(
-        payment,
-        error instanceof PaystackError && error.code === 'PROVIDER_REJECTED'
-          ? 'UNMATCHED_TRANSACTION'
-          : 'PROVIDER_LOOKUP_FAILED',
-        'medium',
-        { reference: payment.reference },
-        { error: error instanceof Error ? error.message : 'unknown' },
-        'Paystack could not confirm this transaction; flagged for authorized review.'
-      );
+      summary.errors.push({
+        reference: payment.reference,
+        error: err instanceof Error ? err.message : 'Unable to reconcile payment',
+      });
     }
   }
 

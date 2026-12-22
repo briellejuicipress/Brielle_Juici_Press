@@ -24,7 +24,7 @@ import { BlurText } from '@/components/motion/BlurText';
 import { ShinyText } from '@/components/motion/ShinyText';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { GsapHeroSequence } from '@/components/motion/GsapHero';
-import { GsapStagger, GsapParallax } from '@/components/motion/GsapStagger';
+import { GsapStagger } from '@/components/motion/GsapStagger';
 import { HeroAtmosphereLoader } from '@/components/motion/HeroAtmosphereLoader';
 import { AddToCartButton, NavigationCtaLink } from '@/components/motion/CtaButtons';
 
@@ -85,7 +85,7 @@ export default function HomePage() {
       categoryId: product.category,
       ingredients: product.ingredients,
       nutritionInfo: {
-        servingSize: '250ml',
+        servingSize: product.category.toLowerCase() === 'packages' ? product.subtitle || '350ml Bottles' : '250ml',
         calories: product.nutrition.calories,
         totalFat: product.nutrition.fat,
         saturatedFat: 0,
@@ -213,8 +213,8 @@ export default function HomePage() {
 
             {/* Right Bottles Column */}
             <div className="relative flex items-center justify-center lg:col-span-6" data-tour="hero-showcase">
-              <div data-hero-showcase className="w-full">
-                <GsapParallax yRange={16} idleFloat className="relative mx-auto w-full max-w-[620px]">
+              <div className="w-full">
+                <div className="relative mx-auto w-full max-w-[620px]">
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-8 rounded-full bg-white/20 blur-[70px]" />
                     <div className="relative aspect-[1478/1154] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
@@ -231,7 +231,6 @@ export default function HomePage() {
                     </div>
 
                     <div
-                      data-hero-badge
                       className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
                     >
                       <ShieldCheck className="h-4 w-4 text-white" />
@@ -244,7 +243,6 @@ export default function HomePage() {
                     </div>
 
                     <div
-                      data-hero-badge
                       className="absolute -right-1 top-8 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0b0b]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex"
                     >
                       <Star className="h-4 w-4 fill-white text-white" />
@@ -256,7 +254,7 @@ export default function HomePage() {
                       </div>
                     </div>
                   </div>
-                </GsapParallax>
+                </div>
               </div>
             </div>
           </GsapHeroSequence>
@@ -286,10 +284,16 @@ export default function HomePage() {
           <Reveal className="mb-10 flex flex-col justify-between md:flex-row md:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-white">
-                Natural Craft
+                {!isLoadingProducts && !productsError && products.length > 0 && products.every((p) => p.category.toLowerCase() === 'packages')
+                  ? 'Christmas Festive Collection'
+                  : 'Natural Craft'}
               </p>
               <BlurText
-                text="Our Most Loved Creations"
+                text={
+                  !isLoadingProducts && !productsError && products.length > 0 && products.every((p) => p.category.toLowerCase() === 'packages')
+                    ? 'Christmas Festive Packages'
+                    : 'Our Most Loved Creations'
+                }
                 as="h2"
                 className="mt-1 text-3xl font-extrabold text-white"
               />
@@ -298,15 +302,21 @@ export default function HomePage() {
               href="/menu"
               className="group mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-white transition-colors hover:text-white md:mt-0"
             >
-              <span>View Full Menu (8 Juices)</span>
+              <span>
+                {!isLoadingProducts && !productsError && products.length > 0
+                  ? products.every((p) => p.category.toLowerCase() === 'packages')
+                    ? `View Festive Packages (${products.length})`
+                    : `View Full Menu (${products.length})`
+                  : 'View Full Menu'}
+              </span>
               <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
           </Reveal>
 
           {(!mounted || isLoadingProducts) && (
-            <div aria-busy="true" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div aria-busy="true" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <span className="sr-only">Loading featured products...</span>
-              {Array.from({ length: 4 }).map((_, idx) => (
+              {Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
                   className="skeleton-shimmer h-[340px] rounded-2xl border border-white/8 bg-[#121212] p-4"
@@ -324,7 +334,9 @@ export default function HomePage() {
           {mounted && !isLoadingProducts && !productsError && (
           <GsapStagger
             data-tour="featured-juices"
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            className={`grid grid-cols-1 gap-6 sm:grid-cols-2 ${
+              products.slice(0, 4).length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+            }`}
           >
             {products.slice(0, 4).map((juice) => (
               <div key={juice.id} data-gsap-item className="h-full">
@@ -333,7 +345,7 @@ export default function HomePage() {
                     <div className="relative z-[4]">
                       {juice.isBestSeller && (
                         <span className="absolute left-0 top-0 z-10 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black shadow-[0_0_16px_rgba(255,255,255,0.4)]">
-                          Best Seller
+                          {juice.category.toLowerCase() === 'packages' ? 'Festive Box' : 'Best Seller'}
                         </span>
                       )}
 
@@ -357,7 +369,7 @@ export default function HomePage() {
                           )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                           <span className="pointer-events-none absolute bottom-2 right-2 translate-y-2 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                            View Blend
+                            {juice.category.toLowerCase() === 'packages' ? 'View Box' : 'View Blend'}
                           </span>
                         </div>
 
@@ -382,7 +394,7 @@ export default function HomePage() {
 
                     <div className="relative z-[4] flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
                       <span className="text-base font-extrabold text-white">
-                        GH₵ {juice.price.toFixed(2)}
+                        GH₵ {juice.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                       <AddToCartButton
                         productId={juice.id}
@@ -467,8 +479,8 @@ export default function HomePage() {
             <ShinyText>pure goodness</ShinyText>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
-            Eight signature blends. Zero shortcuts. Delivered chilled to your door across Greater
-            Accra.
+            Christmas festive packages and pure cold-pressed blends. Zero shortcuts. Delivered
+            chilled to your door across Greater Accra.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <NavigationCtaLink href="/menu" variant="primary" size="lg" magnetic>

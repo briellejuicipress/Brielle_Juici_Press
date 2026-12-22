@@ -15,7 +15,7 @@ The always-running `verify` job executes, in order:
 7. `npx playwright install --with-deps chromium`
 8. `npm run test:e2e` (13 HTTP-level tests pass locally; 7 browser-only tests blocked by a failed Chromium download)
 
-Any failure fails the workflow. CI uses placeholder Supabase and Paystack values; no live payment or deployment occurs.
+Any failure fails the workflow. CI uses placeholder Supabase and MTN MoMo sandbox values; no live payment or deployment occurs.
 
 ## Opt-in database integration job
 
@@ -39,7 +39,7 @@ Secret values are never printed. Prefer a read-only role for the contract tests.
 
 ## Deployment
 
-Deployment is intentionally outside this workflow. Before release, confirm the branch and commit, apply migrations, set environment variables from [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md), and complete the release steps in [DEPLOYMENT.md](DEPLOYMENT.md). `PAYSTACK_MODE` stays `test` until an authorized live check; this workflow never switches Paystack live or deploys.
+Deployment is intentionally outside this workflow. Before release, confirm the branch and commit, apply migrations, set environment variables from [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md), and complete the release steps in [DEPLOYMENT.md](DEPLOYMENT.md). `MTN_MOMO_ENVIRONMENT` stays `sandbox` until authorized MTN Ghana production onboarding; this workflow never switches payments to production or deploys.
 
 ## Backup and monitoring
 

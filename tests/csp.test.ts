@@ -29,7 +29,7 @@ test('CSP retains narrow style attribute allowance and configured origins', () =
 
   assert.equal(directive(csp, 'style-src-attr'), "style-src-attr 'unsafe-inline'");
   assert.match(directive(csp, 'connect-src'), /https:\/\/sentry\.example$/);
-  assert.match(directive(csp, 'frame-src'), /checkout\.paystack\.com/);
+  assert.equal(directive(csp, 'frame-src'), "frame-src 'none'");
 });
 
 test('development CSP adds unsafe-eval only', () => {

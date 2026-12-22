@@ -81,7 +81,7 @@ export default function MenuPage() {
 
   const addItem = useCartStore((s) => s.addItem);
 
-  const categories = ['All', 'Classic', 'Tropical', 'Detox', 'Wellness'];
+  const categories = ['All', 'Packages', 'Classic', 'Tropical', 'Detox', 'Wellness'];
 
   const requestProducts = React.useCallback(async () => {
     const response = await fetch('/api/products', { cache: 'no-store' });
@@ -118,6 +118,8 @@ export default function MenuPage() {
 
   const featuredProduct = React.useMemo(
     () =>
+      products.find((product) => product.slug === 'the-royal-box') ??
+      products.find((product) => product.category.toLowerCase() === 'packages') ??
       products.find((product) => product.slug === 'tropical-sunset') ??
       products.find((product) => product.isBestSeller) ??
       products[0] ??
@@ -209,7 +211,10 @@ export default function MenuPage() {
         categoryId: product.category,
         ingredients: product.ingredients,
         nutritionInfo: {
-          servingSize: '250ml',
+          servingSize:
+            product.category.toLowerCase() === 'packages'
+              ? product.subtitle || '350ml Bottles'
+              : '250ml',
           calories: product.nutrition.calories,
           totalFat: product.nutrition.fat,
           saturatedFat: 0,
@@ -338,25 +343,31 @@ export default function MenuPage() {
                 <div className="relative z-10 space-y-4">
                   <div className="max-w-[68%] space-y-4 sm:max-w-[72%]">
                     <div className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                      Featured
+                      {featuredProduct?.category?.toLowerCase() === 'packages'
+                        ? 'Christmas Festive Highlight'
+                        : 'Featured'}
                     </div>
 
                     <div>
                       <h2 className="text-xl sm:text-2xl font-extrabold text-white">
-                        {featuredProduct?.name ?? 'Tropical Sunset'}
+                        {featuredProduct?.name ?? 'THE ROYAL BOX'}
                       </h2>
                       <p className="mt-1 text-xs text-neutral-400">
-                        {featuredProduct?.subtitle ?? 'Mango, Orange & Passion Fruit'}
+                        {featuredProduct?.subtitle ?? '60 × 350ml Bottles'}
                       </p>
                     </div>
 
                     <div className="text-xl sm:text-2xl font-black text-white">
-                      GH₵ {(featuredProduct?.price ?? 42).toFixed(2)}
+                      GH₵{' '}
+                      {(featuredProduct?.price ?? 1499).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
 
                     <AddToCartButton
                       productId={featuredProduct?.id}
-                      productName={featuredProduct?.name ?? 'Tropical Sunset'}
+                      productName={featuredProduct?.name ?? 'THE ROYAL BOX'}
                       stock={featuredProduct?.stock ?? 0}
                       quantity={featuredProduct ? quantities[featuredProduct.id] || 1 : 1}
                       showCartIcon
@@ -389,8 +400,8 @@ export default function MenuPage() {
                 <div className="pointer-events-none absolute bottom-0 right-0 h-44 w-32 opacity-35 min-[390px]:opacity-65 sm:h-64 sm:w-48 sm:opacity-90">
                   <div className="relative h-full w-full">
                     <Image
-                      src={featuredProduct?.image || '/products/tropical-sunset-featured.png'}
-                      alt={featuredProduct?.name ?? 'Tropical Sunset'}
+                      src={featuredProduct?.image || '/products/the-royal-box.png'}
+                      alt={featuredProduct?.name ?? 'THE ROYAL BOX'}
                       fill
                       sizes="192px"
                       className="object-cover object-left-bottom"
@@ -406,7 +417,15 @@ export default function MenuPage() {
           <div data-tour="menu-grid" className="lg:col-span-8">
             <div className="mb-4 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
               <span>
-                {filteredProducts.length} {filteredProducts.length === 1 ? 'blend' : 'blends'}
+                {filteredProducts.length}{' '}
+                {filteredProducts.length > 0 &&
+                filteredProducts.every((p) => p.category.toLowerCase() === 'packages')
+                  ? filteredProducts.length === 1
+                    ? 'package'
+                    : 'packages'
+                  : filteredProducts.length === 1
+                    ? 'item'
+                    : 'items'}
               </span>
               <span className="hidden sm:inline">Pressed fresh daily</span>
             </div>
@@ -414,10 +433,10 @@ export default function MenuPage() {
             {isLoading && (
               <div aria-busy="true" className="space-y-4">
                 <p className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
-                  Loading blends...
+                  Loading menu...
                 </p>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {Array.from({ length: 4 }).map((_, idx) => (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {Array.from({ length: 3 }).map((_, idx) => (
                     <div
                       key={idx}
                       className="skeleton-shimmer h-[290px] rounded-2xl border border-white/8 bg-[#0d0d0d]"
@@ -432,7 +451,7 @@ export default function MenuPage() {
                 role="alert"
                 className="animate-scale-in rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-16 text-center"
               >
-                <p className="font-semibold text-white">Unable to load blends</p>
+                <p className="font-semibold text-white">Unable to load menu</p>
                 <p className="mt-1 text-xs text-neutral-500">{loadError}</p>
                 <Button
                   type="button"
@@ -449,7 +468,9 @@ export default function MenuPage() {
             {!isLoading && !loadError && (
             <GsapGalleryStage
               transitionKey={`${selectedCategory}-${searchTerm}`}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+              className={`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 ${
+                filteredProducts.length === 3 ? '' : '2xl:grid-cols-4'
+              }`}
             >
               {filteredProducts.map((product, index) => {
                 const qty = quantities[product.id] || 1;
@@ -467,7 +488,7 @@ export default function MenuPage() {
                         <div className="mb-2 flex items-center justify-between gap-2">
                           {product.isBestSeller ? (
                             <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-black">
-                              Best Seller
+                              {product.category.toLowerCase() === 'packages' ? 'Festive Box' : 'Best Seller'}
                             </span>
                           ) : (
                             <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
@@ -545,7 +566,7 @@ export default function MenuPage() {
 
                         <div className="mb-3 flex items-baseline justify-between gap-2">
                           <span className="text-base font-extrabold text-white">
-                            GH₵ {product.price.toFixed(2)}
+                            GH₵ {product.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                           <span className="text-[10px] font-medium text-neutral-500">
                             {product.stock > 0 ? 'In Stock' : 'Restocking soon'}
@@ -607,7 +628,7 @@ export default function MenuPage() {
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-neutral-400">
                   <Search className="h-5 w-5" />
                 </div>
-                <p className="font-semibold text-white">No blends found</p>
+                <p className="font-semibold text-white">No items found</p>
                 <p className="mt-1 text-xs text-neutral-500">
                   Try another category or clear your search.
                 </p>

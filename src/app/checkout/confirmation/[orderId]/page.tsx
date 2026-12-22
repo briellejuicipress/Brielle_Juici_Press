@@ -10,6 +10,8 @@ import {
   CheckCircle2, Clock, MessageSquare, ArrowRight, Copy, Check, Sparkles, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Reveal } from '@/components/motion/Reveal';
 import {
+  isFailedDisplayStatus,
+  isPendingDisplayStatus,
   isSettledDisplayStatus,
   normalizeDisplayPaymentStatus,
   paymentMethodFromDisplay,
@@ -40,19 +42,25 @@ type ApiOrder = {
 
 type PaymentView = {
   reference: string;
+  externalTransactionId?: string | null;
+  financialTransactionId?: string | null;
   orderNumber: string;
   status: string;
+  lifecycleState?: string;
   providerStatus: string | null;
   displayText: string | null;
-  mode: 'test' | 'live' | null;
+  failureReason?: string | null;
+  mode: 'sandbox' | 'production' | 'test' | 'live' | null;
   amountPesewas: number;
   currency: string;
+  maskedPhoneNumber?: string | null;
   paidAt: string | null;
+  completedAt?: string | null;
+  lastVerifiedAt?: string | null;
   updatedAt: string | null;
 };
 
-const POLL_DELAYS = [3_000, 5_000, 10_000, 20_000, 30_000];
-const PENDING_STATUSES = new Set(['pending', 'processing', 'initialized', 'pay_offline', 'ongoing', 'queued']);
+const POLL_DELAYS = [3_000, 5_000, 8_000, 12_000, 18_000, 25_000, 30_000, 30_000];
 const STORE_WHATSAPP_NUMBER = '233593953835';
 
 export default function OrderConfirmationPage() {
@@ -60,8 +68,7 @@ export default function OrderConfirmationPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = params.orderId as string;
-  const reference = searchParams.get('reference') || searchParams.get('trxref');
-  const returned = searchParams.get('returned') === 'true' || Boolean(searchParams.get('trxref'));
+  const reference = searchParams.get('reference');
   const paymentNotice = searchParams.get('payment');
 
   const [copied, setCopied] = React.useState(false);
@@ -125,24 +132,24 @@ export default function OrderConfirmationPage() {
 
     void loadOrder();
     if (reference) {
-      const initialMode = returned ? 'verify' : 'local';
-      const timer = window.setTimeout(() => void checkPayment(initialMode, controller.signal), 0);
+      const timer = window.setTimeout(() => void checkPayment('verify', controller.signal), 0);
       return () => {
         window.clearTimeout(timer);
         controller.abort();
       };
     }
     return () => controller.abort();
-  }, [orderId, reference, returned, checkPayment]);
+  }, [orderId, reference, checkPayment]);
 
   React.useEffect(() => {
     if (!reference || !payment) return;
-    if (isSettledDisplayStatus(payment.status)) return;
+    if (isSettledDisplayStatus(payment.status) || isFailedDisplayStatus(payment.status)) return;
+    if (pollAttempt.current >= POLL_DELAYS.length) return;
 
-    const delay = POLL_DELAYS[Math.min(pollAttempt.current, POLL_DELAYS.length - 1)];
+    const delay = POLL_DELAYS[pollAttempt.current];
     const timer = window.setTimeout(() => {
       pollAttempt.current += 1;
-      void checkPayment('local');
+      void checkPayment('verify');
     }, delay);
     return () => window.clearTimeout(timer);
   }, [reference, payment, checkPayment]);
@@ -153,12 +160,11 @@ export default function OrderConfirmationPage() {
     setPaymentError('');
     try {
       const method = paymentMethodFromDisplay(order.paymentMethod || order.payment);
-      if (!method || method === 'cod' || method === 'cash') {
+      if (method === 'cod' || method === 'cash') {
         setPaymentError('Cash orders do not require an online payment retry.');
         return;
       }
 
-      const isCard = method === 'card';
       const idempotencyKey =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
@@ -169,23 +175,20 @@ export default function OrderConfirmationPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: order.uuid ?? order.id,
-          channel: isCard ? 'card' : 'mobile_money',
-          mobileProvider: isCard ? undefined : method,
-          phone: isCard ? undefined : order.phone,
+          channel: 'mobile_money',
+          method: 'mtn_momo',
+          phone: order.phone,
           idempotencyKey,
         }),
       });
       const data = (await res.json()) as {
         success?: boolean;
-        payment?: { reference: string; authorizationUrl?: string; displayText?: string };
+        payment?: { reference: string; displayText?: string; status?: string };
         error?: string;
       };
       if (!res.ok || !data.success || !data.payment) throw new Error(data.error || 'Payment could not be restarted');
 
-      if (data.payment.authorizationUrl) {
-        window.location.assign(data.payment.authorizationUrl);
-        return;
-      }
+      pollAttempt.current = 0;
       router.replace(`/checkout/confirmation/${order.id}?reference=${encodeURIComponent(data.payment.reference)}`);
       await checkPayment('verify', undefined, data.payment.reference);
     } catch (err) {
@@ -239,32 +242,52 @@ export default function OrderConfirmationPage() {
   const effectiveStatus = normalizeDisplayPaymentStatus(payment?.status ?? order.paymentStatus);
   const isPaid = effectiveStatus === 'successful';
   const isReversed = effectiveStatus === 'reversed' || effectiveStatus === 'refunded';
-  const isFailed = effectiveStatus === 'failed' || effectiveStatus === 'abandoned';
-  const isPending = PENDING_STATUSES.has(effectiveStatus) || !payment;
+  const isCancelled = effectiveStatus === 'cancelled';
+  const isExpired = effectiveStatus === 'expired';
+  const isFailed = isFailedDisplayStatus(effectiveStatus);
+  const isPending = (isPendingDisplayStatus(effectiveStatus) || !payment) && !isFailed && !isReversed && !isPaid;
   const paymentConfirmed = isPaid || isCod;
 
   const headerLabel = isPaid
-    ? 'PAYMENT CONFIRMED'
+    ? 'PAYMENT SUCCESSFUL'
     : isCod
     ? 'PAY ON DELIVERY'
     : isReversed
     ? 'PAYMENT REVERSED'
+    : isCancelled
+    ? 'PAYMENT CANCELLED'
+    : isExpired
+    ? 'PAYMENT EXPIRED'
     : isFailed
-    ? 'PAYMENT NOT COMPLETED'
-    : 'AWAITING PAYMENT';
+    ? 'PAYMENT FAILED'
+    : effectiveStatus === 'unknown' || effectiveStatus === 'requires_reconciliation'
+    ? 'PAYMENT VERIFICATION PENDING'
+    : 'AWAITING MOBILE MONEY APPROVAL';
 
-  const headerTitle = isPaid ? 'Order Confirmed!' : isCod ? 'Order Placed!' : isReversed ? 'Payment Reversed' : isFailed ? 'Payment Incomplete' : 'Confirm Your Payment';
+  const headerTitle = isPaid
+    ? 'Order Confirmed!'
+    : isCod
+    ? 'Order Placed!'
+    : isReversed
+    ? 'Payment Reversed'
+    : isCancelled
+    ? 'Payment Cancelled'
+    : isExpired
+    ? 'Approval Timed Out'
+    : isFailed
+    ? 'Payment Not Completed'
+    : 'Approve Your MTN MoMo Request';
 
   const headerDescription = isPaid
-    ? `Thank you, ${order.customer}! Your payment was verified and your bottles are being freshly cold-pressed in our Accra kitchen.`
+    ? `Thank you, ${order.customer}! Your MTN Mobile Money payment was verified and your bottles are being freshly cold-pressed in our Accra kitchen.`
     : isCod
     ? `Thank you, ${order.customer}! Pay the rider when your chilled bottles arrive.`
     : isReversed
     ? 'This payment was reversed or refunded. Contact support if you need help.'
     : isFailed
-    ? 'This payment was not completed. You can safely retry below.'
+    ? payment?.failureReason || 'This MTN Mobile Money payment was not completed. No charge was settled and you can safely retry below.'
     : payment?.displayText ||
-      'Approve the prompt on your phone or complete the Paystack checkout. This page updates automatically once payment is verified.';
+      'Check your phone and approve the MTN Mobile Money payment request. This page verifies directly with MTN until confirmed.';
 
   const completedSteps = paymentConfirmed
     ? order.status === 'Delivered'
@@ -319,8 +342,13 @@ export default function OrderConfirmationPage() {
               <span className="max-w-full break-all px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono font-bold text-white">
                 {payment.reference}
               </span>
+              {payment.financialTransactionId && (
+                <span className="max-w-full break-all px-3 py-1.5 rounded-full bg-lime-500/15 border border-lime-500/30 text-[11px] font-mono text-lime-200">
+                  MTN TX #{payment.financialTransactionId}
+                </span>
+              )}
               <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-neutral-300">
-                {payment.mode === 'live' ? 'Live' : 'Test'} mode
+                {payment.mode === 'production' || payment.mode === 'live' ? 'Production' : 'Sandbox'} mode
               </span>
             </div>
           )}
@@ -371,25 +399,30 @@ export default function OrderConfirmationPage() {
           )}
 
           {isPending && !isFailed && !isPaid && !isCod && !paymentError && paymentNotice !== 'init_failed' && (
-            <div className="max-w-md mx-auto flex flex-wrap items-center justify-center gap-2 pt-1">
-              {reference ? (
-                <button
-                  onClick={() => void checkPayment('verify')}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-bold text-white transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Check payment status
-                </button>
-              ) : (
-                <button
-                  onClick={() => void retryPayment()}
-                  disabled={retrying}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-bold disabled:opacity-50"
-                >
-                  {retrying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                  Complete payment now
-                </button>
-              )}
+            <div className="max-w-md mx-auto flex flex-col items-center justify-center gap-3 pt-1">
+              <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-100">
+                Check your phone and approve the MTN Mobile Money payment request.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {reference ? (
+                  <button
+                    onClick={() => void checkPayment('verify')}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-bold text-white transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Check payment status
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => void retryPayment()}
+                    disabled={retrying}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-bold disabled:opacity-50"
+                  >
+                    {retrying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                    Complete payment now
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

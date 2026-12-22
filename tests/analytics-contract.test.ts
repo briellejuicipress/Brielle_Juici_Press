@@ -125,7 +125,7 @@ const scorecards = {
 
 const ledger = {
   kpis: { sales: 1000, expenses: 200, refunds: 50, fees: 20, net: 730, contributions: 0, loans: 0, transfers: 0 },
-  items: [{ id: 'f1', type: 'sale', category: 'paystack', description: 'Payment', reference: 'ref', amount: 100, gross: 100, discount: 0, refund: 0, occurredAt: '2026-11-01T00:00:00.000Z', createdBy: null, source: 'payment' }],
+  items: [{ id: 'f1', type: 'sale', category: 'mtn_momo', description: 'Payment', reference: 'ref', amount: 100, gross: 100, discount: 0, refund: 0, occurredAt: '2026-11-01T00:00:00.000Z', createdBy: null, source: 'payment' }],
   totalCount: 1,
 };
 

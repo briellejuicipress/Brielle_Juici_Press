@@ -3,19 +3,21 @@ import type { DataCollection, Log, StreamedSpanJSON } from '@sentry/core';
 export const REDACTED = '[REDACTED]';
 
 export const SENSITIVE_KEY =
-  /(authorization|cookie|set-cookie|token|secret|password|passwd|pwd|api[-_]?key|paystack|payment|card|credit|cvv|cvc|pin|otp|session|jwt|bearer|email|phone|mobile|address|street|customer|full[-_]?name|recipient|signature|trxref|ip[-_]?address|forwarded|remote[-_]?addr|bank|wallet|momo)/i;
+  /(authorization|cookie|set-cookie|token|secret|password|passwd|pwd|api[-_]?key|api[-_]?user|subscription[-_]?key|ocp-apim-subscription-key|mtn[-_]?(?:momo|payload)|payment|card|credit|cvv|cvc|pin|otp|session|jwt|bearer|email|phone|mobile|msisdn|party[-_]?id|address|street|customer|full[-_]?name|recipient|signature|financial[-_]?transaction[-_]?id|ip[-_]?address|forwarded|remote[-_]?addr|bank|wallet|momo)/i;
 
 const TOKEN_VALUE_PATTERN =
-  /\b(?:sk|pk)_(?:test|live)_[A-Za-z0-9]+|\bwhsec_[A-Za-z0-9]+|\bghp_[A-Za-z0-9]+|\bsbp?_[A-Za-z0-9_-]{8,}|\bsntry[a-z]?_[A-Za-z0-9_-]{8,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gi;
+  /\bwhsec_[A-Za-z0-9]+|\bghp_[A-Za-z0-9]+|\bsbp?_[A-Za-z0-9_-]{8,}|\bsntry[a-z]?_[A-Za-z0-9_-]{8,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gi;
+const BASIC_PATTERN = /\bBasic\s+[A-Za-z0-9+/=]+/gi;
 const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const GHANA_PHONE_PATTERN =
   /(?<![\w+])(?:\+?233[\s-]?|00233[\s-]?|0)(?:2[0345678]|5[0345679])(?:[\s-]?\d){7}(?!\d)/g;
 const SENSITIVE_QUERY_PATTERN =
-  /([?&](?:token|access_token|refresh_token|api_key|key|secret|code|signature|trxref|reference|email|phone|mobile|password|pin|otp)=)([^&#\s]+)/gi;
+  /([?&](?:token|access_token|refresh_token|api_key|api_user|subscription_key|key|secret|code|signature|reference|referenceId|externalId|email|phone|mobile|msisdn|password|pin|otp)=)([^&#\s]+)/gi;
 
 export function scrubSentryString(value: string): string {
   return value
+    .replace(BASIC_PATTERN, `Basic ${REDACTED}`)
     .replace(BEARER_PATTERN, `Bearer ${REDACTED}`)
     .replace(TOKEN_VALUE_PATTERN, REDACTED)
     .replace(EMAIL_PATTERN, REDACTED)
@@ -111,10 +113,12 @@ export function getSharedDataCollectionOptions(): DataCollection {
         'pin',
         'otp',
         'signature',
-        'paystack',
+        'momo',
         'payment',
         'reference',
-        'trxref',
+        'referenceId',
+        'externalId',
+        'msisdn',
         'email',
         'phone',
         'mobile',

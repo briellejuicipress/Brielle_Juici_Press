@@ -353,11 +353,9 @@ export interface Settings {
     maintenanceMode: boolean;
   };
   payments: {
-    paystackPublicKey: string;
-    paystackSecretKey: string;
+    mtnMoMoEnvironment: string;
+    mtnMoMoTargetEnvironment: string;
     mobileMoneyEnabled: boolean;
-    cardEnabled: boolean;
-    bankTransferEnabled: boolean;
     cashOnDeliveryEnabled: boolean;
   };
   delivery: {

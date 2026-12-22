@@ -56,7 +56,7 @@ function promptNeedsCatalogLookup(prompt: string): boolean {
     q.includes('pay') ||
     q.includes('momo') ||
     q.includes('mobile money') ||
-    q.includes('paystack') ||
+    q.includes('mtn') ||
     q.includes('deliver') ||
     q.includes('fee') ||
     q.includes('accra') ||

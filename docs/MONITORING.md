@@ -31,8 +31,8 @@ Sentry is initialized via `src/instrumentation.ts` (`register()` / `onRequestErr
 | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build only | Enable `withSentryConfig()` and source map upload (`widenClientFileUpload: true`). Never expose the auth token to the browser or commit it to git. |
 
 All three Sentry configs share `src/lib/sentry/config-helpers.ts`:
-- `getSharedDataCollectionOptions()` disables `userInfo`, `cookies`, `httpBodies`, and `databaseQueryData`, restricts captured HTTP headers to `content-type`, `user-agent`, and `x-request-id`, and denies sensitive query parameters (`token`, `secret`, `reference`, `trxref`, `email`, `phone`, `paystack`, etc.).
-- `beforeSend`, `beforeSendSpan`, `beforeSendLog`, and `beforeBreadcrumb` recursively redact sensitive keys (`authorization`, `cookie`, `token`, `secret`, `password`, `api_key`, `paystack`, `payment`, `card`, `pin`, `otp`, `session`, `email`, `phone`, `address`, `customer`, `signature`, etc.) and inline patterns (Paystack keys, JWTs, bearer tokens, emails, Ghanaian phone numbers, sensitive query strings).
+- `getSharedDataCollectionOptions()` disables `userInfo`, `cookies`, `httpBodies`, and `databaseQueryData`, restricts captured HTTP headers to `content-type`, `user-agent`, and `x-request-id`, and denies sensitive query parameters (`token`, `secret`, `reference`, `referenceId`, `externalId`, `msisdn`, `email`, `phone`, `momo`, etc.).
+- `beforeSend`, `beforeSendSpan`, `beforeSendLog`, and `beforeBreadcrumb` recursively redact sensitive keys (`authorization`, `cookie`, `token`, `secret`, `password`, `api_key`, `api_user`, `subscription_key`, `payment`, `card`, `pin`, `otp`, `session`, `email`, `phone`, `msisdn`, `address`, `customer`, `signature`, etc.) and inline patterns (JWTs, Basic/Bearer tokens, emails, Ghanaian phone numbers, sensitive query strings).
 - `scrubSentryLog()` drops `debug` and `trace` logs in production.
 
 ## Wiring an external log sink
@@ -45,7 +45,7 @@ All three Sentry configs share `src/lib/sentry/config-helpers.ts`:
 - Alert on Sentry events tagged with `request_id` where the matching structured logs show a 5xx response.
 - Alert on `payment_webhook_events` rows with `processing_status = 'rejected'` or repeated `unmatched-reference` results.
 - Review open `payment_reconciliation_flags` daily; high-severity flags require same-day investigation.
-- Track 429 responses from `rateLimit()` per scope (`store:read`, `store:write`, `payments:initialize`, `payments:webhook`, and other API scopes).
+- Track 429 responses from `rateLimit()` per scope (`store:read`, `store:write`, `payments:initialize`, `payments:mtn:callback`, and other API scopes).
 - Run payment reconciliation (`/admin/payments` or `src/lib/payments/payment-reconciliation.ts`) on a schedule appropriate to order volume.
 
 See [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) and [CI_CD.md](CI_CD.md).

@@ -11,8 +11,8 @@ import {
 import { calculateDeliveryFee } from '../src/lib/commerce/pricing-math.ts';
 import {
   canTransitionPayment,
+  isActivePaymentStatus,
   normalizePaymentStatus,
-  PAYSTACK_MOBILE_MONEY_PROVIDERS,
 } from '../src/lib/payments/payment-types.ts';
 import { isMutationOriginAllowed } from '../src/lib/security/origin.ts';
 
@@ -151,8 +151,8 @@ test('payment transitions and strict delivery boundary stay consistent across cl
   assert.equal(calculateDeliveryFee(150.5, 10, 150), 0);
   assert.equal(normalizePaymentStatus('paid'), 'successful');
   assert.equal(canTransitionPayment('successful', 'abandoned'), false);
-  assert.equal(canTransitionPayment('pending', 'processing'), true);
-  assert.equal(PAYSTACK_MOBILE_MONEY_PROVIDERS.telecel_cash, 'vod');
+  assert.equal(canTransitionPayment('pending', 'successful'), true);
+  assert.equal(isActivePaymentStatus('pending'), true);
   assert.equal(
     isMutationOriginAllowed({
       origin: 'https://briellejuici.example',

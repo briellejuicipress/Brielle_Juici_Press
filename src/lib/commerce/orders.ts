@@ -84,10 +84,10 @@ const titleStatuses: Record<CommerceOrder['status'], OrderRow['status']> = {
 
 const paymentLabels: Record<string, string> = {
   mtn_momo: 'MTN Mobile Money',
-  telecel_cash: 'Telecel Cash',
-  at_money: 'AT Money',
-  card: 'Card',
   cod: 'Cash on Delivery',
+  telecel_cash: 'Telecel Cash (Legacy)',
+  at_money: 'AT Money (Legacy)',
+  card: 'Card (Legacy)',
   bank_transfer: 'Bank Transfer',
   legacy: 'Legacy',
 };

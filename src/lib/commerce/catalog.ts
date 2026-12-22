@@ -116,6 +116,21 @@ export async function listProducts(options: {
     products = products.filter((product) => product.category.toLowerCase() === options.category!.toLowerCase());
   }
   if (options.slug) products = products.filter((product) => product.slug === options.slug);
+
+  const packagePriority = (product: CatalogProduct) => {
+    if (product.slug === 'the-royal-box') return 0;
+    if (product.slug === 'the-golden-box') return 1;
+    if (product.slug === 'the-festive-box') return 2;
+    return product.category.toLowerCase() === 'packages' ? 3 : 10;
+  };
+
+  products.sort((a, b) => {
+    const rankDiff = packagePriority(a) - packagePriority(b);
+    if (rankDiff !== 0) return rankDiff;
+    if (packagePriority(a) < 10 && a.price !== b.price) return b.price - a.price;
+    return a.name.localeCompare(b.name);
+  });
+
   return products;
 }
 

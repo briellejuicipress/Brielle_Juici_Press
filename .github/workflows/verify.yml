@@ -16,11 +16,15 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
   NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
   NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-0123456789abcdef
-  PAYSTACK_MODE: test
-  PAYSTACK_SECRET_KEY: sk_test_ci_placeholder
-  PAYSTACK_PUBLIC_KEY: pk_test_ci_placeholder
-  PAYSTACK_CALLBACK_URL: http://localhost:3000/order/confirm
-  PAYSTACK_WEBHOOK_SECRET: ci_webhook_secret
+  MTN_MOMO_ENVIRONMENT: sandbox
+  MTN_MOMO_BASE_URL: https://sandbox.momodeveloper.mtn.com
+  MTN_MOMO_TARGET_ENVIRONMENT: sandbox
+  MTN_MOMO_COLLECTION_SUBSCRIPTION_KEY: ci_mtn_collection_sub_key_placeholder
+  MTN_MOMO_API_USER: 00000000-0000-4000-8000-000000000001
+  MTN_MOMO_API_KEY: ci_mtn_api_key_placeholder
+  MTN_MOMO_CURRENCY: EUR
+  MTN_MOMO_CALLBACK_URL: https://example.com/api/payments/mtn/callback
+  MTN_MOMO_ALLOW_PRODUCTION: false
 
 jobs:
   verify:

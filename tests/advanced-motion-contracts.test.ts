@@ -68,12 +68,20 @@ test('GSAP timelines and scroll triggers use gsap.context with ctx.revert cleanu
   assert.ok(gsapHero.includes('gsap.context('));
   assert.ok(gsapHero.includes('ctx.revert()'));
   assert.ok(gsapHero.includes('prefersReducedMotion()'));
+  assert.ok(!gsapHero.includes('data-hero-showcase'));
+  assert.ok(!gsapHero.includes('data-hero-badge'));
 
   const gsapStagger = readFile('src/components/motion/GsapStagger.tsx');
   assert.ok(gsapStagger.includes('gsap.context('));
   assert.ok(gsapStagger.includes('ctx.revert()'));
   assert.ok(gsapStagger.includes('GsapGalleryStage'));
   assert.ok(gsapStagger.includes('prefersReducedMotion()'));
+  assert.ok(!gsapStagger.includes('GsapParallax'));
+
+  const homePage = readFile('src/app/page.tsx');
+  assert.ok(!homePage.includes('data-hero-showcase'));
+  assert.ok(!homePage.includes('data-hero-badge'));
+  assert.ok(!homePage.includes('GsapParallax'));
 });
 
 test('ReactBits, CountUp, CursorGlow, and SmoothScroll stop idle RAF loops cleanly', () => {

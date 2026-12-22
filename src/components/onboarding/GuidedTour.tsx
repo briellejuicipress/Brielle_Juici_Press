@@ -135,7 +135,7 @@ export const TOUR_CATALOG: Record<TourId, TourStepSpec[]> = {
       selectors: ['[data-tour="cart-checkout-cta"]', '[data-tour="cart-drawer"]'],
       title: 'Proceed to Secure Checkout',
       description:
-        'Continue to verified 3-step checkout with MTN MoMo, Telecel Cash, AT Money, Card, or Cash on Delivery.',
+        'Continue to verified 3-step checkout with direct MTN Mobile Money or Cash on Delivery.',
       side: 'top',
       align: 'center',
     },
@@ -154,7 +154,7 @@ export const TOUR_CATALOG: Record<TourId, TourStepSpec[]> = {
       selectors: ['[data-tour="checkout-form"]'],
       title: 'Delivery Address & Payment Channel',
       description:
-        'Confirm your Accra drop-off details (or pick a saved address) and select Paystack Mobile Money, Card, or Cash on Delivery.',
+        'Confirm your Accra drop-off details (or pick a saved address) and select MTN Mobile Money or Cash on Delivery.',
       side: 'top',
       align: 'start',
     },

@@ -23,7 +23,7 @@ export function buildContentSecurityPolicy({
     "img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com",
     "font-src 'self' data:",
     `connect-src 'self' https://*.supabase.co wss://*.supabase.co${sentryConnectSource}`,
-    'frame-src https://checkout.paystack.com',
+    "frame-src 'none'",
     'upgrade-insecure-requests',
   ].join('; ');
 }

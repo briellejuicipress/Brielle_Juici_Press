@@ -1,40 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/lib/api-auth';
 import { hasPermission } from '@/lib/auth/permissions';
-import { rateLimit } from '@/lib/security/rate-limit';
 import { paymentApiError } from '@/lib/payments/payment-api-error';
-import { verifyPayment } from '@/lib/payments/verify-payment';
 import { verifyPaymentQuerySchema } from '@/lib/payments/payment-validation';
+import { verifyPayment } from '@/lib/payments/verify-payment';
+import { rateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const limited = await rateLimit(request, 'payments:verify', 30, 60_000);
+  const limited = await rateLimit(request, 'payments:verify', 60, 60_000);
   if (limited) return limited;
 
-  try {
-    const auth = await authorizeApi();
-    if (!auth.ok) return auth.response;
+  const auth = await authorizeApi();
+  if (!auth.ok) return auth.response;
 
-    const parsed = verifyPaymentQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  try {
+    const parsed = verifyPaymentQuerySchema.safeParse({
+      reference: new URL(request.url).searchParams.get('reference') ?? '',
+    });
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid transaction reference', code: 'INVALID_REFERENCE' }, { status: 400 });
+      return NextResponse.json({ error: 'Valid payment reference is required' }, { status: 400 });
     }
 
     const result = await verifyPayment({
       reference: parsed.data.reference,
-      customerId: auth.userId,
+      userId: auth.userId,
       isStaff: hasPermission(auth.context.roles, 'payments.read'),
+      source: 'verify',
     });
 
-    if (!result.verified && result.reason && result.reason !== 'STALE_EVENT_IGNORED') {
-      return NextResponse.json(
-        { success: false, error: 'Payment could not be verified', code: result.reason, payment: result },
-        { status: 409 }
-      );
-    }
-
-    return NextResponse.json({ success: true, payment: result });
+    return NextResponse.json({
+      success: true,
+      verified: result.verified,
+      verification: result.verification
+        ? {
+            ok: result.verification.ok,
+            targetStatus: result.verification.targetStatus,
+            mismatch: result.verification.mismatch,
+            customerMessage: result.verification.customerMessage,
+          }
+        : null,
+      payment: {
+        reference: result.payment.reference,
+        externalTransactionId: result.payment.externalTransactionId,
+        financialTransactionId: result.payment.financialTransactionId,
+        orderNumber: result.payment.orderNumber,
+        provider: result.payment.provider,
+        status: result.payment.status,
+        lifecycleState: result.payment.lifecycleState,
+        providerStatus: result.payment.providerStatus,
+        displayText: result.payment.displayText,
+        failureReason: result.payment.failureReason,
+        mode: result.payment.mode,
+        amountPesewas: result.payment.amountPesewas,
+        currency: result.payment.currency,
+        maskedPhoneNumber: result.payment.maskedPhoneNumber,
+        paidAt: result.payment.paidAt,
+        completedAt: result.payment.completedAt,
+        lastVerifiedAt: result.payment.lastVerifiedAt,
+        updatedAt: result.payment.updatedAt,
+      },
+    });
   } catch (error) {
     return paymentApiError(error);
   }

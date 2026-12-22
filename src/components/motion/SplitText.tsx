@@ -20,7 +20,7 @@ export function SplitText({
   text,
   className,
   delay = 0,
-  stagger = 0.045,
+  stagger = 0.03,
   as: Tag = 'span',
 }: SplitTextProps) {
   const prefersReduced = useReducedMotion();
@@ -43,7 +43,7 @@ export function SplitText({
             initial={{ y: '105%', opacity: 0 }}
             animate={{ y: '0%', opacity: 1 }}
             transition={{
-              duration: 0.58,
+              duration: 0.32,
               delay: delay + idx * stagger,
               ease: [0.16, 1, 0.3, 1],
             }}

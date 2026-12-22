@@ -157,7 +157,7 @@ export default function ProductDetailPage() {
       categoryId: item.category,
       ingredients: item.ingredients,
       nutritionInfo: {
-        servingSize: '250ml',
+        servingSize: item.category.toLowerCase() === 'packages' ? item.subtitle || '350ml Bottles' : '250ml',
         calories: item.nutrition.calories,
         totalFat: item.nutrition.fat,
         saturatedFat: 0,
@@ -259,7 +259,7 @@ export default function ProductDetailPage() {
           <div className="animate-scale-in rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-16 text-center">
             <p className="font-semibold text-white">Product not found</p>
             <p className="mt-1 text-xs text-neutral-500">
-              This blend is no longer available.
+              This item is no longer available.
             </p>
             <Link
               href="/menu"
@@ -424,7 +424,11 @@ export default function ProductDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="text-sm text-neutral-400">Price per bottle</p>
+                    <p className="text-sm text-neutral-400">
+                      {product.categoryId.toLowerCase() === 'packages'
+                        ? 'Price per package'
+                        : 'Price per bottle'}
+                    </p>
                     <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-white">
                       {product.stockQuantity <= 0
                         ? 'Out of Stock'
@@ -436,7 +440,15 @@ export default function ProductDetailPage() {
                   <p className="mt-0.5 text-3xl font-bold text-white">{formatCurrency(product.price)}</p>
                   {quantity > 1 && (
                     <p className="mt-0.5 text-xs text-neutral-400">
-                      Subtotal ({quantity} bottles):{' '}
+                      Subtotal ({quantity}{' '}
+                      {product.categoryId.toLowerCase() === 'packages'
+                        ? quantity === 1
+                          ? 'package'
+                          : 'packages'
+                        : quantity === 1
+                          ? 'bottle'
+                          : 'bottles'}
+                      ):{' '}
                       <span className="font-semibold text-white">
                         {formatCurrency(product.price * quantity)}
                       </span>
@@ -605,7 +617,9 @@ export default function ProductDetailPage() {
                   Continue Exploring
                 </p>
                 <h2 className="mt-1 text-2xl font-extrabold text-white">
-                  More Cold-Pressed Blends
+                  {product.categoryId.toLowerCase() === 'packages'
+                    ? 'More Christmas Festive Packages'
+                    : 'More Cold-Pressed Blends'}
                 </h2>
               </div>
               <Link

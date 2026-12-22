@@ -354,8 +354,8 @@ export default function OrderDetailPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{(order.paymentMethod ?? 'cash_on_delivery').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}</p>
                 <p className="text-sm text-neutral-400 break-words">
-                  {order.paymentMethod === 'mobile_money' && 'MTN MoMo / Vodafone Cash / AirtelTigo'}
-                  {order.paymentMethod === 'card' && 'Visa, Mastercard, Verve (Paystack)'}
+                  {order.paymentMethod === 'mobile_money' && 'MTN Mobile Money Collections'}
+                  {order.paymentMethod === 'card' && 'Card (Legacy)'}
                   {order.paymentMethod === 'bank_transfer' && 'Direct bank transfer'}
                   {order.paymentMethod === 'cash_on_delivery' && 'Pay on delivery'}
                 </p>

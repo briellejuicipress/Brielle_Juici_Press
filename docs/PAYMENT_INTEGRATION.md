@@ -2,43 +2,36 @@
 
 ## Provider and modes
 
-Paystack handles card checkout and Ghana Mobile Money. Amounts sent to Paystack are integer pesewas derived from the authoritative database order total (GHS only). Test mode is the default; live mode requires both `PAYSTACK_MODE=live` and `PAYSTACK_ALLOW_LIVE=true`, with matching `sk_live_` / `pk_live_` keys. Mobile Money requires `PAYSTACK_MOBILE_MONEY_ENABLED=true` after merchant enablement.
+Direct **MTN Mobile Money Collections** handles online Mobile Money checkout alongside Cash on Delivery (`cod`). Historical database records from earlier provider integrations are preserved read-only for financial auditing, while all active payment processing routes through `PaymentProvider` (`src/lib/payments/payment-provider.ts`) and `MTNMoMoProvider` (`src/lib/payments/mtn-momo.ts`).
 
-## Initialization and idempotency
+Environment configuration (`src/lib/payments/mtn-momo-config.ts`) defaults to `MTN_MOMO_ENVIRONMENT=sandbox` (`https://sandbox.momodeveloper.mtn.com`, `X-Target-Environment=sandbox`, `MTN_MOMO_CURRENCY=EUR` unless configured otherwise in sandbox). Ghana production live payments require `MTN_MOMO_ENVIRONMENT=production`, `MTN_MOMO_ALLOW_PRODUCTION=true`, approved Ghana merchant gateway URL (`MTN_MOMO_BASE_URL`), `MTN_MOMO_TARGET_ENVIRONMENT=mtnghana`, `MTN_MOMO_CURRENCY=GHS`, and merchant API credentials. All MTN credentials, subscription keys, and OAuth access tokens remain strictly server-side.
 
-`POST /api/payments/initialize` is authenticated and rate limited (`src/app/api/payments/initialize/route.ts:9-11`). The request schema (`src/lib/payments/payment-validation.ts:81-89`) accepts only `orderId`, `channel`, optional `mobileProvider` and `phone`, and `idempotencyKey`; money and status fields are rejected (`:130-147`).
+## Authentication and RequestToPay initialization
 
-`src/lib/payments/initialize-payment.ts` reads the order from the database, rejects already-paid orders, computes pesewas, and looks up an existing payment by `metadata->>idempotencyKey` via `getPaymentByIdempotencyKey()` (`src/lib/payments/payment-store.ts:219-230`). A duplicate key with the same order, customer, amount, mode and payment method reuses the reference and cached authorization URL (card) or display text (Mobile Money). Conflicting details return `IDEMPOTENCY_CONFLICT` (409); settled payments return `PAYMENT_ALREADY_SETTLED` (409).
+`MTNMoMoProvider.getAccessToken()` exchanges `Basic base64(MTN_MOMO_API_USER:MTN_MOMO_API_KEY)` + `Ocp-Apim-Subscription-Key` against `POST /collection/token/`, caches the token in memory with a 30-second expiry safety buffer, coalesces concurrent token refreshes, and refreshes once on `401`.
+
+`POST /api/payments/initialize` (`src/app/api/payments/initialize/route.ts`) is authenticated and rate-limited (`payments:initialize`). `src/lib/payments/payment-validation.ts` accepts only `orderId`, `channel: 'mobile_money'`, `method: 'mtn_momo'`, `phone`, and `idempotencyKey`, rejecting client-supplied monetary/status fields via `rejectClientSuppliedMoneyFields()`.
+
+`src/lib/payments/initialize-payment.ts` validates and normalizes Ghanaian phone numbers (`024`, `054`, `055`, `059`, `020`, `050`, and supported mobile prefixes) to MSISDN `233XXXXXXXXX`, reads the authoritative order total from PostgreSQL, generates a UUIDv4 `X-Reference-Id` and unique `externalTransactionId`, inserts/updates an `initiating` attempt row (blocking duplicate active prompts while allowing retries for failed/cancelled/expired attempts), and calls `POST /collection/v1_0/requesttopay`.
+
+`HTTP 202 Accepted` transitions the attempt solely to `pending` (`PENDING` — awaiting handset approval) and instructs the customer: `"Check your phone and approve the MTN Mobile Money payment request."` It never marks an order as paid.
 
 ## Verification and state transitions
 
-`src/lib/payments/verify-payment.ts` checks ownership, loads the authoritative order, rejects amount/currency disagreements with a high-severity reconciliation flag, then verifies the transaction with Paystack. Provider verification checks reference, amount, currency, mode (`domain`) and metadata (`src/lib/payments/payment-validation.ts:176-207`). Duplicate settled transitions short-circuit early with `ALREADY_SETTLED` (`src/lib/payments/verify-payment.ts:106-117`).
+`GET /api/payments/verify?reference=...` (`src/app/api/payments/verify/route.ts`) queries `GET /collection/v1_0/requesttopay/{referenceId}` directly on MTN, validates `referenceId`, `externalId`, expected `currency`, and exact integer minor units (`amountPesewas`), and classifies `SUCCESSFUL`, `PENDING`, and `FAILED` reason codes (`REJECTED`, `EXPIRED`, `TRANSACTION_TIMED_OUT`, `NOT_ENOUGH_FUNDS`, `PAYER_NOT_FOUND`, etc.).
 
-Payment state transitions are applied through the database RPC `apply_payment_transition` (`src/lib/payments/payment-store.ts:501-534`). The database state machine prevents downgrading settled payments (`0011_phase04_payments.sql`). Supported states include `pending`, `processing`, `successful`, `paid`, `failed`, `abandoned`, `reversed` and `refunded`.
+Mismatches create open `payment_reconciliation_flags` entries and transition unresolved payments to `requires_reconciliation` without marking orders paid. Valid state transitions run atomically inside PostgreSQL via `apply_payment_transition()` (`supabase/migrations/0024_mtn_momo_payments.sql`), supporting `created`, `initiating`, `pending`, `processing`, `successful`, `failed`, `cancelled`, `expired`, `abandoned`, `unknown`, `requires_reconciliation`, `reversed`, and `refunded` while preventing downgrades of settled payments.
 
-## Webhooks
+## Callbacks (notification trigger only)
 
-`POST /api/payments/webhook` reads the raw body (max 1 MB), rate-limits requests and verifies signatures (`src/app/api/payments/webhook/route.ts`). `src/lib/payments/webhook-signature.ts` supports:
+`PUT` and `POST /api/payments/mtn/callback` (`src/app/api/payments/mtn/callback/route.ts`) enforce rate limits and payload validation (`mtnCallbackSchema`), isolate unmatched notifications with `unmatchedCallbackEventKey()`, log immutable callback audit events, and **never trust callback payloads alone** to change order financial state. Every matched callback triggers server-to-server verification against `GET /collection/v1_0/requesttopay/{referenceId}` via `verifyPayment()`.
 
-- current `paystack-signature` header with timestamp tolerance of 300 seconds and HMAC-SHA512 over `timestamp.body`, accepting current and previous `PAYSTACK_WEBHOOK_SECRET` values and multiple `v1` entries;
-- legacy `x-paystack-signature` HMAC-SHA512 over the raw body with configured secret keys;
-- constant-time comparison and distinct rejection reasons.
+## Reconciliation and audit logging
 
-Processing behavior (`src/lib/payments/process-payment-webhook.ts`):
-
-- Signature failures return 401 and are recorded in `payment_webhook_events` as rejected.
-- Unhandled events are recorded as ignored and return 200.
-- Unmatched references use `unmatchedWebhookEventKey()` (a distinct `unmatched:<bodyHash>` key), create an `UNMATCHED_WEBHOOK` high-severity flag, and return HTTP 503 so Paystack can retry (`:158-181`). They no longer claim the normal computed event key.
-- `charge.success` only transitions after full provider validation; validation failures create high-severity flags and do not fulfill the order.
-- Refund, dispute and reversal events derive status from provider data; refunds larger than the payment create a `REFUND_EXCEEDS_PAYMENT` flag (`:274-285`).
-- Stale and duplicate events are acknowledged without changing state.
-
-## Reconciliation and monitoring
-
-`src/lib/payments/payment-reconciliation.ts` scans payments, queries Paystack for current status, and flags mismatches (amount, currency, reference, mode, duplicate reference, stale pending, unmatched transaction). Flags are stored in `payment_reconciliation_flags` (`src/lib/payments/payment-store.ts:606-628`) and can be reviewed from `/admin/payments`. The webhook event log records signature mode, key ID, body hash, processing status and attempts.
+`src/lib/payments/payment-reconciliation.ts` scans unresolved MTN MoMo attempts (`initiating`, `pending`, `processing`, `unknown`, `requires_reconciliation`), queries MTN Collections status API, settles confirmed transactions, flags missing-on-provider or stale pending transactions past `MTN_MOMO_MAX_POLL_SECONDS`, and persists immutable events in `payment_events` (`src/lib/payments/payment-audit.ts`). Administrative flag reviews require an explicit audit reason (`>= 5` characters) and cannot override settlement without authoritative MTN verification.
 
 ## Verification status
 
-No live Paystack transaction was verified. Test-mode code paths, signature handling and webhook rejection behavior were checked locally only, and no production deployment was performed. Switching `PAYSTACK_MODE` to `live` remains an explicit, separately authorized release step; end-to-end live payment verification remains a release blocker.
+Unit tests verify phone normalization, integer pesewas math, configuration guardrails, mocked OAuth token caching, RequestToPay headers, status mapping, callback deduplication, and all 20 failure/mismatch scenarios. End-to-end live sandbox/production execution against MTN MoMo requires merchant onboarding credentials configured in deployment environment variables.
 
 See [MONITORING.md](MONITORING.md) and [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md).

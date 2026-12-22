@@ -25,7 +25,7 @@ npm run backup:verify -- --file /secure/location/brielle-backup.sql
 3. Restore into a **new** Supabase project or database first; do not overwrite production blindly.
 4. Apply any migrations newer than the backup in order (see [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md)) and regenerate types with `npm run db:types`.
 5. Run `npm run db:verify`, `npm run db:verify-auth` and `npm run commerce:verify` against the restored target.
-6. Re-point the application to the verified target only after data, auth and payment checks pass; then resume writes and reconcile payments with Paystack.
+6. Re-point the application to the verified target only after data, auth and payment checks pass; then resume writes and reconcile pending payments via MTN Mobile Money Collections verification.
 7. Preserve logs, reconciliation flags and a record of the restore point for the post-incident report.
 
 ```bash

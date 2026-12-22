@@ -1,6 +1,6 @@
 # BRIELLE JUICI PRESS
 
-Next.js App Router storefront and admin application for BRIELLE JUICI PRESS, built with React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Zustand, Supabase, Paystack and Recharts.
+Next.js App Router storefront and admin application for BRIELLE JUICI PRESS, built with React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Zustand, Supabase, direct MTN Mobile Money Collections and Recharts.
 
 ## Quick start
 
@@ -10,7 +10,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. Fill `.env.local` with Supabase and Paystack test values before using authentication or checkout. See [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md).
+Open `http://localhost:3000`. Fill `.env.local` with Supabase and MTN Mobile Money sandbox credentials before using authentication or online checkout. See [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md).
 
 ## Common commands
 

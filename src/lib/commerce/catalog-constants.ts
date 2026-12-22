@@ -23,7 +23,7 @@ export interface CanonicalProductDefinition {
   sku: string;
   subtitle: string;
   description: string;
-  category: 'Classic' | 'Tropical' | 'Detox' | 'Wellness';
+  category: 'Classic' | 'Tropical' | 'Detox' | 'Wellness' | 'Packages';
   price: number;
   stock: number;
   reorderLevel: number;
@@ -41,6 +41,8 @@ export interface CanonicalProductDefinition {
   reviews: number;
   variants: ProductVariant[];
 }
+
+export const PRODUCT_CATEGORIES = ['Classic', 'Tropical', 'Detox', 'Wellness', 'Packages'] as const;
 
 export const DEFAULT_PRODUCT_SIZE_ML = 250;
 
@@ -254,6 +256,96 @@ export const CANONICAL_CATALOG_PRODUCTS: readonly CanonicalProductDefinition[] =
     rating: 0,
     reviews: 0,
     variants: createStandardVariants('BJP-SM'),
+  },
+] as const;
+
+export const CHRISTMAS_FESTIVE_PACKAGES: readonly CanonicalProductDefinition[] = [
+  {
+    name: 'THE ROYAL BOX',
+    slug: 'the-royal-box',
+    sku: 'BJP-PKG-ROYAL-60',
+    subtitle: '60 × 350ml Bottles',
+    description:
+      'Our flagship Christmas festive hamper featuring 60 chilled 350ml bottles of 100% cold-pressed BRIELLE juice across our full signature assortment — pressed fresh in Accra with zero added sugar and zero added water for corporate gifting, family celebrations, and festive hosting.',
+    category: 'Packages',
+    price: 1499,
+    stock: 25,
+    reorderLevel: 5,
+    isBestSeller: true,
+    isActive: true,
+    ingredients: ['Pineapple', 'Mint', 'Passionfruit', 'Watermelon', 'Beetroot', 'Hibiscus', 'Ginger', 'Citrus'],
+    nutrition: { calories: 118, carbs: 27, protein: 1, fat: 0 },
+    image: '/products/the-royal-box.png',
+    rating: 0,
+    reviews: 0,
+    variants: [
+      {
+        sizeMl: 350,
+        label: '60 × 350ml Bottles',
+        sku: 'BJP-PKG-ROYAL-60-350ML',
+        price: 1499,
+        sortOrder: 1,
+        isActive: true,
+      },
+    ],
+  },
+  {
+    name: 'THE GOLDEN BOX',
+    slug: 'the-golden-box',
+    sku: 'BJP-PKG-GOLDEN-40',
+    subtitle: '40 × 350ml Bottles',
+    description:
+      'An executive Christmas festive collection of 40 chilled 350ml cold-pressed juice bottles spanning Cool Tropics, Golden Passion, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon — pure sun-ripened Ghanaian fruit with zero added sugar or water.',
+    category: 'Packages',
+    price: 999,
+    stock: 25,
+    reorderLevel: 5,
+    isBestSeller: true,
+    isActive: true,
+    ingredients: ['Pineapple', 'Passionfruit', 'Citrus', 'Fresh Ginger', 'Watermelon', 'Soursop', 'Banana', 'Mint'],
+    nutrition: { calories: 115, carbs: 26, protein: 1, fat: 0 },
+    image: '/products/the-golden-box.png',
+    rating: 0,
+    reviews: 0,
+    variants: [
+      {
+        sizeMl: 350,
+        label: '40 × 350ml Bottles',
+        sku: 'BJP-PKG-GOLDEN-40-350ML',
+        price: 999,
+        sortOrder: 1,
+        isActive: true,
+      },
+    ],
+  },
+  {
+    name: 'THE FESTIVE BOX',
+    slug: 'the-festive-box',
+    sku: 'BJP-PKG-FESTIVE-24',
+    subtitle: '24 × 350ml Bottles',
+    description:
+      "A curated holiday gift box filled with 24 chilled 350ml cold-pressed bottles across BRIELLE's six signature blends — ideal for festive dinner tables, wellness gifting, and refreshing Christmas gatherings across Accra.",
+    category: 'Packages',
+    price: 599,
+    stock: 30,
+    reorderLevel: 5,
+    isBestSeller: true,
+    isActive: true,
+    ingredients: ['Pineapple', 'Watermelon', 'Mint', 'Passionfruit', 'Beetroot', 'Ginger', 'Citrus', 'Soursop'],
+    nutrition: { calories: 112, carbs: 25, protein: 1, fat: 0 },
+    image: '/products/the-festive-box.png',
+    rating: 0,
+    reviews: 0,
+    variants: [
+      {
+        sizeMl: 350,
+        label: '24 × 350ml Bottles',
+        sku: 'BJP-PKG-FESTIVE-24-350ML',
+        price: 599,
+        sortOrder: 1,
+        isActive: true,
+      },
+    ],
   },
 ] as const;
 

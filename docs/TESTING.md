@@ -43,7 +43,7 @@ The following scripts exist in `package.json` and read `.env.local` through `nod
 
 - Browser-only E2E tests were verified locally with 20/20 passing tests using local Chrome; no deployment or live payment was involved.
 - Docker and local `psql` were unavailable. Supabase branch creation failed with `402 entitlement_required` because branching requires Pro or above, and `supabase db dump --remote` also requires Docker/Podman; no restore drill was executed.
-- No live or test Paystack transaction was verified. Test-mode payment code paths and signature handling were checked locally only.
+- No live MTN Mobile Money production transaction was verified here (MTN developer sandbox and RequestToPay/status/callback/state-machine paths were tested against strict deterministic unit mocks).
 - No production deployment was performed.
 
 See [CI_CD.md](CI_CD.md), [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) and [ISSUE_REGISTER.md](ISSUE_REGISTER.md).

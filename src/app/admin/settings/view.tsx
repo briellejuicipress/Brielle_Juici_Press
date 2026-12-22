@@ -23,9 +23,13 @@ import {
 } from 'lucide-react';
 
 type ChannelsStatus = {
-  mode?: 'test' | 'live';
-  card?: boolean;
+  provider?: string;
+  mode?: 'sandbox' | 'production' | 'test' | 'live';
+  targetEnvironment?: string;
+  currency?: string;
+  configured?: boolean;
   mobileMoney?: boolean;
+  cashOnDelivery?: boolean;
   note?: string;
 };
 
@@ -330,9 +334,12 @@ export default function AdminSettingsPage() {
     (u) => !q || `${u.full_name ?? ''} ${u.email ?? ''} ${(u.roles ?? []).join(' ')}`.toLowerCase().includes(q)
   );
 
+  const gatewayConnected = Boolean(channels?.configured || channels?.mobileMoney);
+  const gatewayModeLabel =
+    channels?.mode === 'production' || channels?.mode === 'live' ? 'Production' : 'Sandbox';
   const gatewayStatusLabel = channels
-    ? channels.card || channels.mobileMoney
-      ? `Connected (${channels.mode === 'live' ? 'Live' : 'Test'})`
+    ? gatewayConnected
+      ? `Connected (${gatewayModeLabel})`
       : 'Setup Required'
     : 'Checking...';
 
@@ -347,7 +354,7 @@ export default function AdminSettingsPage() {
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">System Settings</h1>
                 <p className="text-xs text-neutral-400">
-                  Configure brand info, Paystack payment gateways, Accra delivery fees, and staff access.
+                  Configure brand info, MTN Mobile Money gateway status, Accra delivery fees, and staff access.
                 </p>
               </div>
             </div>
@@ -484,24 +491,26 @@ export default function AdminSettingsPage() {
                 <div className="animate-rise rounded-2xl bg-[#0b0b0b] border border-white/8 p-6 space-y-4 text-xs">
                   <h3 className="font-bold text-white text-sm flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-white" />
-                    <span>Paystack Ghana Configuration</span>
+                    <span>MTN Mobile Money Collections Configuration</span>
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1">
-                      <p className="text-neutral-400">Gateway Mode</p>
-                      <p className="text-base font-bold text-white uppercase">{channels?.mode ?? 'Checking...'}</p>
+                      <p className="text-neutral-400">Gateway Environment</p>
+                      <p className="text-base font-bold text-white uppercase">
+                        {channels ? `${gatewayModeLabel}${channels.targetEnvironment ? ` (${channels.targetEnvironment})` : ''}` : 'Checking...'}
+                      </p>
                     </div>
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1">
                       <p className="text-neutral-400">Enabled Channels</p>
                       <p className="text-sm font-semibold text-white">
-                        Card: {channels?.card ? 'Enabled' : 'Disabled'} · MoMo:{' '}
-                        {channels?.mobileMoney ? 'Enabled' : 'Disabled'}
+                        MTN MoMo: {channels?.mobileMoney ? 'Enabled' : 'Disabled'} · Currency:{' '}
+                        {channels?.currency ?? 'EUR'} · COD: Enabled
                       </p>
                     </div>
                   </div>
                   <p className="text-neutral-400">
                     {channels?.note ??
-                      'Paystack secret keys and webhook signing secrets are managed strictly via server environment variables and never exposed in browser state.'}
+                      'MTN MoMo API User, API Key, and Collection Subscription Keys are managed strictly via server environment variables and never exposed in browser state.'}
                   </p>
                 </div>
               )}
@@ -754,14 +763,14 @@ export default function AdminSettingsPage() {
                 <div className="p-3 rounded-xl bg-white/5 border border-white/5 space-y-1.5 text-xs">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-white">
-                      Paystack {channels?.mode === 'live' ? 'Live' : 'Test'}
+                      MTN MoMo ({gatewayModeLabel})
                     </span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white">
                       {gatewayStatusLabel}
                     </span>
                   </div>
                   <p className="text-[11px] text-neutral-400">
-                    {channels?.note ?? 'Server-configured Paystack checkout & webhook verification'}
+                    {channels?.note ?? 'Server-configured MTN MoMo RequestToPay & transaction verification'}
                   </p>
                 </div>
 

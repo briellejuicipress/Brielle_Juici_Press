@@ -59,7 +59,7 @@ export const createCommerceOrderSchema = z.object({
   area: z.string().trim().max(100).optional(),
   deliveryInstructions: z.string().trim().max(1000).optional(),
   couponCode: z.string().trim().max(50).nullable().optional(),
-  paymentProvider: z.enum(['mtn_momo', 'telecel_cash', 'at_money', 'card', 'cod']),
+  paymentProvider: z.enum(['mtn_momo', 'cod']),
   cardLast4: z.string().trim().regex(/^\d{0,4}$/).nullable().optional(),
   items: z.array(z.object({
     productId: z.string().trim().uuid(),

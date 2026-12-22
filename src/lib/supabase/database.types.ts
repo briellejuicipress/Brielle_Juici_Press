@@ -1143,6 +1143,7 @@ export type Database = {
           payment_id: string | null
           previous_status: string | null
           processing_result: string | null
+          provider: string | null
           provider_event: string | null
           provider_status: string | null
           reference: string | null
@@ -1164,6 +1165,7 @@ export type Database = {
           payment_id?: string | null
           previous_status?: string | null
           processing_result?: string | null
+          provider?: string | null
           provider_event?: string | null
           provider_status?: string | null
           reference?: string | null
@@ -1185,6 +1187,7 @@ export type Database = {
           payment_id?: string | null
           previous_status?: string | null
           processing_result?: string | null
+          provider?: string | null
           provider_event?: string | null
           provider_status?: string | null
           reference?: string | null
@@ -1300,6 +1303,7 @@ export type Database = {
           key_id: string | null
           processed_at: string | null
           processing_status: string
+          provider: string | null
           received_at: string
           reference: string | null
           result: Json
@@ -1313,6 +1317,7 @@ export type Database = {
           key_id?: string | null
           processed_at?: string | null
           processing_status: string
+          provider?: string | null
           received_at?: string
           reference?: string | null
           result?: Json
@@ -1326,6 +1331,7 @@ export type Database = {
           key_id?: string | null
           processed_at?: string | null
           processing_status?: string
+          provider?: string | null
           received_at?: string
           reference?: string | null
           result?: Json
@@ -1339,18 +1345,24 @@ export type Database = {
           amount_pesewas: number | null
           attempt: number
           channel: string | null
+          completed_at: string | null
           created_at: string
           currency: string
           customer_id: string | null
+          customer_phone_number: string | null
           display_text: string | null
           event_key: string | null
+          external_transaction_id: string | null
           failure_reason: string | null
           fees_pesewas: number | null
+          financial_transaction_id: string | null
           gateway_response: string | null
           id: string
           initialization: Json
           initialized_at: string | null
+          initiated_at: string | null
           last_checked_at: string | null
+          last_verified_at: string | null
           metadata: Json
           mode: string
           next_check_at: string | null
@@ -1379,18 +1391,24 @@ export type Database = {
           amount_pesewas?: number | null
           attempt?: number
           channel?: string | null
+          completed_at?: string | null
           created_at?: string
           currency?: string
           customer_id?: string | null
+          customer_phone_number?: string | null
           display_text?: string | null
           event_key?: string | null
+          external_transaction_id?: string | null
           failure_reason?: string | null
           fees_pesewas?: number | null
+          financial_transaction_id?: string | null
           gateway_response?: string | null
           id?: string
           initialization?: Json
           initialized_at?: string | null
+          initiated_at?: string | null
           last_checked_at?: string | null
+          last_verified_at?: string | null
           metadata?: Json
           mode?: string
           next_check_at?: string | null
@@ -1419,18 +1437,24 @@ export type Database = {
           amount_pesewas?: number | null
           attempt?: number
           channel?: string | null
+          completed_at?: string | null
           created_at?: string
           currency?: string
           customer_id?: string | null
+          customer_phone_number?: string | null
           display_text?: string | null
           event_key?: string | null
+          external_transaction_id?: string | null
           failure_reason?: string | null
           fees_pesewas?: number | null
+          financial_transaction_id?: string | null
           gateway_response?: string | null
           id?: string
           initialization?: Json
           initialized_at?: string | null
+          initiated_at?: string | null
           last_checked_at?: string | null
+          last_verified_at?: string | null
           metadata?: Json
           mode?: string
           next_check_at?: string | null

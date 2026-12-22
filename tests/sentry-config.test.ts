@@ -34,8 +34,8 @@ test('scrubSentryString redacts secrets, tokens, emails, phones, and sensitive q
     `Auth header Bearer ${REDACTED} failed`
   );
   assert.equal(
-    scrubSentryString('Paystack sk_test_abc123 and whsec_xyz987 leaked'),
-    `Paystack ${REDACTED} and ${REDACTED} leaked`
+    scrubSentryString('Mtn Basic c2VjcmV0OnBhc3M= and whsec_xyz987 leaked'),
+    `Mtn Basic ${REDACTED} and ${REDACTED} leaked`
   );
   assert.equal(
     scrubSentryString('Customer jane.doe@example.com on 0244123456 or +233 54 987 6543'),
@@ -58,7 +58,7 @@ test('scrubSentryValue redacts sensitive object keys recursively while keeping s
       phone: '0244000000',
       address: 'Osu, Accra',
     },
-    paystackSignature: 'sig_123',
+    mtnSubscriptionKey: 'sub_123',
     nested: {
       order_number: 'BRL-0001',
       access_token: 'tok-999',
@@ -70,7 +70,7 @@ test('scrubSentryValue redacts sensitive object keys recursively while keeping s
   assert.equal(scrubbed.scope, 'payments.initialize');
   assert.equal(scrubbed.authorization, REDACTED);
   assert.equal(scrubbed.customer as unknown, REDACTED);
-  assert.equal(scrubbed.paystackSignature, REDACTED);
+  assert.equal(scrubbed.mtnSubscriptionKey, REDACTED);
   assert.equal(scrubbed.nested.order_number, 'BRL-0001');
   assert.equal(scrubbed.nested.access_token, REDACTED);
 });
@@ -92,7 +92,7 @@ test('scrubSentryLog drops noisy debug logs in production and scrubs log attribu
       attributes: {
         request_id: 'req-42',
         email: 'user@example.com',
-        paystack_payload: { secret: '123' },
+        mtn_payload: { secret: '123' },
       },
     },
     'production'
@@ -101,7 +101,7 @@ test('scrubSentryLog drops noisy debug logs in production and scrubs log attribu
   assert.equal(prodInfo.message, `Webhook failed for ${REDACTED}`);
   assert.equal(prodInfo.attributes?.request_id, 'req-42');
   assert.equal(prodInfo.attributes?.email, REDACTED);
-  assert.equal(prodInfo.attributes?.paystack_payload, REDACTED);
+  assert.equal(prodInfo.attributes?.mtn_payload, REDACTED);
 });
 
 test('scrubSentrySpan scrubs sensitive span names and attributes', () => {

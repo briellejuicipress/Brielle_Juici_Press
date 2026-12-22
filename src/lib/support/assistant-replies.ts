@@ -101,10 +101,10 @@ export const ADMIN_MODULE_GUIDES: Array<{
     summary: 'Manage cold-pressed juice blends, ingredients, nutrition metadata, prices, and visibility.',
   },
   {
-    keywords: ['payment', 'paystack', 'reconcil', 'momo', 'webhook'],
+    keywords: ['payment', 'mtn', 'reconcil', 'momo', 'callback'],
     label: 'Payments',
     href: '/admin/payments',
-    summary: 'Inspect Paystack settlement records, mobile money verification state, and run reconciliation checks.',
+    summary: 'Inspect MTN Mobile Money Collections transactions, verification status, and run reconciliation checks.',
   },
   {
     keywords: ['marketing', 'campaign', 'coupon', 'promo', 'ad'],
@@ -175,18 +175,17 @@ export function buildCustomerPublicReply(input: {
     query.includes('pay') ||
     query.includes('momo') ||
     query.includes('mobile money') ||
-    query.includes('card') ||
-    query.includes('paystack') ||
+    query.includes('mtn') ||
     query.includes('cash')
   ) {
     return {
       reply: [
         'How Checkout & Payment Verification Work:',
         '1. Step 1 — Delivery Details: Confirm your name, phone, Accra neighbourhood, street address, or pick a saved address from your account.',
-        '2. Step 2 — Payment Gateway: Choose MTN Mobile Money, Telecel Cash, AT Money, Paystack Card, or Cash / POS on Delivery.',
-        '3. Step 3 — Review & Confirm: Apply any valid promo code in the Order Summary panel (discounts & delivery fee recalculate server-side before submission), then confirm your order.',
+        '2. Step 2 — Payment Gateway: Choose MTN Mobile Money or Cash on Delivery.',
+        '3. Step 3 — Review & Confirm: Apply any valid promo code in the Order Summary panel (discounts & delivery fee recalculate server-side before submission), then confirm your order and approve the MTN MoMo prompt on your handset.',
         `• Delivery in Accra is ${formatGhs(input.deliveryFee)}, or complimentary when your subtotal exceeds ${formatGhs(input.freeDeliveryThreshold)}.`,
-        '• Online Mobile Money and Card payments are verified server-side via Paystack in Ghana Cedis (GH₵) before preparation starts.',
+        '• MTN Mobile Money payments are verified directly with MTN MoMo Collections before order preparation begins.',
       ].join('\n'),
       links: [
         { label: 'Go to Checkout', href: '/checkout' },
@@ -299,16 +298,18 @@ export function buildCustomerPublicReply(input: {
         const ingredientsText =
           product.ingredients.length > 0 ? product.ingredients.join(', ') : 'Ingredients listed on product page';
         const nutritionText = wantsNutrition
-          ? ` | Per bottle: ${product.nutrition.calories} kcal, ${product.nutrition.carbs}g carbs, ${product.nutrition.protein}g protein, ${product.nutrition.fat}g fat`
+          ? ` | ${
+              product.category.toLowerCase() === 'packages' ? 'Per 350ml serving' : 'Per bottle'
+            }: ${product.nutrition.calories} kcal, ${product.nutrition.carbs}g carbs, ${product.nutrition.protein}g protein, ${product.nutrition.fat}g fat`
           : '';
-        return `• ${product.name} — ${formatGhs(product.price)} (${product.category} · ${availability})\n  Ingredients: ${ingredientsText}${nutritionText}`;
+        return `• ${product.name} (${product.subtitle}) — ${formatGhs(product.price)} (${product.category} · ${availability})\n  Ingredients: ${ingredientsText}${nutritionText}`;
       });
 
       return {
         reply: [
           'Here are verified matches from our live catalog:',
           ...lines,
-          '\nTap any product link below to inspect full details or add bottles to your bag.',
+          '\nTap any product link below to inspect full details or add items to your bag.',
         ].join('\n'),
         links: dedupeLinks([
           ...scored.slice(0, 3).map(({ product }) => ({
@@ -325,6 +326,13 @@ export function buildCustomerPublicReply(input: {
       query.includes('menu') ||
       query.includes('price') ||
       query.includes('juice') ||
+      query.includes('package') ||
+      query.includes('box') ||
+      query.includes('festive') ||
+      query.includes('christmas') ||
+      query.includes('holiday') ||
+      query.includes('hamper') ||
+      query.includes('gift') ||
       query.includes('recommend') ||
       query.includes('sugar') ||
       query.includes('water') ||
@@ -336,8 +344,9 @@ export function buildCustomerPublicReply(input: {
         .sort((a, b) => Number(b.isBestSeller) - Number(a.isBestSeller))
         .slice(0, 4)
         .map((p) => {
+          const detail = p.subtitle ? ` (${p.subtitle})` : '';
           const ing = p.ingredients.length > 0 ? ` — ${p.ingredients.join(', ')}` : '';
-          return `• ${p.name} — ${formatGhs(p.price)} (${p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'})${ing}`;
+          return `• ${p.name}${detail} — ${formatGhs(p.price)} (${p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'})${ing}`;
         });
 
       return {
@@ -567,7 +576,7 @@ export function buildAdminAssistantReply(input: {
       ].join('\n'),
       links: [
         { label: 'Open Ledger', href: '/admin/ledger' },
-        { label: 'Paystack Reconciliation', href: '/admin/payments' },
+        { label: 'MTN MoMo Reconciliation', href: '/admin/payments' },
       ],
     };
   }

@@ -5,6 +5,7 @@ import { evaluateCouponRules, type CouponRulesInput } from '../src/lib/commerce/
 import { pricingQuoteSchema, productInputSchema } from '../src/lib/commerce/schemas.ts';
 import {
   CANONICAL_CATALOG_PRODUCTS,
+  CHRISTMAS_FESTIVE_PACKAGES,
   DEFAULT_DELIVERY_FEE,
   DEFAULT_FREE_DELIVERY_THRESHOLD,
 } from '../src/lib/commerce/catalog-constants.ts';
@@ -113,4 +114,51 @@ test('canonical catalog pricing applies delivery thresholds without mock product
   });
   assert.equal(freeShippingOrder.deliveryFee, 0);
   assert.equal(freeShippingOrder.total, 160);
+});
+
+test('Christmas festive packages define expected pricing, 350ml bottle counts, and free Accra delivery', () => {
+  assert.deepEqual(
+    CHRISTMAS_FESTIVE_PACKAGES.map((pkg) => ({
+      name: pkg.name,
+      slug: pkg.slug,
+      category: pkg.category,
+      price: pkg.price,
+      subtitle: pkg.subtitle,
+    })),
+    [
+      {
+        name: 'THE ROYAL BOX',
+        slug: 'the-royal-box',
+        category: 'Packages',
+        price: 1499,
+        subtitle: '60 × 350ml Bottles',
+      },
+      {
+        name: 'THE GOLDEN BOX',
+        slug: 'the-golden-box',
+        category: 'Packages',
+        price: 999,
+        subtitle: '40 × 350ml Bottles',
+      },
+      {
+        name: 'THE FESTIVE BOX',
+        slug: 'the-festive-box',
+        category: 'Packages',
+        price: 599,
+        subtitle: '24 × 350ml Bottles',
+      },
+    ]
+  );
+
+  for (const pkg of CHRISTMAS_FESTIVE_PACKAGES) {
+    assert.equal(productInputSchema.safeParse(pkg).success, true);
+    const totals = calculatePricingTotals({
+      subtotal: pkg.price,
+      discount: 0,
+      deliveryFee: DEFAULT_DELIVERY_FEE,
+      freeDeliveryThreshold: DEFAULT_FREE_DELIVERY_THRESHOLD,
+    });
+    assert.equal(totals.deliveryFee, 0);
+    assert.equal(totals.total, pkg.price);
+  }
 });

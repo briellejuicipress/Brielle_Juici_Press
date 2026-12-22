@@ -141,7 +141,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                       {item.product.name}
                     </Link>
                     <p className="text-xs font-semibold text-white">
-                      GH₵ {item.product.price.toFixed(2)}
+                      GH₵ {item.product.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -176,7 +176,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                       </div>
 
                       <span className="text-[10px] text-neutral-500">
-                        GH₵ {(item.product.price * item.quantity).toFixed(2)}
+                        GH₵ {(item.product.price * item.quantity).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
 
                       <button
@@ -224,13 +224,13 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
               <div className="flex justify-between text-neutral-400">
                 <span>Subtotal</span>
                 <span key={subtotal} className="animate-fade-in font-medium text-white">
-                  GH₵ {subtotal.toFixed(2)}
+                  GH₵ {subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="flex justify-between text-neutral-400">
                 <span>Delivery (Accra)</span>
                 <span className={deliveryFee === 0 ? 'font-bold text-white' : 'text-white'}>
-                  {deliveryFee === 0 ? 'FREE' : `GH₵ ${deliveryFee.toFixed(2)}`}
+                  {deliveryFee === 0 ? 'FREE' : `GH₵ ${deliveryFee.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                 </span>
               </div>
               <div className="flex justify-between border-t border-white/5 pt-2 text-sm font-bold text-white">
@@ -239,7 +239,7 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
                   key={total}
                   className="animate-badge-pop text-base font-extrabold text-white"
                 >
-                  GH₵ {total.toFixed(2)}
+                  GH₵ {total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>

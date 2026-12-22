@@ -93,7 +93,7 @@ type QuickOrderItem = {
 
 type ChannelsStatus = {
   mode?: string;
-  card?: boolean;
+  configured?: boolean;
   mobileMoney?: boolean;
 };
 
@@ -1045,15 +1045,15 @@ export default function AdminDashboardPage() {
                         : `${activeSettingsTab} Gateway`}
                     </span>
                     <span className="px-2 py-0.5 rounded text-[10px] bg-white/20 text-white font-bold">
-                      {channels?.card || channels?.mobileMoney
-                        ? `Connected (${channels.mode === 'live' ? 'Live' : 'Test'})`
+                      {channels?.configured || channels?.mobileMoney
+                        ? `Connected (${channels.mode === 'production' || channels.mode === 'live' ? 'Production' : 'Sandbox'})`
                         : 'Setup Required'}
                     </span>
                   </div>
                   <p className="text-[11px] text-neutral-400">
                     {activeSettingsTab === 'Notification'
                       ? 'WhatsApp & email order updates require provider configuration.'
-                      : 'Paystack Mobile Money & Card Gateway'}
+                      : 'MTN Mobile Money Collections & Cash on Delivery'}
                   </p>
                   <Link
                     href="/admin/settings"

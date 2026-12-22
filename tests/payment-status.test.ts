@@ -2,133 +2,121 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canTransitionPayment,
-  HANDLED_WEBHOOK_EVENTS,
+  isActivePaymentStatus,
+  isRetryableFailureStatus,
   isSettledPaymentStatus,
-  LEGACY_PAYMENT_STATUS,
+  LIFECYCLE_STATES,
+  mapMtnStatusToDbStatus,
   normalizePaymentStatus,
   PAYMENT_STATUSES,
+  resolveMtnFailureMapping,
+  toLifecycleState,
   type ExpectedPayment,
+  type ProviderTransactionStatusResponse,
 } from '../src/lib/payments/payment-types.ts';
-import {
-  deriveEventState,
-  providerStatusToState,
-  verifyProviderTransaction,
-} from '../src/lib/payments/payment-validation.ts';
+import { verifyProviderTransaction } from '../src/lib/payments/payment-validation.ts';
 
-test('normalizePaymentStatus maps current statuses and the legacy paid alias only', () => {
+test('normalizePaymentStatus maps all current MTN statuses and legacy paid alias strictly', () => {
   for (const status of PAYMENT_STATUSES) {
     assert.equal(normalizePaymentStatus(status), status);
   }
-  assert.equal(LEGACY_PAYMENT_STATUS, 'paid');
   assert.equal(normalizePaymentStatus('paid'), 'successful');
-  assert.equal(normalizePaymentStatus('settled'), null);
-  assert.equal(normalizePaymentStatus('PAID'), null);
+  assert.equal(normalizePaymentStatus('settled'), 'successful');
+  assert.equal(normalizePaymentStatus('timeout'), 'expired');
+  assert.equal(normalizePaymentStatus('canceled'), 'cancelled');
   assert.equal(normalizePaymentStatus(''), null);
+  assert.equal(normalizePaymentStatus('PAID'), null);
   assert.equal(normalizePaymentStatus(null), null);
   assert.equal(normalizePaymentStatus(undefined), null);
 });
 
-test('canTransitionPayment allows forward settlement but blocks downgrades and terminal exits', () => {
-  assert.equal(canTransitionPayment('pending', 'processing'), true);
+test('lifecycle states and allowed transitions protect settled records and allow valid forward paths', () => {
+  assert.ok(LIFECYCLE_STATES.includes('CREATED'));
+  assert.ok(LIFECYCLE_STATES.includes('REQUIRES_RECONCILIATION'));
+  assert.equal(toLifecycleState('successful'), 'SUCCESSFUL');
+  assert.equal(toLifecycleState('pending'), 'PENDING');
+  assert.equal(toLifecycleState('expired'), 'EXPIRED');
+
+  assert.equal(canTransitionPayment('created', 'initiating'), true);
+  assert.equal(canTransitionPayment('initiating', 'pending'), true);
   assert.equal(canTransitionPayment('pending', 'successful'), true);
-  assert.equal(canTransitionPayment('processing', 'pending'), false);
   assert.equal(canTransitionPayment('successful', 'failed'), false);
+  assert.equal(canTransitionPayment('successful', 'pending'), false);
   assert.equal(canTransitionPayment('successful', 'reversed'), true);
   assert.equal(canTransitionPayment('successful', 'refunded'), true);
   assert.equal(canTransitionPayment('reversed', 'successful'), false);
   assert.equal(canTransitionPayment('refunded', 'pending'), false);
-  assert.equal(canTransitionPayment('failed', 'pending'), true);
-  assert.equal(canTransitionPayment('abandoned', 'processing'), true);
-  assert.equal(canTransitionPayment('paid', 'successful'), true);
-  assert.equal(canTransitionPayment('successful', 'successful'), true);
-  assert.equal(canTransitionPayment('unknown', 'pending'), false);
+  assert.equal(canTransitionPayment('failed', 'pending'), false);
+  assert.equal(canTransitionPayment('failed', 'requires_reconciliation'), true);
+  assert.equal(canTransitionPayment('unknown', 'pending'), true);
+  assert.equal(canTransitionPayment('unrecognized_status', 'pending'), false);
   assert.equal(canTransitionPayment('pending', null), false);
 });
 
-test('isSettledPaymentStatus recognizes successful, reversed and refunded only', () => {
+test('status predicates identify settled, active, and retryable failure states accurately', () => {
   assert.equal(isSettledPaymentStatus('successful'), true);
   assert.equal(isSettledPaymentStatus('paid'), true);
   assert.equal(isSettledPaymentStatus('reversed'), true);
   assert.equal(isSettledPaymentStatus('refunded'), true);
   assert.equal(isSettledPaymentStatus('pending'), false);
-  assert.equal(isSettledPaymentStatus('processing'), false);
-  assert.equal(isSettledPaymentStatus('failed'), false);
-  assert.equal(isSettledPaymentStatus('abandoned'), false);
-  assert.equal(isSettledPaymentStatus('settled'), false);
+  assert.equal(isSettledPaymentStatus('expired'), false);
+
+  assert.equal(isActivePaymentStatus('initiating'), true);
+  assert.equal(isActivePaymentStatus('pending'), true);
+  assert.equal(isActivePaymentStatus('failed'), false);
+
+  assert.equal(isRetryableFailureStatus('failed'), true);
+  assert.equal(isRetryableFailureStatus('cancelled'), true);
+  assert.equal(isRetryableFailureStatus('expired'), true);
+  assert.equal(isRetryableFailureStatus('pending'), false);
 });
 
-test('provider status mapping covers current aliases without inventing settled or paid statuses', () => {
-  assert.equal(providerStatusToState('success'), 'successful');
-  assert.equal(providerStatusToState('SUCCESS'), 'successful');
-  assert.equal(providerStatusToState('failed'), 'failed');
-  assert.equal(providerStatusToState('timeout'), 'failed');
-  assert.equal(providerStatusToState('abandoned'), 'abandoned');
-  assert.equal(providerStatusToState('reversed'), 'reversed');
-  for (const status of ['pending', 'ongoing', 'processing', 'queued', 'pay_offline']) {
-    assert.equal(providerStatusToState(status), 'processing');
-  }
-  assert.equal(providerStatusToState('settled'), null);
-  assert.equal(providerStatusToState('paid'), null);
-  assert.equal(providerStatusToState('unknown'), null);
+test('MTN provider status and reason codes map accurately without hallucinating success', () => {
+  assert.equal(mapMtnStatusToDbStatus('SUCCESSFUL'), 'successful');
+  assert.equal(mapMtnStatusToDbStatus('PENDING'), 'pending');
+  assert.equal(mapMtnStatusToDbStatus('FAILED', 'REJECTED'), 'cancelled');
+  assert.equal(mapMtnStatusToDbStatus('FAILED', 'EXPIRED'), 'expired');
+  assert.equal(mapMtnStatusToDbStatus('FAILED', 'TRANSACTION_TIMED_OUT'), 'expired');
+  assert.equal(mapMtnStatusToDbStatus('FAILED', 'NOT_ENOUGH_FUNDS'), 'failed');
+  assert.equal(mapMtnStatusToDbStatus('FAILED', 'PAYER_NOT_FOUND'), 'failed');
+  assert.equal(mapMtnStatusToDbStatus('UNEXPECTED_STATE'), 'unknown');
+
+  assert.match(resolveMtnFailureMapping('NOT_ENOUGH_FUNDS').customerMessage, /Insufficient/i);
+  assert.match(resolveMtnFailureMapping('REJECTED').customerMessage, /declined/i);
 });
 
-test('deriveEventState settles refund events and ignores repeat success events', () => {
-  const transaction = { reference: 'brl-e2e', status: 'success', raw: { status: 'success' } };
-  const params = { ...transaction, amount: 1000, currency: 'GHS' };
-
-  assert.deepEqual(deriveEventState('pending', 'refund.processed', params), { status: 'refunded' });
-  assert.deepEqual(deriveEventState('successful', 'charge.dispute.create', params), { status: 'refunded' });
-  assert.deepEqual(deriveEventState('pending', 'charge.success', params), { status: 'successful' });
-  assert.deepEqual(deriveEventState('successful', 'charge.success', params), {
-    status: null,
-    reason: 'ALREADY_SETTLED',
-  });
-  assert.deepEqual(deriveEventState('paid', 'charge.success', params), {
-    status: null,
-    reason: 'ALREADY_SETTLED',
-  });
-  assert.deepEqual(deriveEventState('pending', 'charge.failed', params), {
-    status: null,
-    reason: 'UNSUPPORTED_EVENT',
-  });
-  assert.deepEqual([...HANDLED_WEBHOOK_EVENTS], ['charge.success', 'refund.processed', 'charge.dispute.create']);
-});
-
-test('provider verification rejects unsettled aliases settled and paid', () => {
+test('verifyProviderTransaction rejects unknown MTN status or mismatches cleanly', () => {
   const expected: ExpectedPayment = {
-    reference: 'brl-e2e-0123456789abcdef',
+    reference: '11111111-1111-4111-8111-111111111111',
+    externalTransactionId: 'BRL-000123-A1-abcdef',
     orderId: 'order-1',
     orderNumber: 'BRL-000123',
     amountPesewas: 12750,
     currency: 'GHS',
-    mode: 'test',
+    mode: 'production',
     customerId: 'customer-1',
   };
 
-  const transaction = (status: string) => ({
-    reference: expected.reference,
-    status,
-    amount: expected.amountPesewas,
-    currency: expected.currency,
-    domain: expected.mode,
-    metadata: { brielleReference: expected.reference, orderId: expected.orderId },
-    raw: {
-      reference: expected.reference,
-      status,
-      amount: expected.amountPesewas,
-      currency: expected.currency,
-      domain: expected.mode,
-      metadata: { brielleReference: expected.reference, orderId: expected.orderId },
-    },
+  const makeTx = (overrides: Partial<ProviderTransactionStatusResponse>): ProviderTransactionStatusResponse => ({
+    referenceId: expected.reference,
+    externalId: expected.externalTransactionId ?? null,
+    financialTransactionId: 'FIN-123',
+    amount: '127.50',
+    amountPesewas: 12750,
+    currency: 'GHS',
+    payerPartyIdType: 'MSISDN',
+    payerPartyId: '233245678901',
+    status: 'SUCCESSFUL',
+    reason: null,
+    environment: 'mtnghana',
+    payerMessage: 'BRIELLE',
+    payeeNote: 'Order',
+    raw: {},
+    ...overrides,
   });
 
-  assert.equal(verifyProviderTransaction(expected, transaction('success')).ok, true);
-  assert.deepEqual(verifyProviderTransaction(expected, transaction('settled')), {
-    ok: false,
-    reason: 'UNKNOWN_STATUS',
-  });
-  assert.deepEqual(verifyProviderTransaction(expected, transaction('paid')), {
-    ok: false,
-    reason: 'UNKNOWN_STATUS',
-  });
+  assert.equal(verifyProviderTransaction(expected, makeTx({})).ok, true);
+  assert.equal(verifyProviderTransaction(expected, makeTx({ status: 'WEIRD_STATE' })).targetStatus, 'unknown');
+  assert.equal(verifyProviderTransaction(expected, makeTx({ currency: 'USD' })).mismatch, 'currency_mismatch');
+  assert.equal(verifyProviderTransaction(expected, makeTx({ amountPesewas: 5000 })).mismatch, 'amount_mismatch');
 });

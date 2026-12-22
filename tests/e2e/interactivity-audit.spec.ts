@@ -220,10 +220,11 @@ test('checkout validates MoMo phone, re-quotes invalid follow-up coupon, and pre
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        paystackConfigured: true,
-        mode: 'test',
+        provider: 'mtn_momo',
+        configured: true,
+        mode: 'sandbox',
+        currency: 'EUR',
         mobileMoney: true,
-        card: true,
         cashOnDelivery: true,
       }),
     });
@@ -312,18 +313,18 @@ test('checkout validates MoMo phone, re-quotes invalid follow-up coupon, and pre
 
   await page.getByPlaceholder('024 XXX XXXX').fill('123');
   await page.getByRole('button', { name: /review order/i }).click();
-  await expect(page.getByText(/valid 10-digit ghanaian mobile money number/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: /place order/i })).toHaveCount(0);
+  await expect(page.getByText(/valid ghanaian mobile money number/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /pay now|place order/i })).toHaveCount(0);
 
   await page.getByPlaceholder('024 XXX XXXX').fill('0241234567');
   await page.getByRole('button', { name: /review order/i }).click();
-  await page.getByRole('button', { name: /place order/i }).click();
+  await page.getByRole('button', { name: /pay now|place order/i }).click();
 
   await expect(page.getByText('Order queue busy during test')).toBeVisible();
   await expect(page.getByRole('button', { name: /shopping cart, 1 items/i })).toBeVisible();
 });
 
-test('confirmation page verifies Paystack return parameters cleanly', async ({ page }) => {
+test('confirmation page verifies MTN MoMo payment reference cleanly', async ({ page }) => {
   await page.route('**/api/orders*', async (route) => {
     await route.fulfill({
       status: 200,
@@ -371,8 +372,8 @@ test('confirmation page verifies Paystack return parameters cleanly', async ({ p
           method: 'mtn_momo',
           amountPesewas: 9000,
           currency: 'GHS',
-          mode: 'test',
-          displayText: 'Verified via Paystack',
+          mode: 'sandbox',
+          displayText: 'Payment verified and confirmed.',
           paidAt: '2026-12-10T10:05:00Z',
           updatedAt: '2026-12-10T10:05:00Z',
         },
@@ -381,13 +382,13 @@ test('confirmation page verifies Paystack return parameters cleanly', async ({ p
   });
 
   await page.goto(
-    '/checkout/confirmation/BRL-RET100?returned=true&trxref=brl-ret100-1234567890abcdef',
+    '/checkout/confirmation/BRL-RET100?reference=11111111-1111-4111-8111-111111111111',
     { waitUntil: 'domcontentloaded' }
   );
   await waitForNavbarHydration(page);
 
   await expect.poll(() => verifyCalled).toBe(true);
-  await expect(page.getByText('PAYMENT CONFIRMED', { exact: true })).toBeVisible();
+  await expect(page.getByText('PAYMENT SUCCESSFUL', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Order Confirmed!' })).toBeVisible();
 });
 
@@ -518,7 +519,7 @@ test('admin ledger, inventory, delivery, campaign, and reconciliation mutations 
     {
       method: 'PATCH',
       url: '/api/payments/admin',
-      data: { id: '00000000-0000-4000-8000-000000000001', status: 'resolved' },
+      data: { flagId: 1, status: 'resolved', resolution: 'Verified test audit reason' },
     },
     { method: 'POST', url: '/api/auth/admin/reauth', data: { method: 'totp', code: '000000' } },
     {

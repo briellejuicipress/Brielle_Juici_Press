@@ -13,9 +13,9 @@ CSP is built by `src/lib/security/csp.ts` from 32 random bytes generated per req
 
 Production header (nonce is regenerated per request):
 
-`default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'nonce-<nonce>'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co[ plus configured Sentry ingest origin]; frame-src https://checkout.paystack.com; upgrade-insecure-requests`
+`default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'nonce-<nonce>'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co[ plus configured Sentry ingest origin]; frame-src 'none'; upgrade-insecure-requests`
 
-`'unsafe-eval'` is appended to `script-src` only when `NODE_ENV=development`, as required by React debugging; production builds omit it. Neither `script-src` nor `style-src` contains `'unsafe-inline'`. The Sentry origin is derived from `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` in `src/proxy.ts:8-21`; no DSN is hardcoded. Supabase websockets and the Paystack checkout frame are preserved. Top-level Paystack redirects use `window.location.assign()` and are not blocked by `form-action`.
+`'unsafe-eval'` is appended to `script-src` only when `NODE_ENV=development`, as required by React debugging; production builds omit it. Neither `script-src` nor `style-src` contains `'unsafe-inline'`. The Sentry origin is derived from `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` in `src/proxy.ts:8-21`; no DSN is hardcoded. Supabase websockets are preserved while `frame-src 'none'` blocks third-party payment framing because MTN Mobile Money uses server-to-server RequestToPay and handset PIN approval rather than browser iframes.
 
 ## Residual gaps
 
@@ -24,7 +24,7 @@ Production header (nonce is regenerated per request):
 - Distributed rate limiting is enforced in Postgres, but an edge WAF is still recommended as an additional layer; see the rate-limiting section below.
 - Sentry scrubbing is best-effort recursive filtering; unusual custom event fields should be reviewed before enabling wide rollout. `NEXT_PUBLIC_SENTRY_DSN` is intentionally public and must not contain a secret.
 - Source map upload is only enabled when `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` are all present; the auth token must remain build-only.
-- No live Paystack transaction or production deployment was verified. Restore drill was blocked by plan entitlement (`402`) and missing Docker/local Postgres tooling.
+- No live MTN MoMo transaction or production deployment was verified without merchant production credentials. Restore drill was blocked by plan entitlement (`402`) and missing Docker/local Postgres tooling.
 
 ## Request correlation and logging
 
@@ -54,12 +54,12 @@ Residual risk: application-level limits still run after traffic reaches the app.
 
 ## Payment security
 
-- Client-supplied money fields (`amount`, `amountPesewas`, `total`, `currency`, statuses, paid timestamps, `fees`) are rejected by `rejectClientSuppliedMoneyFields()` (`src/lib/payments/payment-validation.ts:130-147`).
-- Totals are derived from database orders and converted to integer pesewas; Paystack amounts are in pesewas.
-- Webhook signatures are verified with HMAC-SHA512 using current and optional previous webhook secrets, with a 300-second timestamp tolerance (`src/lib/payments/webhook-signature.ts`).
-- Settlement depends on verified provider data and a guarded database transition; mismatches create reconciliation flags instead of marking orders paid.
-- Test mode is the default. Live mode requires `PAYSTACK_MODE=live` and `PAYSTACK_ALLOW_LIVE=true` plus matching key prefixes (`src/lib/payments/paystack.ts:33-79`).
+- Client-supplied money fields (`amount`, `amountPesewas`, `total`, `currency`, statuses, `financialTransactionId`, `providerReference`, `mode`) are rejected by `rejectClientSuppliedMoneyFields()` (`src/lib/payments/payment-validation.ts`).
+- Order totals are derived from database orders and converted to integer pesewas without floating-point drift.
+- MTN Mobile Money callbacks (`PUT`/`POST /api/payments/mtn/callback`) are treated strictly as untrusted triggers; order financial state transitions happen only after direct server-to-server verification via `GET /collection/v1_0/requesttopay/{referenceId}`.
+- Settlement requires verified MTN `SUCCESSFUL` status, matching reference/externalId/currency/integer amount, and guarded transition RPC execution (`apply_payment_transition`).
+- Sandbox mode is the default. Ghana production mode requires `MTN_MOMO_ENVIRONMENT=production` and explicit `MTN_MOMO_ALLOW_PRODUCTION=true` plus production non-sandbox URL and `GHS` currency (`src/lib/payments/mtn-momo-config.ts`).
 
-## Outstanding verification
+## Verification note
 
-Playwright verification passed locally for all 20 tests using the local Google Chrome executable. Supabase CLI verification confirmed migrations `0001`–`0018`, Phase 06 hardening objects and the distributed rate-limit RPC. No live Paystack transaction, production deployment or restore drill was performed in this environment. See [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) and [ISSUE_REGISTER.md](ISSUE_REGISTER.md).
+Hosted Supabase migrations `0001`–`0024` are applied remotely. See [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) and [ISSUE_REGISTER.md](ISSUE_REGISTER.md).

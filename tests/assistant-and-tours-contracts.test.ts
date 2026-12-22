@@ -61,8 +61,8 @@ const sampleOrder: CommerceOrder = {
   discount: 0,
   deliveryFee: 0,
   total: 105,
-  payment: 'Paystack',
-  paymentMethod: 'card',
+  payment: 'MTN Mobile Money',
+  paymentMethod: 'mtn_momo',
   paymentStatus: 'paid',
   status: 'Processing',
   date: '2026-12-18',
@@ -70,7 +70,7 @@ const sampleOrder: CommerceOrder = {
   createdAt: '2026-12-18T10:15:00Z',
   area: 'East Legon',
   notes: '',
-  cardLast4: '4242',
+  cardLast4: null,
   customerId: 'user-1',
 };
 

@@ -15,62 +15,55 @@ Copy `.env.example` to `.env.local` and fill in real values. `.env.local` must n
 | `SUPABASE_DB_PASSWORD` | tooling | no | Database password for linked-project operations. |
 | `SUPABASE_PROJECT_REF` | tooling | no | Project reference for scripts. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`, `SUPABASE_DB_NAME`, `SUPABASE_DB_USER` | tooling | no | Direct database connection parts when a URL is not supplied. |
-| `SUPABASE_DB_POOLER_HOST` | tooling | no | IPv4 pooler host used by `npm run db:push:remote` (defaults to `aws-1-eu-west-1.pooler.supabase.com`). Needed when `db.<ref>.supabase.co` resolves to IPv6 only. |
-| `APP_OWNER_USER_ID` | server only | yes (admin console) | UUID of the single immutable owner. Must match `public.app_owner.owner_user_id`; a mismatch fails the admin console closed. Provision with `npm run owner:provision`. |
-| `PAYSTACK_MODE` | server | yes | `test` (default) or `live`. |
-| `PAYSTACK_SECRET_KEY` | server | yes | Must be `sk_test_` in test mode and `sk_live_` in live mode. |
-| `PAYSTACK_PUBLIC_KEY` | server | yes | Must be `pk_test_` in test mode and `pk_live_` in live mode. |
-| `PAYSTACK_WEBHOOK_SECRET` | server | yes | Current HMAC signing secret. |
-| `PAYSTACK_CALLBACK_URL` | server | yes | Absolute HTTPS callback URL; localhost is allowed only in test mode. |
-| `PAYSTACK_WEBHOOK_SECRET_PREVIOUS` | server | no | Previous signing secret during rotation. |
-| `PAYSTACK_MOBILE_MONEY_ENABLED` | server | no | Set `true` only after the merchant account is enabled for Ghana Mobile Money. |
-| `PAYSTACK_ALLOW_LIVE` | server | no | Live payments require both `PAYSTACK_MODE=live` and `PAYSTACK_ALLOW_LIVE=true`. |
+| `SUPABASE_DB_POOLER_HOST` | tooling | no | IPv4 pooler host used by `npm run db:push:remote` (defaults to `aws-1-eu-west-1.pooler.supabase.com`). |
+| `APP_OWNER_USER_ID` | server only | yes (admin console) | UUID of the single immutable owner. Must match `public.app_owner.owner_user_id`; provisioned with `npm run owner:provision`. |
+| `MTN_MOMO_ENVIRONMENT` | server only | yes | `sandbox` (default) or `production`. |
+| `MTN_MOMO_BASE_URL` | server only | yes (production) | Official MTN MoMo API base URL (defaults to `https://sandbox.momodeveloper.mtn.com` in `sandbox`; must be HTTPS non-sandbox in `production`). |
+| `MTN_MOMO_TARGET_ENVIRONMENT` | server only | yes | `sandbox` in sandbox mode, or approved merchant target (e.g. `mtnghana`) in production. |
+| `MTN_MOMO_COLLECTION_SUBSCRIPTION_KEY` | server only | yes | MTN MoMo Collections primary/secondary `Ocp-Apim-Subscription-Key`. |
+| `MTN_MOMO_API_USER` | server only | yes | Provisioned MTN Collections API User UUID. |
+| `MTN_MOMO_API_KEY` | server only | yes | Provisioned MTN Collections API Key secret. |
+| `MTN_MOMO_CURRENCY` | server only | yes | `EUR` (default in MTN developer sandbox) or `GHS` (required in Ghana production). |
+| `MTN_MOMO_CALLBACK_URL` | server only | no | Optional HTTPS callback URL (`https://<domain>/api/payments/mtn/callback`) matching the provisioned MTN `providerCallbackHost`. |
+| `MTN_MOMO_TIMEOUT_MS` | server only | no | HTTP request timeout in ms (default `15000`). |
+| `MTN_MOMO_MAX_POLL_SECONDS` | server only | no | Threshold before pending attempts flag for reconciliation (default `180`). |
+| `MTN_MOMO_ALLOW_PRODUCTION` | server only | no | Ghana live payments require both `MTN_MOMO_ENVIRONMENT=production` and `MTN_MOMO_ALLOW_PRODUCTION=true`. |
 | `RATE_LIMIT_TRUSTED_HEADER` | server | no | Single proxy-injected header to use for client IP (for example `cf-connecting-ip`). |
 | `RATE_LIMIT_TRUST_PROXY` | server | no | Set `true` only when the proxy overwrites `x-forwarded-for`. |
-| `NEXT_PUBLIC_SENTRY_DSN` | client + server fallback | no | Browser DSN. Leave empty to disable Sentry. The public DSN is added to CSP `connect-src`. |
+| `NEXT_PUBLIC_SENTRY_DSN` | client + server fallback | no | Browser DSN. Leave empty to disable Sentry. |
 | `SENTRY_DSN` | server + edge | no | Server/edge DSN; takes precedence over the public fallback. |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | client | no | Client environment tag; defaults to `NODE_ENV`. |
-| `SENTRY_ENVIRONMENT` | server + edge | no | Server environment tag; defaults to `NODE_ENV`. |
-| `NEXT_PUBLIC_SENTRY_RELEASE` | client | no | Optional client release identifier tying browser events to a build/deploy. |
-| `SENTRY_RELEASE` | server + edge | no | Optional server/edge release identifier tying events and logs to a deploy. |
-| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | client | no | Browser performance sample rate; defaults to `1.0` in `development` and `0.1` in `production`. |
-| `SENTRY_TRACES_SAMPLE_RATE` | server + edge | no | Server/edge performance sample rate; defaults to `1.0` in `development` and `0.1` in `production`. |
-| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build only | no | Enable source map upload via `withSentryConfig()`. The auth token must never reach the browser or git. |
-| `BACKUP_FILE` | tooling | no | Default dump/verification path for `backup:dump` and `backup:verify`. |
-| `BACKUP_DUMP_MODE` | tooling | no | `supabase` (default) or `pg_dump`. |
-| `SUPABASE_ACCESS_TOKEN` | tooling | no | Supabase CLI access token for `--remote` dumps. |
-| `SUPABASE_PROJECT_REF` | tooling | no | Remote project reference passed to `supabase db dump --remote=<ref>`. |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL` | CI/tooling | no | Alternative direct database credentials for opt-in integration tests. |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_ENVIRONMENT` | client / server | no | Environment tags; default to `NODE_ENV`. |
+| `NEXT_PUBLIC_SENTRY_RELEASE`, `SENTRY_RELEASE` | client / server | no | Optional release identifier. |
+| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_TRACES_SAMPLE_RATE` | client / server | no | Trace sample rates (`1.0` dev, `0.1` prod). |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | build only | no | Enable source map upload via `withSentryConfig()`. |
+| `BACKUP_FILE`, `BACKUP_DUMP_MODE`, `SUPABASE_ACCESS_TOKEN` | tooling | no | Backup script settings. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL` | CI/tooling | no | Direct database credentials for opt-in integration tests. |
 
-Required for the application itself: the two `NEXT_PUBLIC_SUPABASE_*` values, `SUPABASE_SERVICE_ROLE_KEY`, the four Paystack values marked yes above, and `PAYSTACK_CALLBACK_URL`. Sentry and backup variables are optional; all Sentry integrations are inert when both DSNs are unset. If neither rate-limit trust variable is set, requests are grouped by a hash of the `Authorization` token, or by a shared anonymous bucket. Do not trust raw client-supplied forwarding headers.
+Required for online MTN MoMo payments: the two `NEXT_PUBLIC_SUPABASE_*` values, `SUPABASE_SERVICE_ROLE_KEY`, `MTN_MOMO_COLLECTION_SUBSCRIPTION_KEY`, `MTN_MOMO_API_USER`, and `MTN_MOMO_API_KEY`. Cash on Delivery (`cod`) and catalog/storefront browsing operate cleanly even when MTN MoMo credentials are unconfigured. Never expose any `MTN_MOMO_*` credential or `SUPABASE_SERVICE_ROLE_KEY` to browser code.
 
 ## Local development
 
 ```bash
 npm install
 cp .env.example .env.local
-# fill in Supabase and Paystack test values
+# fill in Supabase and MTN MoMo sandbox values
 npm run dev
 ```
 
-Database scripts are defined in `package.json`: `db:start`, `db:stop`, `db:reset`, `db:push`, `db:push:remote`, `db:link`, `db:types`, `db:verify`, `db:verify-auth`, `owner:list`, `owner:provision` and `db:migrate-phase05`. Local Supabase startup requires Docker; Docker was unavailable in this environment, so no local database integration or restore was executed here.
-
 ## Single owner (admin) provisioning
 
-Admin routes are guarded by `requireOwner`, which requires a configured owner in both `APP_OWNER_USER_ID` and `public.app_owner`, an active profile, an `admin`/`super_admin` role, and AAL2 (MFA) verification. Because migration `0020_admin_owner_hardening` makes these checks fail closed, provision the owner before relying on `/admin`.
+Admin routes are guarded by `requireOwner`, requiring `APP_OWNER_USER_ID`, `public.app_owner`, an active admin/super_admin role, and AAL2 MFA verification.
 
 ```bash
-npm run owner:list                                     # auth users, roles, current app_owner
-npm run owner:provision -- --email owner@example.com    # preview (no writes)
+npm run owner:list
+npm run owner:provision -- --email owner@example.com
 npm run owner:provision -- --email owner@example.com --apply
 ```
 
-The admin normally signs up first at `/login` (Create Account). `--create --password '<strong-pw>'` can create a confirmed account when bootstrapping. After provisioning, set `APP_OWNER_USER_ID` (see the printed UUID) locally and in the hosting provider, then enroll TOTP at `/admin/login` — the console requires AAL2.
-
 ## Network configuration
 
-`next.config.ts` allows image sources from `images.unsplash.com` and `images.pexels.com`, Supabase `https://*.supabase.co` / `wss://*.supabase.co` connections, and `https://checkout.paystack.com` frames. Update the CSP in `next.config.ts` if additional origins are introduced.
+`src/lib/security/csp.ts` permits images from `self` and configured assets (`images.unsplash.com`, `images.pexels.com`), Supabase `https://*.supabase.co` / `wss://*.supabase.co` connections, and sets `frame-src 'none'`. Server outbound requests connect to `${MTN_MOMO_BASE_URL}` solely from Next.js server routes/services.
 
-Register the Paystack webhook URL and the `PAYSTACK_CALLBACK_URL` with Paystack. Configure Supabase Auth callback URLs to include `http://localhost:3000/auth/callback`, `http://localhost:3000/auth/confirm`, `https://<production-domain>/auth/callback` and `https://<production-domain>/auth/confirm`.
+Register `https://<production-domain>/api/payments/mtn/callback` when provisioning your MTN MoMo API User `providerCallbackHost`. Configure Supabase Auth callback URLs for `/auth/callback` and `/auth/confirm`.
 
 See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md) and [DEPLOYMENT.md](DEPLOYMENT.md).

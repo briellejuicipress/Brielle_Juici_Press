@@ -72,8 +72,9 @@ test('desktop CTA interactions preserve keyboard accessibility, tactile touch ge
   expect(heroBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   await heroCta.focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/menu/);
+  await expect(heroCta).toBeFocused();
+  await heroCta.press('Enter');
+  await expect(page).toHaveURL(/\/menu/, { timeout: 30_000 });
 
   await expect(page.locator('h3', { hasText: testProduct.name })).toBeVisible();
   const addButton = page.getByRole('button', { name: 'Add to Cart' }).first();
@@ -103,6 +104,10 @@ test('tablet viewport preserves hero CTA geometry and checkout button duplicate-
 
   await page.goto('/checkout', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: /complete your order/i })).toBeVisible();
+
+  await page.getByPlaceholder('e.g. Nana Mensah').fill('Nana Mensah');
+  await page.getByPlaceholder('+233 24 XXX XXXX').fill('0241234567');
+  await page.getByPlaceholder('House/Plot number, street name, close to landmark').fill('15 East Legon Street');
 
   const proceedPaymentBtn = page.getByRole('button', { name: /proceed to payment/i });
   const proceedBox = await proceedPaymentBtn.boundingBox();
@@ -134,14 +139,14 @@ test('tablet viewport preserves hero CTA geometry and checkout button duplicate-
 
   const placeOrderBtn = page
     .locator('button[data-cta-state]')
-    .filter({ hasText: /place order|confirming with paystack/i })
+    .filter({ hasText: /place order|placing order/i })
     .first();
   await placeOrderBtn.click();
 
   await expect(placeOrderBtn).toBeDisabled();
   await expect(placeOrderBtn).toHaveAttribute('aria-busy', 'true');
   await expect(placeOrderBtn).toHaveAttribute('data-cta-state', 'loading');
-  await expect(placeOrderBtn).toContainText(/confirming with paystack/i);
+  await expect(placeOrderBtn).toContainText(/placing order/i);
 
   await placeOrderBtn.click({ force: true });
   expect(orderAttempts).toBe(1);

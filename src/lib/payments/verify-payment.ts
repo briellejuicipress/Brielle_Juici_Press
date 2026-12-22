@@ -1,245 +1,184 @@
 import 'server-only';
-import { verifyPaystackTransaction } from './paystack.ts';
+import { defaultMtnMoMoProvider } from './mtn-momo.ts';
+import type { PaymentProvider } from './payment-provider.ts';
+import { isSettledPaymentStatus } from './payment-state-machine.ts';
 import {
-  deriveEventState,
-  ghsToPesewas,
-  providerStatusToState,
-  verifyProviderTransaction,
-} from './payment-validation.ts';
-import {
-  PaymentError,
-  appendPaymentEvent,
   applyPaymentTransition,
   createReconciliationFlag,
-  getAuthoritativeOrder,
   getPaymentByReference,
+  getPaymentForCustomer,
+  PaymentError,
+  touchPendingVerificationProbe,
 } from './payment-store.ts';
-import { isSettledPaymentStatus, type PaymentRecord, type PaymentStatus } from './payment-types.ts';
+import { computeCallbackEventKey, verifyProviderTransaction } from './payment-validation.ts';
 
-export interface VerifyPaymentOptions {
+export async function verifyPayment(input: {
   reference: string;
-  customerId: string;
-  isStaff: boolean;
-}
+  userId?: string;
+  isStaff?: boolean;
+  bypassOwnership?: boolean;
+  source?: 'verify' | 'callback' | 'reconcile';
+  provider?: PaymentProvider;
+  callbackDetails?: Record<string, unknown>;
+}) {
+  const payment = input.bypassOwnership
+    ? await getPaymentByReference(input.reference)
+    : await getPaymentForCustomer(
+        input.reference,
+        input.userId ?? '',
+        Boolean(input.isStaff)
+      );
 
-export interface VerifyPaymentResult {
-  reference: string;
-  orderNumber: string;
-  status: PaymentRecord['status'];
-  verified: boolean;
-  stale: boolean;
-  providerStatus: string | null;
-  reason: string | null;
-  mode: 'test' | 'live' | null;
-  displayText: string | null;
-  channel: string | null;
-  amountPesewas: number;
-  currency: string;
-  paidAt: string | null;
-  updatedAt: string | null;
-}
-
-function toStoredStatus(status: PaymentStatus | null, fallback: PaymentRecord['status']): PaymentRecord['status'] {
-  return status ?? fallback;
-}
-
-export async function verifyPayment(options: VerifyPaymentOptions): Promise<VerifyPaymentResult> {
-  const payment = await getPaymentByReference(options.reference);
-  if (!payment) throw new PaymentError('PAYMENT_NOT_FOUND', 'Transaction reference not found', 404);
-  if (!options.isStaff && payment.customerId !== options.customerId) {
-    throw new PaymentError('PAYMENT_OWNERSHIP', 'This payment does not belong to you', 403);
+  if (!payment) {
+    throw new PaymentError('PAYMENT_NOT_FOUND', 'Payment reference not found', 404);
   }
 
-  const order = await getAuthoritativeOrder(payment.orderId, null);
-  if (!order) throw new PaymentError('ORDER_NOT_FOUND', 'Order for this payment was not found', 404);
-
-  let orderPesewas: number;
-  try {
-    orderPesewas = ghsToPesewas(order.total);
-  } catch {
-    orderPesewas = -1;
+  if (payment.provider !== 'mtn_momo') {
+    return {
+      payment,
+      verified: isSettledPaymentStatus(payment.status),
+      verification: null,
+      transition: null,
+      transaction: null,
+    };
   }
 
-  if (orderPesewas !== payment.amountPesewas || order.currency.toUpperCase() !== 'GHS') {
+  if (isSettledPaymentStatus(payment.status)) {
+    return {
+      payment,
+      verified: true,
+      verification: null,
+      transition: null,
+      transaction: null,
+    };
+  }
+
+  const provider = input.provider ?? defaultMtnMoMoProvider;
+  const transaction = await provider.getTransactionStatus(payment.reference);
+
+  const expected = {
+    reference: payment.reference,
+    externalTransactionId: payment.externalTransactionId,
+    orderId: payment.orderId,
+    orderNumber: payment.orderNumber,
+    amountPesewas: payment.amountPesewas,
+    currency: payment.currency,
+    mode: payment.mode ?? 'sandbox',
+    customerId: payment.customerId,
+    payerMsisdn: payment.customerPhoneNumber,
+  };
+
+  const outcome = verifyProviderTransaction(expected, transaction);
+
+  if (outcome.mismatch) {
     await createReconciliationFlag({
       reference: payment.reference,
       orderId: payment.orderId,
-      flagType: 'AMOUNT_OR_CURRENCY_MISMATCH',
+      flagType: outcome.mismatch,
       severity: 'high',
-      expected: { amountPesewas: orderPesewas, currency: order.currency },
-      actual: { amountPesewas: payment.amountPesewas, currency: payment.currency },
-      detail: 'Local order and payment record disagree; payment verification blocked for admin review.',
+      detail: outcome.detail,
+      expected: {
+        reference: expected.reference,
+        externalTransactionId: expected.externalTransactionId,
+        amountPesewas: expected.amountPesewas,
+        currency: expected.currency,
+      },
+      actual: {
+        referenceId: transaction.referenceId,
+        externalId: transaction.externalId,
+        amountPesewas: transaction.amountPesewas,
+        currency: transaction.currency,
+        status: transaction.status,
+        financialTransactionId: transaction.financialTransactionId,
+      },
     });
-    throw new PaymentError(
-      'LOCAL_RECONCILIATION_MISMATCH',
-      'Payment record does not reconcile with the order; flagged for review',
-      409
+  }
+
+  const verificationPayload: Record<string, unknown> = {
+    verifiedAt: new Date().toISOString(),
+    source: input.source ?? 'verify',
+    referenceId: transaction.referenceId,
+    externalId: transaction.externalId,
+    financialTransactionId: transaction.financialTransactionId,
+    amount: transaction.amount,
+    amountPesewas: transaction.amountPesewas,
+    currency: transaction.currency,
+    status: transaction.status,
+    reason: transaction.reason,
+    environment: transaction.environment,
+    payerPartyIdType: transaction.payerPartyIdType,
+    outcomeOk: outcome.ok,
+    mismatch: outcome.mismatch,
+  };
+
+  if (outcome.targetStatus === 'pending' && payment.status === 'pending') {
+    const probed = await touchPendingVerificationProbe(
+      payment.reference,
+      transaction.status,
+      verificationPayload
     );
-  }
-
-  const mode = payment.mode ?? 'test';
-  const providerTransaction = await verifyPaystackTransaction(payment.reference);
-  const outcome = verifyProviderTransaction(
-    {
-      reference: payment.reference,
-      orderId: payment.orderId,
-      orderNumber: payment.orderNumber,
-      amountPesewas: payment.amountPesewas,
-      currency: 'GHS',
-      mode,
-      customerId: payment.customerId,
-    },
-    providerTransaction
-  );
-
-  await appendPaymentEvent({
-    paymentId: payment.id,
-    orderId: payment.orderId,
-    reference: payment.reference,
-    eventType: 'payment.verification.checked',
-    amountPesewas: providerTransaction.amount,
-    currency: providerTransaction.currency || null,
-    previousStatus: payment.status,
-    newStatus: payment.status,
-    processingResult: outcome.ok ? 'verified' : `rejected:${outcome.reason}`,
-    details: {
-      providerStatus: String(providerTransaction.status ?? ''),
-      providerReference: providerTransaction.reference,
-      mode,
-    },
-  });
-
-  if (outcome.ok && isSettledPaymentStatus(payment.status)) {
     return {
-      reference: payment.reference,
-      orderNumber: payment.orderNumber,
-      status: payment.status,
-      verified: true,
-      stale: false,
-      providerStatus: String(providerTransaction.status ?? ''),
-      reason: 'ALREADY_SETTLED',
-      mode,
-      displayText: payment.displayText,
-      channel: payment.channel,
-      amountPesewas: payment.amountPesewas,
-      currency: payment.currency,
-      paidAt: payment.paidAt,
-      updatedAt: payment.updatedAt,
-    };
-  }
-
-  if (!outcome.ok) {
-    if (outcome.reason === 'UNSUCCESSFUL' || outcome.reason === 'UNKNOWN_STATUS') {
-      const derived = deriveEventState(payment.status, 'charge.success', providerTransaction);
-      const nextStatus = outcome.reason === 'UNKNOWN_STATUS' ? null : derived.status ?? providerStatusToState(String(providerTransaction.status));
-      if (nextStatus && nextStatus !== 'successful') {
-        const transition = await applyPaymentTransition({
-          eventKey: `verify:${payment.reference}:${String(providerTransaction.status)}:${providerTransaction.amount}`,
-          eventType: 'payment.verification.checked',
-          reference: payment.reference,
-          providerReference: providerTransaction.reference,
-          newStatus: nextStatus,
-          providerStatus: String(providerTransaction.status),
-          amountPesewas: payment.amountPesewas,
-          currency: 'GHS',
-          verification: providerTransaction.raw,
-          details: { source: 'verification' },
-        });
-        return {
-          reference: payment.reference,
-          orderNumber: payment.orderNumber,
-          status: toStoredStatus(transition.newStatus as PaymentStatus | null, payment.status),
-          verified: false,
-          stale: transition.stale || transition.duplicate,
-          providerStatus: String(providerTransaction.status),
-          reason: outcome.reason,
-          mode,
-          displayText: payment.displayText,
-          channel: payment.channel,
-          amountPesewas: payment.amountPesewas,
-          currency: payment.currency,
-          paidAt: payment.paidAt,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-    }
-
-    if (
-      outcome.reason === 'AMOUNT_MISMATCH' ||
-      outcome.reason === 'CURRENCY_MISMATCH' ||
-      outcome.reason === 'REFERENCE_MISMATCH' ||
-      outcome.reason === 'MODE_MISMATCH' ||
-      outcome.reason === 'METADATA_MISMATCH'
-    ) {
-      await createReconciliationFlag({
-        reference: payment.reference,
-        orderId: payment.orderId,
-        flagType: outcome.reason,
-        severity: 'high',
-        expected: {
-          reference: payment.reference,
-          amountPesewas: payment.amountPesewas,
-          currency: 'GHS',
-          mode,
-          orderId: payment.orderId,
-        },
-        actual: {
-          reference: providerTransaction.reference,
-          amountPesewas: providerTransaction.amount,
-          currency: providerTransaction.currency,
-          domain: providerTransaction.domain ?? null,
-          metadata: providerTransaction.metadata ?? null,
-        },
-        detail: 'Paystack verification disagreed with the stored payment; flagged for authorized review.',
-      });
-    }
-
-    return {
-      reference: payment.reference,
-      orderNumber: payment.orderNumber,
-      status: payment.status,
+      payment: probed ?? payment,
       verified: false,
-      stale: false,
-      providerStatus: String(providerTransaction.status ?? ''),
-      reason: outcome.reason,
-      mode,
-      displayText: payment.displayText,
-      channel: payment.channel,
-      amountPesewas: payment.amountPesewas,
-      currency: payment.currency,
-      paidAt: payment.paidAt,
-      updatedAt: payment.updatedAt,
+      verification: outcome,
+      transition: {
+        applied: false,
+        duplicate: false,
+        unmatched: false,
+        stale: false,
+        previousStatus: payment.status,
+        newStatus: 'pending',
+        orderNumber: payment.orderNumber,
+      },
+      transaction,
     };
   }
 
-  const transition = await applyPaymentTransition({
-    eventKey: `verify:${payment.reference}:success:${payment.amountPesewas}`,
-    eventType: 'payment.verification.checked',
-    reference: payment.reference,
-    providerReference: outcome.providerReference,
-    newStatus: outcome.status,
-    providerStatus: outcome.providerStatus,
-    amountPesewas: payment.amountPesewas,
-    currency: 'GHS',
-    verification: providerTransaction.raw,
-    paidAt: outcome.paidAt,
-    details: { source: 'verification', gatewayResponse: outcome.gatewayResponse },
+  const source = input.source ?? 'verify';
+  const eventKey = computeCallbackEventKey({
+    source,
+    referenceId: payment.reference,
+    status: outcome.mismatch ? `FLAGGED:${outcome.mismatch}` : transaction.status,
+    financialTransactionId: transaction.financialTransactionId,
+    reason: transaction.reason,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    externalId: transaction.externalId,
   });
+
+  const settledNow = outcome.ok && outcome.targetStatus === 'successful';
+  const transition = await applyPaymentTransition({
+    eventKey,
+    eventType: `mtn.${source}.${outcome.targetStatus}`,
+    reference: payment.reference,
+    newStatus: outcome.targetStatus,
+    providerReference: payment.reference,
+    providerStatus: transaction.status,
+    amountPesewas: transaction.amountPesewas,
+    currency: transaction.currency,
+    paidAt: settledNow ? new Date().toISOString() : null,
+    occurredAt: new Date().toISOString(),
+    signatureMode: source === 'callback' ? 'mtn_callback_server_verified' : 'mtn_direct_status_api',
+    verification: verificationPayload,
+    details: {
+      financialTransactionId: transaction.financialTransactionId,
+      failureReason: outcome.ok ? null : outcome.customerMessage ?? transaction.reason ?? outcome.detail,
+      displayText: outcome.customerMessage,
+      gatewayResponse: outcome.detail,
+      rawPayload: {
+        ...transaction.raw,
+        ...(input.callbackDetails ? { callbackDetails: input.callbackDetails } : {}),
+      },
+    },
+  });
+
+  const refreshed = (await getPaymentByReference(payment.reference)) ?? payment;
 
   return {
-    reference: payment.reference,
-    orderNumber: payment.orderNumber,
-    status: toStoredStatus(transition.newStatus as PaymentStatus | null, payment.status),
-    verified: transition.applied || transition.duplicate,
-    stale: transition.stale,
-    providerStatus: outcome.providerStatus,
-    reason: transition.stale ? 'STALE_EVENT_IGNORED' : null,
-    mode,
-    displayText: payment.displayText,
-    channel: payment.channel,
-    amountPesewas: payment.amountPesewas,
-    currency: payment.currency,
-    paidAt: outcome.paidAt ?? payment.paidAt,
-    updatedAt: new Date().toISOString(),
+    payment: refreshed,
+    verified: outcome.ok && refreshed.status === 'successful',
+    verification: outcome,
+    transition,
+    transaction,
   };
 }

@@ -104,7 +104,7 @@ export async function proxy(request: NextRequest) {
 
   const isApiMutation =
     pathname.startsWith('/api/') &&
-    !pathname.startsWith('/api/payments/webhook') &&
+    !pathname.startsWith('/api/payments/mtn/callback') &&
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase());
 
   if (

@@ -1,254 +1,323 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
-  ONLINE_PAYMENT_METHODS,
-  PAYSTACK_MOBILE_MONEY_PROVIDERS,
-  normalizePaymentStatus,
-  type ExpectedPayment,
-  type MobileMoneyMethod,
+  mapMtnStatusToDbStatus,
+  resolveMtnFailureMapping,
   type PaymentStatus,
-  type PaystackMode,
-  type ProviderTransaction,
-  type VerificationOutcome,
+} from './payment-state-machine.ts';
+import type {
+  ExpectedPayment,
+  ProviderTransactionStatusResponse,
 } from './payment-types.ts';
 
-export const MAX_TRANSACTION_PESEWAS = 100_000_00;
+const MONEY_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/;
+const GHANA_SUBSCRIBER_PATTERN = /^(?:2[0345678]|5[0345679])\d{7}$/;
 
-export function ghsToPesewas(value: string | number): number {
-  let text: string;
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value) || value < 0) throw new Error('Invalid GHS amount');
-    text = value.toFixed(2);
-  } else {
-    text = value.trim();
+export function ghsToPesewas(value: number | string): number {
+  const normalized =
+    typeof value === 'number'
+      ? Number.isFinite(value)
+        ? value.toFixed(2)
+        : ''
+      : String(value).trim();
+
+  if (!MONEY_PATTERN.test(normalized)) {
+    throw new Error('Amount must be a non-negative number with at most two decimal places');
   }
 
-  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw new Error('Invalid GHS amount');
-
-  const [whole, fraction = ''] = text.split('.');
-  const pesewas = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (!Number.isSafeInteger(pesewas) || pesewas < 0) throw new Error('Invalid GHS amount');
+  const [wholePart, fractionPart = ''] = normalized.split('.');
+  const pesewas = Number(wholePart) * 100 + Number(fractionPart.padEnd(2, '0'));
+  if (!Number.isSafeInteger(pesewas) || pesewas < 0) {
+    throw new Error('Amount exceeds safe monetary precision');
+  }
   return pesewas;
 }
 
+export function mtnAmountToPesewas(value: number | string): number {
+  return ghsToPesewas(value);
+}
+
 export function pesewasToGhs(pesewas: number): string {
-  if (!Number.isSafeInteger(pesewas) || pesewas < 0) throw new Error('Invalid pesewas amount');
-  return `${Math.floor(pesewas / 100)}.${String(pesewas % 100).padStart(2, '0')}`;
+  if (!Number.isSafeInteger(pesewas) || pesewas < 0) {
+    throw new Error('Pesewas must be a non-negative integer');
+  }
+  const whole = Math.floor(pesewas / 100);
+  const fraction = String(pesewas % 100).padStart(2, '0');
+  return `${whole}.${fraction}`;
 }
 
-export function normalizeGhanaPhone(input: string | null | undefined): string | null {
-  if (!input) return null;
-  const digits = input.replace(/\D/g, '');
-  let local: string;
-  if (digits.startsWith('233') && digits.length === 12) local = `0${digits.slice(3)}`;
-  else if (digits.startsWith('00233') && digits.length === 14) local = `0${digits.slice(5)}`;
-  else if (digits.length === 10 && digits.startsWith('0')) local = digits;
-  else return null;
-
-  if (!/^0[1-9]\d{8}$/.test(local)) return null;
-  return local;
+export function pesewasToMtnAmount(pesewas: number): string {
+  if (!Number.isSafeInteger(pesewas) || pesewas <= 0) {
+    throw new Error('Payment amount in pesewas must be a positive integer');
+  }
+  return pesewasToGhs(pesewas);
 }
 
-export function isMobileMoneyMethod(method: string): method is MobileMoneyMethod {
-  return Object.prototype.hasOwnProperty.call(PAYSTACK_MOBILE_MONEY_PROVIDERS, method);
+function extractGhanaSubscriberDigits(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const cleaned = phone.replace(/[\s().-]/g, '');
+  let subscriber = '';
+
+  if (cleaned.startsWith('+233')) {
+    subscriber = cleaned.slice(4);
+  } else if (cleaned.startsWith('00233')) {
+    subscriber = cleaned.slice(5);
+  } else if (cleaned.startsWith('233')) {
+    subscriber = cleaned.slice(3);
+  } else if (cleaned.startsWith('0')) {
+    subscriber = cleaned.slice(1);
+  } else {
+    return null;
+  }
+
+  return GHANA_SUBSCRIBER_PATTERN.test(subscriber) ? subscriber : null;
 }
 
-export function resolvePaystackProviderCode(method: string): string | null {
-  return isMobileMoneyMethod(method) ? PAYSTACK_MOBILE_MONEY_PROVIDERS[method] : null;
+export function normalizeGhanaMsisdn(phone: string | null | undefined): string | null {
+  const subscriber = extractGhanaSubscriberDigits(phone);
+  return subscriber ? `233${subscriber}` : null;
 }
 
-export function createPaymentReference(orderNumber: string): string {
-  const safeOrder = orderNumber.replace(/[^A-Za-z0-9]/g, '').slice(-16).toLowerCase();
-  const entropy = randomBytes(8).toString('hex');
-  return `brl-${safeOrder}-${entropy}`;
+export function normalizeGhanaPhone(phone: string | null | undefined): string | null {
+  const subscriber = extractGhanaSubscriberDigits(phone);
+  return subscriber ? `0${subscriber}` : null;
 }
 
-export function computeWebhookEventKey(event: string, data: Record<string, unknown>): string {
-  const id = typeof data.id === 'string' || typeof data.id === 'number' ? String(data.id) : '';
-  const reference = typeof data.reference === 'string' ? data.reference : '';
-  const status = typeof data.status === 'string' ? data.status : '';
-  const amount = typeof data.amount === 'number' ? data.amount : String(data.amount ?? '');
-  const currency = typeof data.currency === 'string' ? data.currency : '';
-  return `${event}|${id}|${reference}|${status}|${amount}|${currency}`.slice(0, 500);
+export function isMtnGhanaPrefix(phone: string | null | undefined): boolean {
+  const subscriber = extractGhanaSubscriberDigits(phone);
+  if (!subscriber) return false;
+  const prefix = subscriber.slice(0, 2);
+  return prefix === '24' || prefix === '54' || prefix === '55' || prefix === '59' || prefix === '25' || prefix === '53';
 }
 
-export function unmatchedWebhookEventKey(bodyHash: string): string {
+export function maskPhoneForDisplay(phone: string | null | undefined): string | null {
+  const raw = String(phone ?? '').trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 7) return '***';
+  const head = digits.startsWith('233') ? digits.slice(0, 5) : digits.slice(0, 3);
+  const tail = digits.slice(-3);
+  const maskedLen = Math.max(3, digits.length - head.length - tail.length);
+  return `${head}${'*'.repeat(maskedLen)}${tail}`;
+}
+
+export function createMtnReferenceId(): string {
+  return randomUUID();
+}
+
+export function createExternalTransactionId(orderNumber: string, attempt: number): string {
+  const safeOrder = orderNumber.replace(/[^A-Za-z0-9-]/g, '').slice(0, 24) || 'ORDER';
+  const safeAttempt = Math.max(1, Math.floor(attempt));
+  return `BRL-${safeOrder}-A${safeAttempt}-${randomBytes(3).toString('hex')}`;
+}
+
+export function computeCallbackEventKey(parts: {
+  source: 'callback' | 'verify' | 'reconcile';
+  referenceId: string;
+  status: string;
+  financialTransactionId?: string | null;
+  reason?: string | null;
+  amount?: string | number | null;
+  currency?: string | null;
+  externalId?: string | null;
+}): string {
+  const normalized = [
+    parts.source,
+    parts.referenceId.trim().toLowerCase(),
+    parts.status.trim().toUpperCase(),
+    String(parts.financialTransactionId ?? '').trim(),
+    String(parts.reason ?? '').trim().toUpperCase(),
+    String(parts.amount ?? '').trim(),
+    String(parts.currency ?? '').trim().toUpperCase(),
+    String(parts.externalId ?? '').trim(),
+  ].join('|');
+
+  return `mtn.${parts.source}:${createHash('sha256').update(normalized).digest('hex')}`;
+}
+
+export function unmatchedCallbackEventKey(bodyHash: string): string {
   return `unmatched:${bodyHash}`.slice(0, 500);
 }
 
-const referenceSchema = z.string().trim().regex(/^[A-Za-z0-9._=-]{6,100}$/);
+export const statusRouteSchema = z.object({
+  reference: z
+    .string()
+    .trim()
+    .min(10)
+    .max(120)
+    .regex(/^[A-Za-z0-9._=-]+$/, 'Invalid payment reference'),
+});
 
-export const initializePaymentSchema = z
+export const verifyPaymentQuerySchema = z.object({
+  reference: z
+    .string()
+    .trim()
+    .min(10)
+    .max(120)
+    .regex(/^[A-Za-z0-9._=-]+$/, 'Invalid payment reference'),
+});
+
+export const initializePaymentSchema = z.object({
+  orderId: z.string().uuid(),
+  channel: z.enum(['mobile_money']).optional().default('mobile_money'),
+  method: z.enum(['mtn_momo']).optional().default('mtn_momo'),
+  phone: z.string().trim().min(9, 'Enter a valid Ghanaian Mobile Money number').max(24),
+  idempotencyKey: z.string().trim().regex(/^[A-Za-z0-9_-]{8,100}$/, 'Invalid payment idempotency key'),
+});
+
+export const mtnCallbackSchema = z
   .object({
-    orderId: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/),
-    channel: z.enum(['card', 'mobile_money']),
-    mobileProvider: z.enum(['mtn_momo', 'telecel_cash', 'at_money']).optional(),
-    phone: z.string().trim().max(30).optional(),
-    idempotencyKey: z.string().trim().min(8).max(100).regex(/^[A-Za-z0-9_-]+$/),
+    referenceId: z.string().trim().max(120).optional(),
+    financialTransactionId: z.union([z.string(), z.number()]).transform(String).optional(),
+    externalId: z.string().trim().max(120).optional(),
+    amount: z.union([z.string(), z.number()]).transform(String).optional(),
+    currency: z.string().trim().max(10).optional(),
+    status: z.string().trim().max(40).optional(),
+    reason: z
+      .union([
+        z.string().trim().max(120),
+        z.object({ code: z.string().optional(), message: z.string().optional() }),
+      ])
+      .optional(),
+    payer: z
+      .object({
+        partyIdType: z.string().trim().max(40).optional(),
+        partyId: z.string().trim().max(40).optional(),
+      })
+      .optional(),
+    payerMessage: z.string().trim().max(255).optional(),
+    payeeNote: z.string().trim().max(255).optional(),
   })
   .strict();
 
-export const verifyPaymentQuerySchema = z
-  .object({
-    reference: referenceSchema,
-  })
-  .strict();
-
-export const statusRouteSchema = z
-  .object({
-    reference: referenceSchema,
-  })
-  .strict();
-
-const providerDataSchema = z
-  .object({
-    id: z.union([z.string(), z.number()]).optional(),
-    reference: z.string().optional(),
-    status: z.string().optional(),
-    amount: z.union([z.number(), z.string()]).optional(),
-    currency: z.string().optional(),
-    domain: z.string().optional(),
-    channel: z.string().optional(),
-    gateway_response: z.string().nullable().optional(),
-    paid_at: z.string().nullable().optional(),
-    transaction_date: z.string().nullable().optional(),
-    fees: z.number().nullable().optional(),
-    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
-    authorization: z.record(z.string(), z.unknown()).nullable().optional(),
-    customer: z.record(z.string(), z.unknown()).nullable().optional(),
-    display_text: z.string().nullable().optional(),
-  })
-  .passthrough();
-
-export const webhookEnvelopeSchema = z
-  .object({
-    event: z.string().trim().min(1).max(120),
-    data: providerDataSchema,
-  })
-  .passthrough();
-
-const FORBIDDEN_CLIENT_MONEY_FIELDS = [
-  'amount',
-  'amountPesewas',
-  'total',
-  'currency',
-  'payment_status',
-  'paymentStatus',
-  'status',
-  'paid_at',
-  'paidAt',
-  'fees',
-] as const;
-
-export function rejectClientSuppliedMoneyFields(body: unknown): string[] {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
-  const record = body as Record<string, unknown>;
-  return FORBIDDEN_CLIENT_MONEY_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(record, field));
-}
-
-function providerStatusToPaymentStatus(status: string): PaymentStatus | null {
-  switch (status.toLowerCase()) {
-    case 'success':
-      return 'successful';
-    case 'failed':
-    case 'timeout':
-      return 'failed';
-    case 'abandoned':
-      return 'abandoned';
-    case 'reversed':
-      return 'reversed';
-    case 'pending':
-    case 'ongoing':
-    case 'processing':
-    case 'queued':
-    case 'pay_offline':
-      return 'processing';
-    default:
-      return null;
+export function rejectClientSuppliedMoneyFields(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return 'Invalid request payload';
   }
+  const forbidden = [
+    'amount',
+    'amountPesewas',
+    'total',
+    'subtotal',
+    'deliveryFee',
+    'discount',
+    'currency',
+    'status',
+    'paymentStatus',
+    'financialTransactionId',
+    'providerReference',
+    'mode',
+  ];
+  for (const key of forbidden) {
+    if (key in body) {
+      return `Field "${key}" is server-derived and cannot be supplied by the client`;
+    }
+  }
+  return null;
 }
 
-function metadataMatches(metadata: Record<string, unknown> | null | undefined, expected: ExpectedPayment): boolean {
-  if (!metadata) return false;
-  return metadata.brielleReference === expected.reference && metadata.orderId === expected.orderId;
+export interface TransactionVerificationOutcome {
+  ok: boolean;
+  targetStatus: PaymentStatus;
+  mismatch: string | null;
+  detail: string;
+  customerMessage: string | null;
 }
 
 export function verifyProviderTransaction(
   expected: ExpectedPayment,
-  transaction: ProviderTransaction
-): VerificationOutcome {
-  const raw = transaction.raw;
-  const providerAmount = raw.amount ?? transaction.amount;
-  const providerCurrency = raw.currency ?? transaction.currency;
-  const providerReference = raw.reference ?? transaction.reference;
-  const providerStatus = raw.status ?? transaction.status;
-  const metadata = (raw.metadata ?? transaction.metadata) as Record<string, unknown> | null | undefined;
+  actual: ProviderTransactionStatusResponse
+): TransactionVerificationOutcome {
+  if (actual.referenceId.toLowerCase() !== expected.reference.toLowerCase()) {
+    return {
+      ok: false,
+      targetStatus: 'requires_reconciliation',
+      mismatch: 'reference_mismatch',
+      detail: `MTN referenceId (${actual.referenceId}) did not match expected payment reference (${expected.reference})`,
+      customerMessage: 'Transaction reference verification requires support review.',
+    };
+  }
 
   if (
-    typeof providerAmount !== 'number' ||
-    typeof providerCurrency !== 'string' ||
-    typeof providerReference !== 'string' ||
-    typeof providerStatus !== 'string'
+    expected.externalTransactionId &&
+    actual.externalId &&
+    actual.externalId !== expected.externalTransactionId
   ) {
-    return { ok: false, reason: 'MISSING_FIELD' };
+    return {
+      ok: false,
+      targetStatus: 'requires_reconciliation',
+      mismatch: 'external_id_mismatch',
+      detail: `MTN externalId (${actual.externalId}) did not match expected externalTransactionId (${expected.externalTransactionId})`,
+      customerMessage: 'External transaction reference verification requires support review.',
+    };
   }
 
-  if (providerReference !== expected.reference) return { ok: false, reason: 'REFERENCE_MISMATCH' };
-  if (providerAmount !== expected.amountPesewas) return { ok: false, reason: 'AMOUNT_MISMATCH' };
-  if (providerCurrency.toUpperCase() !== expected.currency) return { ok: false, reason: 'CURRENCY_MISMATCH' };
+  const mappedStatus = mapMtnStatusToDbStatus(actual.status, actual.reason);
 
-  const domain = typeof raw.domain === 'string' ? raw.domain : transaction.domain;
-  if (!domain || domain !== expected.mode) return { ok: false, reason: 'MODE_MISMATCH' };
+  if (
+    actual.currency &&
+    actual.currency.toUpperCase() !== expected.currency.toUpperCase()
+  ) {
+    return {
+      ok: false,
+      targetStatus: mappedStatus === 'successful' ? 'requires_reconciliation' : mappedStatus,
+      mismatch: 'currency_mismatch',
+      detail: `Expected currency ${expected.currency} but MTN returned ${actual.currency}`,
+      customerMessage: 'Transaction currency mismatch detected. Support review requested.',
+    };
+  }
 
-  if (!metadataMatches(metadata, expected)) return { ok: false, reason: 'METADATA_MISMATCH' };
+  if (
+    actual.amountPesewas === null ||
+    actual.amountPesewas !== expected.amountPesewas
+  ) {
+    return {
+      ok: false,
+      targetStatus: mappedStatus === 'successful' ? 'requires_reconciliation' : mappedStatus,
+      mismatch: 'amount_mismatch',
+      detail: `Expected ${expected.amountPesewas} minor units but MTN returned ${actual.amountPesewas ?? 'missing'}`,
+      customerMessage: 'Transaction amount mismatch detected. Support review requested.',
+    };
+  }
 
-  const paymentStatus = providerStatusToPaymentStatus(providerStatus);
-  if (!paymentStatus) return { ok: false, reason: 'UNKNOWN_STATUS' };
-  if (paymentStatus !== 'successful') return { ok: false, reason: 'UNSUCCESSFUL' };
+  if (mappedStatus === 'successful') {
+    return {
+      ok: true,
+      targetStatus: 'successful',
+      mismatch: null,
+      detail: 'MTN MoMo transaction verified directly with Collections status endpoint',
+      customerMessage: 'Payment verified and confirmed.',
+    };
+  }
 
-  const paidAt =
-    (typeof raw.paid_at === 'string' ? raw.paid_at : null) ??
-    (typeof raw.transaction_date === 'string' ? raw.transaction_date : null) ??
-    transaction.paidAt ??
-    transaction.transactionDate ??
-    null;
+  if (mappedStatus === 'pending') {
+    return {
+      ok: false,
+      targetStatus: 'pending',
+      mismatch: null,
+      detail: 'MTN MoMo payment is still awaiting subscriber PIN approval',
+      customerMessage: 'Check your phone and approve the MTN Mobile Money payment request.',
+    };
+  }
+
+  if (mappedStatus === 'failed' || mappedStatus === 'cancelled' || mappedStatus === 'expired') {
+    const reasonMapping = resolveMtnFailureMapping(actual.reason);
+    return {
+      ok: false,
+      targetStatus: mappedStatus,
+      mismatch: null,
+      detail: actual.reason
+        ? `MTN MoMo status ${actual.status}: ${actual.reason}`
+        : `MTN MoMo returned terminal status ${actual.status}`,
+      customerMessage: reasonMapping.customerMessage,
+    };
+  }
 
   return {
-    ok: true,
-    status: paymentStatus,
-    providerStatus,
-    paidAt,
-    gatewayResponse: typeof raw.gateway_response === 'string' ? raw.gateway_response : null,
-    providerReference,
+    ok: false,
+    targetStatus: 'unknown',
+    mismatch: null,
+    detail: `Unrecognized MTN MoMo status "${actual.status}" queued for verification`,
+    customerMessage: 'Payment verification is pending. Please check status shortly.',
   };
-}
-
-export function providerStatusToState(status: string): PaymentStatus | null {
-  return providerStatusToPaymentStatus(status);
-}
-
-export function deriveEventState(
-  currentStatus: string | null | undefined,
-  event: string,
-  transaction: ProviderTransaction
-): { status: PaymentStatus | null; reason?: string } {
-  const current = normalizePaymentStatus(currentStatus);
-
-  if (event === 'refund.processed' || event === 'charge.dispute.create') {
-    return { status: 'refunded' };
-  }
-
-  if (event !== 'charge.success') return { status: null, reason: 'UNSUPPORTED_EVENT' };
-  if (current === 'successful' || current === 'reversed' || current === 'refunded') {
-    return { status: null, reason: 'ALREADY_SETTLED' };
-  }
-  return { status: providerStatusToState(transaction.status) };
-}
-
-export function isOnlinePaymentMethod(method: string): boolean {
-  return (ONLINE_PAYMENT_METHODS as readonly string[]).includes(method);
-}
-
-export function assertPaymentMode(mode: string | undefined): PaystackMode {
-  return mode === 'live' ? 'live' : 'test';
 }

@@ -26,6 +26,7 @@ Migrations live in `supabase/migrations/` and are applied in ascending numeric o
 | `0018_distributed_rate_limit.sql` | Distributed rate-limit buckets and login protection state. |
 | `0019_canonical_catalog_and_variants.sql` | History marker only: the canonical catalog/variants schema was applied out-of-band, so no DDL is stored here (see the note below). |
 | `0020_admin_owner_hardening.sql` | Single-owner binding (`app_owner`), admin session tracking (`admin_sessions`), auth lockouts (`auth_lockouts`), AAL2 owner checks and session invalidation RPCs. |
+| `0024_mtn_momo_payments.sql` | Direct MTN MoMo payment fields (`external_transaction_id`, `customer_phone_number`, `financial_transaction_id`, `initiated_at`, `completed_at`, `last_verified_at`), lifecycle state machine (`can_transition_payment_status`), atomic `apply_payment_transition` RPC, and historical preservation. |
 
 Ordering matters: `0007` must follow `0006` because `0006` re-exposes `assign_user_role` to `anon`; `0008` must follow `0007`; `0009` must follow `0008` so inherited grants are revoked; `0010` depends on `0002`, `0003`, `0005`, `0008` and `0009`. Later migrations depend on the commerce and payment schema established by `0010` and `0011`.
 

@@ -2,14 +2,14 @@
 
 ## Overview
 
-BRIELLE JUICI PRESS is a Next.js App Router application (28 UI routes) written in TypeScript 5 with React 19.2.8. Styling uses Tailwind CSS v4 with shadcn/ui primitives; client state uses Zustand 5; charts use Recharts. Supabase provides authentication, PostgreSQL persistence, Row Level Security (RLS) and storage. Paystack provides card and Ghana Mobile Money checkout.
+BRIELLE JUICI PRESS is a Next.js App Router application (28 UI routes) written in TypeScript 5 with React 19.2.8. Styling uses Tailwind CSS v4 with shadcn/ui primitives; client state uses Zustand 5; charts use Recharts. Supabase provides authentication, PostgreSQL persistence, Row Level Security (RLS) and storage. Direct MTN Mobile Money Collections handles Mobile Money RequestToPay checkout alongside Cash on Delivery.
 
 Installed Next.js version is **16.4.6**. The requested version was 16.3.5, but `npm audit` on 16.3.5 reported one critical and multiple high/moderate advisories, including GHSA-vcvr-r3jv-pc5j (remote code execution in `next/og` `ImageResponse`, range `>=16.2.0 <16.3.6`) with `fixAvailable` 16.4.6. The 16.4.6 audit reports 0 vulnerabilities. The upgrade is a justified security deviation.
 
 ## Request flow
 
 ```text
-Browser / Paystack
+Browser / MTN MoMo Callbacks
       |
       v
 src/proxy.ts ------------------ session refresh, admin permission checks,
@@ -19,7 +19,7 @@ App Router pages / API routes
       |
       +--> src/lib/auth/*       server-side identity, roles, permissions
       +--> src/lib/commerce/*   catalog, pricing, coupons, campaigns, config
-      +--> src/lib/payments/*   Paystack initialize/verify/webhook/reconcile
+      +--> src/lib/payments/*   Direct MTN MoMo Collections RequestToPay/verify/callback/reconcile
       +--> src/lib/supabase/*   browser, server, middleware and admin clients
       v
 Supabase PostgreSQL (RLS enabled)
@@ -41,7 +41,7 @@ Supabase PostgreSQL (RLS enabled)
 | Coupons | `src/lib/commerce/coupon-rules.ts` | Pure eligibility rules; no database or UI dependencies. |
 | Orders | `src/lib/commerce/orders.ts`, `src/lib/orders.ts` | Transactional order persistence through database RPCs. |
 | Store config | `src/app/api/store/route.ts`, `src/lib/server-store.ts` | `bjp:config` writes require `settings.manage`; PIN fields are stripped from reads. |
-| Payments | `src/lib/payments/` | Idempotent initialization, verified settlement, webhook log and reconciliation flags. |
+| Payments | `src/lib/payments/` | Provider abstraction, MTN MoMo RequestToPay, server verification, callback audit log and reconciliation flags. |
 | Authorization | `src/lib/auth/` | Role/permission mapping, route guards and API authorization helpers. |
 
 ## Runtime safety rules
@@ -49,7 +49,7 @@ Supabase PostgreSQL (RLS enabled)
 1. Never trust client-supplied money fields; totals come from the database.
 2. Settlement requires verified provider data and a validated local transition.
 3. Protected APIs fail closed when Supabase is not configured.
-4. Service-role and Paystack secret keys are server-only.
+4. Service-role and MTN MoMo API credentials (`API_USER`, `API_KEY`, `COLLECTION_SUBSCRIPTION_KEY`) are strictly server-only.
 5. Rate-limit identity only trusts proxy headers when explicitly configured.
 
 See [SECURITY.md](SECURITY.md), [PAYMENT_INTEGRATION.md](PAYMENT_INTEGRATION.md) and [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md).

@@ -356,7 +356,7 @@ export default function ProductsManagementPage() {
     });
     return [
       { name: 'All Products', count: products.length },
-      ...['Classic', 'Tropical', 'Wellness', 'Detox'].map((name) => ({
+      ...['Packages', 'Classic', 'Tropical', 'Wellness', 'Detox'].map((name) => ({
         name,
         count: counts.get(name) ?? 0,
       })),
@@ -425,6 +425,7 @@ export default function ProductsManagementPage() {
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
               className="w-full h-11 sm:h-9 px-3 rounded-lg bg-[#0b0b0b] border border-white/10 text-white focus:outline-none text-base sm:text-xs"
             >
+              <option value="Packages">Packages</option>
               <option value="Classic">Classic</option>
               <option value="Tropical">Tropical</option>
               <option value="Wellness">Wellness</option>

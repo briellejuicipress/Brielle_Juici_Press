@@ -55,20 +55,21 @@ export function BlurText({
       aria-label={text}
     >
       {words.map((word, index) => (
-        <span
-          key={`${word}-${index}`}
-          aria-hidden="true"
-          style={{
-            transitionDelay: `${delayMs + index * staggerMs}ms`,
-          }}
-          className={cn(
-            'inline-block transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            visible ? 'translate-y-0 opacity-100 blur-0' : 'translate-y-2.5 opacity-0 blur-[5px]'
-          )}
-        >
-          {word}
-          {index < words.length - 1 ? '\u00A0' : ''}
-        </span>
+        <React.Fragment key={`${word}-${index}`}>
+          <span
+            aria-hidden="true"
+            style={{
+              transitionDelay: `${delayMs + index * staggerMs}ms`,
+            }}
+            className={cn(
+              'inline-block transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              visible ? 'translate-y-0 opacity-100 blur-0' : 'translate-y-2.5 opacity-0 blur-[5px]'
+            )}
+          >
+            {word}
+          </span>
+          {index < words.length - 1 ? ' ' : ''}
+        </React.Fragment>
       ))}
     </Tag>
   );

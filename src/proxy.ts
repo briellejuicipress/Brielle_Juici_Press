@@ -39,13 +39,17 @@ function applySecurityHeaders(
   response: NextResponse,
   csp: string,
   requestId: string,
-  noStore = false
+  noStore = false,
+  noIndex = false
 ): NextResponse {
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('x-request-id', requestId);
   if (noStore) {
     response.headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
     response.headers.set('Pragma', 'no-cache');
+  }
+  if (noIndex) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
   return response;
 }
@@ -70,7 +74,7 @@ function redirectToAdminLogin(
       maxAge: 0,
     });
   }
-  return applySecurityHeaders(response, csp, requestId, true);
+  return applySecurityHeaders(response, csp, requestId, true, true);
 }
 
 export async function proxy(request: NextRequest) {
@@ -90,6 +94,7 @@ export async function proxy(request: NextRequest) {
     nonce,
     isDev: process.env.NODE_ENV === 'development',
     sentryOrigin: resolveSentryOrigin(),
+    gaMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
   });
   requestHeaders.set('Content-Security-Policy', csp);
 
@@ -101,6 +106,14 @@ export async function proxy(request: NextRequest) {
     pathname === '/login' ||
     pathname.startsWith('/api/admin') ||
     pathname.startsWith('/api/auth');
+
+  const requiresNoIndex =
+    requiresNoStore ||
+    pathname.startsWith('/account') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/orders') ||
+    pathname.startsWith('/auth') ||
+    pathname.startsWith('/api');
 
   const isApiMutation =
     pathname.startsWith('/api/') &&
@@ -119,16 +132,17 @@ export async function proxy(request: NextRequest) {
       NextResponse.json({ error: 'Invalid request origin' }, { status: 403 }),
       csp,
       requestId,
+      true,
       true
     );
   }
 
   if (isAdminLoginPath(pathname)) {
-    return applySecurityHeaders(session.response, csp, requestId, true);
+    return applySecurityHeaders(session.response, csp, requestId, true, true);
   }
 
   if (!isProtectedAdminPath(pathname)) {
-    return applySecurityHeaders(session.response, csp, requestId, requiresNoStore);
+    return applySecurityHeaders(session.response, csp, requestId, requiresNoStore, requiresNoIndex);
   }
 
   if (!session.isConfigured) {
@@ -151,13 +165,13 @@ export async function proxy(request: NextRequest) {
   if (session.profileStatus !== 'active') {
     const accountUrl = new URL('/account', request.url);
     accountUrl.searchParams.set('error', 'account_inactive');
-    return applySecurityHeaders(NextResponse.redirect(accountUrl), csp, requestId, true);
+    return applySecurityHeaders(NextResponse.redirect(accountUrl), csp, requestId, true, true);
   }
 
   if (!session.isOwner || !hasAnyRole(session.roles, ADMIN_ROLES)) {
     const forbiddenUrl = new URL('/account', request.url);
     forbiddenUrl.searchParams.set('error', 'forbidden');
-    return applySecurityHeaders(NextResponse.redirect(forbiddenUrl), csp, requestId, true);
+    return applySecurityHeaders(NextResponse.redirect(forbiddenUrl), csp, requestId, true, true);
   }
 
   if (!session.mfaVerified) {
@@ -185,7 +199,7 @@ export async function proxy(request: NextRequest) {
   if (requiredPermission && !hasPermission(session.roles, requiredPermission)) {
     const forbiddenUrl = new URL('/account', request.url);
     forbiddenUrl.searchParams.set('error', 'forbidden');
-    return applySecurityHeaders(NextResponse.redirect(forbiddenUrl), csp, requestId, true);
+    return applySecurityHeaders(NextResponse.redirect(forbiddenUrl), csp, requestId, true, true);
   }
 
   if (session.refreshedAdminToken && session.adminSessionExpiresAtMs) {
@@ -198,11 +212,11 @@ export async function proxy(request: NextRequest) {
     });
   }
 
-  return applySecurityHeaders(session.response, csp, requestId, true);
+  return applySecurityHeaders(session.response, csp, requestId, true, true);
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff|woff2)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|logo\\.png|robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|opengraph-image|twitter-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|xml|txt|webmanifest)$).*)',
   ],
 };

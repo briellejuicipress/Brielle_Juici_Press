@@ -13,6 +13,7 @@ import { Reveal } from '@/components/motion/Reveal';
 import { Button } from '@/components/ui/button';
 import { NavigationCtaLink } from '@/components/motion/CtaButtons';
 import { openBrielleAssistant } from '@/lib/support/assistant-events';
+import { trackBeginCheckout } from '@/lib/analytics/ga4';
 
 type PricingQuote = {
   items: Array<{ productId: string; name: string; slug: string; price: number; quantity: number; image: string }>;
@@ -125,6 +126,24 @@ export default function CheckoutPage() {
   const [quote, setQuote] = React.useState<PricingQuote | null>(null);
   const [idempotencyKey, setIdempotencyKey] = React.useState(() => createIdempotencyKey('order'));
   const [paymentIdempotencyKey, setPaymentIdempotencyKey] = React.useState(() => createIdempotencyKey('pay'));
+  const trackedCheckoutRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (trackedCheckoutRef.current || items.length === 0 || !quote) return;
+    trackedCheckoutRef.current = true;
+    trackBeginCheckout(
+      items.map((item) => ({
+        id: item.productId,
+        name: item.product.name,
+        category: item.product.categoryId,
+        variant: item.product.nutritionInfo?.servingSize,
+        price: item.product.price,
+        quantity: item.quantity,
+      })),
+      quote.total,
+      quote.couponCode
+    );
+  }, [items, quote]);
 
   const cartKey = JSON.stringify(items.map((item) => ({ productId: item.productId, quantity: item.quantity })));
 

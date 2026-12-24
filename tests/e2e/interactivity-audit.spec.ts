@@ -134,7 +134,7 @@ test('navbar search palette fetches live catalog matches and closes with Escape'
   await expect(page.locator('h3', { hasText: 'Detox Green Blend' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  const paletteInput = page.getByPlaceholder('Search fresh cold-pressed juices...');
+  const paletteInput = page.getByPlaceholder('Search festive boxes or cold-pressed juices...');
   await expect(paletteInput).toBeVisible();
   await paletteInput.fill('Detox');
   await expect(page.getByRole('link', { name: /Detox Green Blend/i }).first()).toBeVisible();
@@ -455,7 +455,7 @@ test('mobile viewport renders customer catalog, search, and cart sheet cleanly w
   expect(overflow).toBe(false);
 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  const paletteInput = page.getByPlaceholder('Search fresh cold-pressed juices...');
+  const paletteInput = page.getByPlaceholder('Search festive boxes or cold-pressed juices...');
   await paletteInput.fill('Pineapple');
   await expect(page.getByRole('link', { name: /Pineapple Ginger Boost/i }).first()).toBeVisible();
   await page.keyboard.press('Escape');

@@ -1,3 +1,11 @@
+export interface CatalogProductVariantRecord {
+  id: string;
+  sizeMl: number;
+  label: string;
+  price: number;
+  currency: string;
+}
+
 export interface CatalogProduct {
   id: string;
   name: string;

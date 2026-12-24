@@ -91,13 +91,13 @@ test('mock data files and Craft & Blend 3D bottle section are completely removed
   assert.equal(existsSync(resolve(process.cwd(), 'src/components/motion/ProductBottleScene.tsx')), false);
   assert.equal(existsSync(resolve(process.cwd(), 'src/components/motion/ProductBottleSceneLoader.tsx')), false);
 
-  const productDetail = readFileSync(resolve(process.cwd(), 'src/app/catalog/[slug]/page.tsx'), 'utf8');
+  const productDetail = readFileSync(resolve(process.cwd(), 'src/app/catalog/[slug]/view.tsx'), 'utf8');
   assert.doesNotMatch(productDetail, /Craft &amp; Blend|Craft & Blend/i);
   assert.doesNotMatch(productDetail, /ProductBottleScene/);
   assert.doesNotMatch(productDetail, /Kwame A\.|Ama M\.|Kofi O\./);
   assert.match(productDetail, /\/api\/reviews\?slug=/);
 
-  const reviewsPage = readFileSync(resolve(process.cwd(), 'src/app/reviews/page.tsx'), 'utf8');
+  const reviewsPage = readFileSync(resolve(process.cwd(), 'src/app/reviews/view.tsx'), 'utf8');
   assert.doesNotMatch(reviewsPage, /12,000|680\+|Kofi Mensah|Dr\. Akosua Prempeh/);
   assert.match(reviewsPage, /\/api\/reviews/);
 

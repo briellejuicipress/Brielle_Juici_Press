@@ -13,6 +13,7 @@ import {
   AdminChartTooltip,
   AdminErrorBanner,
 } from '@/components/analytics/AdminChartPrimitives';
+import { AdminSeoReportingSection } from '@/components/admin/AdminSeoReportingSection';
 import { useAnalyticsData } from '@/hooks/use-analytics-data';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 
@@ -411,6 +412,8 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
           </div>
+
+          <AdminSeoReportingSection />
         </main>
     </AdminPageShell>
   );

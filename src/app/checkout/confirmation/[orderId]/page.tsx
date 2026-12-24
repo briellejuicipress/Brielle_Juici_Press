@@ -16,6 +16,7 @@ import {
   normalizeDisplayPaymentStatus,
   paymentMethodFromDisplay,
 } from '@/lib/payments/payment-view';
+import { trackPurchaseOnce } from '@/lib/analytics/ga4';
 
 type OrderItemDetail = { name: string; qty: number; price: number; img?: string };
 
@@ -153,6 +154,28 @@ export default function OrderConfirmationPage() {
     }, delay);
     return () => window.clearTimeout(timer);
   }, [reference, payment, checkPayment]);
+
+  React.useEffect(() => {
+    if (!order || order.status === 'Cancelled') return;
+    const method = paymentMethodFromDisplay(order.paymentMethod || order.payment);
+    const isCodOrder = method === 'cod' || method === 'cash' || method === 'Cash on Delivery';
+    const currentStatus = normalizeDisplayPaymentStatus(payment?.status ?? order.paymentStatus);
+    const isPaidOrder = currentStatus === 'successful';
+    if (!isPaidOrder && !isCodOrder) return;
+
+    trackPurchaseOnce({
+      transactionId: order.orderNumber,
+      value: order.total,
+      shipping: order.deliveryFee,
+      paymentType: isPaidOrder ? 'mtn_momo' : 'cash_on_delivery',
+      items: order.itemDetails.map((detail, idx) => ({
+        id: `${order.orderNumber}-${idx + 1}`,
+        name: detail.name,
+        price: detail.price,
+        quantity: detail.qty,
+      })),
+    });
+  }, [order, payment]);
 
   const retryPayment = async () => {
     if (!order) return;

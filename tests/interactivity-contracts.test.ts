@@ -245,9 +245,9 @@ test('admin shell, sidebar, scorecard contrast, confirmation dialogs, and chart 
 
 test('customer product cards and detail view render Add to Cart without quantity counters', () => {
   for (const relPath of [
-    'src/app/menu/page.tsx',
+    'src/app/menu/view.tsx',
     'src/components/customer/ProductCard.tsx',
-    'src/app/catalog/[slug]/page.tsx',
+    'src/app/catalog/[slug]/view.tsx',
   ]) {
     const source = readFileSync(resolve(process.cwd(), relPath), 'utf8');
     assert.match(source, /<AddToCartButton/, `${relPath} must keep AddToCartButton`);

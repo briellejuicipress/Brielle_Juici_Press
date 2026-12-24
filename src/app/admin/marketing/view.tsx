@@ -19,7 +19,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Megaphone, Plus } from 'lucide-react';
+import { Megaphone, Plus, BookOpen } from 'lucide-react';
+import { AdminEditorialStudio } from '@/components/admin/AdminEditorialStudio';
 
 interface CampaignRow {
   id: string;
@@ -60,6 +61,7 @@ function toCampaignRow(campaign: CommerceCampaign): CampaignRow {
 }
 
 export default function AdminMarketingPage() {
+  const [activeTab, setActiveTab] = React.useState<'campaigns' | 'editorial'>('campaigns');
   const [campaigns, setCampaigns] = React.useState<CommerceCampaign[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -236,30 +238,75 @@ export default function AdminMarketingPage() {
   );
 
   return (
-    <AdminPageShell placeholder="Search campaigns, promo codes, discounts..." onSearch={setSearchQuery}>
+    <AdminPageShell
+      placeholder={
+        activeTab === 'campaigns'
+          ? 'Search campaigns, promo codes, discounts...'
+          : 'Search editorial drafts, keywords, blueprints...'
+      }
+      onSearch={setSearchQuery}
+    >
         <main data-lenis-prevent="true" className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6 scrollbar-hide">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 shrink-0 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
-                <Megaphone className="w-5 h-5" />
+                {activeTab === 'campaigns' ? <Megaphone className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Marketing &amp; Campaigns</h1>
+                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                  {activeTab === 'campaigns' ? 'Marketing & Campaigns' : 'SEO Content Studio'}
+                </h1>
                 <p className="text-xs text-neutral-400">
-                  Manage promo codes, broadcast schedules, and coupon conversion tracking.
+                  {activeTab === 'campaigns'
+                    ? 'Manage promo codes, broadcast schedules, and coupon conversion tracking.'
+                    : 'Draft, review, approve, and publish grounded BRIELLE JUICI PRESS journal articles.'}
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="cta-base cta-touch self-start sm:self-auto flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 transition-colors shadow-[0_0_15px_rgba(255,255,255,0.3)]"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Campaign</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <div className="inline-flex rounded-xl border border-white/10 bg-[#0b0b0b] p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('campaigns')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                    activeTab === 'campaigns'
+                      ? 'bg-white text-black'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Campaigns
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('editorial')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                    activeTab === 'editorial'
+                      ? 'bg-white text-black'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  SEO Content Studio
+                </button>
+              </div>
+
+              {activeTab === 'campaigns' && (
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="cta-base cta-touch flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 transition-colors shadow-[0_0_15px_rgba(255,255,255,0.3)]"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create Campaign</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {activeTab === 'editorial' ? (
+            <AdminEditorialStudio searchQuery={searchQuery} />
+          ) : (
+          <>
 
           {/* KPI Cards */}
           <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -359,6 +406,8 @@ export default function AdminMarketingPage() {
               </table>
             </div>
           </div>
+          </>
+          )}
         </main>
 
         <Dialog open={modalOpen} onOpenChange={setModalOpen}>

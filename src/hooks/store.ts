@@ -7,6 +7,7 @@ import {
   DEFAULT_DELIVERY_FEE,
   DEFAULT_FREE_DELIVERY_THRESHOLD,
 } from '@/lib/commerce/catalog-constants';
+import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics/ga4';
 
 interface CartState {
   items: CartItem[];
@@ -83,32 +84,100 @@ export const useCartStore = create<CartState>()(
         const items = get().items;
         const existing = items.find(item => item.productId === product.id);
         if (existing) {
+          const nextQty = clampQty(product, existing.quantity + quantity);
+          const addedDelta = Math.max(0, nextQty - existing.quantity);
           const nextItems = items.map(item =>
             item.id === existing.id
-              ? { ...item, product, quantity: clampQty(product, item.quantity + quantity) }
+              ? { ...item, product, quantity: nextQty }
               : item
           );
           set(computeTotals(nextItems));
+          if (addedDelta > 0) {
+            trackAddToCart({
+              id: product.id,
+              name: product.name,
+              category: product.categoryId,
+              variant: product.nutritionInfo?.servingSize,
+              price: product.price,
+              quantity: addedDelta,
+            });
+          }
         } else {
+          const initialQty = clampQty(product, Math.max(1, quantity));
           const newItem: CartItem = {
             id: `cart-${Date.now()}`,
             productId: product.id,
             product,
-            quantity: clampQty(product, Math.max(1, quantity)),
+            quantity: initialQty,
             addedAt: new Date().toISOString(),
           };
           set(computeTotals([...items, newItem]));
+          if (initialQty > 0) {
+            trackAddToCart({
+              id: product.id,
+              name: product.name,
+              category: product.categoryId,
+              variant: product.nutritionInfo?.servingSize,
+              price: product.price,
+              quantity: initialQty,
+            });
+          }
         }
       },
-      removeItem: (id) => set(computeTotals(get().items.filter(item => item.id !== id))),
+      removeItem: (id) => {
+        const existing = get().items.find(item => item.id === id);
+        set(computeTotals(get().items.filter(item => item.id !== id)));
+        if (existing) {
+          trackRemoveFromCart({
+            id: existing.productId,
+            name: existing.product.name,
+            category: existing.product.categoryId,
+            variant: existing.product.nutritionInfo?.servingSize,
+            price: existing.product.price,
+            quantity: existing.quantity,
+          });
+        }
+      },
       updateQuantity: (id, quantity) => {
+        const existing = get().items.find(item => item.id === id);
         if (quantity <= 0) {
           set(computeTotals(get().items.filter(item => item.id !== id)));
-        } else {
+          if (existing) {
+            trackRemoveFromCart({
+              id: existing.productId,
+              name: existing.product.name,
+              category: existing.product.categoryId,
+              variant: existing.product.nutritionInfo?.servingSize,
+              price: existing.product.price,
+              quantity: existing.quantity,
+            });
+          }
+        } else if (existing) {
+          const nextQty = clampQty(existing.product, quantity);
+          const delta = nextQty - existing.quantity;
           const nextItems = get().items.map(item =>
-            item.id === id ? { ...item, quantity: clampQty(item.product, quantity) } : item
+            item.id === id ? { ...item, quantity: nextQty } : item
           );
           set(computeTotals(nextItems));
+          if (delta > 0) {
+            trackAddToCart({
+              id: existing.productId,
+              name: existing.product.name,
+              category: existing.product.categoryId,
+              variant: existing.product.nutritionInfo?.servingSize,
+              price: existing.product.price,
+              quantity: delta,
+            });
+          } else if (delta < 0) {
+            trackRemoveFromCart({
+              id: existing.productId,
+              name: existing.product.name,
+              category: existing.product.categoryId,
+              variant: existing.product.nutritionInfo?.servingSize,
+              price: existing.product.price,
+              quantity: Math.abs(delta),
+            });
+          }
         }
       },
       clearCart: () => set({ items: [], subtotal: 0, deliveryFee: 0, total: 0 }),

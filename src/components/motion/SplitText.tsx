@@ -33,25 +33,26 @@ export function SplitText({
   return (
     <Tag className={cn('inline', className)} aria-label={text}>
       {words.map((word, idx) => (
-        <span
-          key={`${word}-${idx}`}
-          aria-hidden="true"
-          className="inline-block overflow-hidden align-bottom"
-        >
-          <motion.span
-            className="inline-block"
-            initial={{ y: '105%', opacity: 0 }}
-            animate={{ y: '0%', opacity: 1 }}
-            transition={{
-              duration: 0.32,
-              delay: delay + idx * stagger,
-              ease: [0.16, 1, 0.3, 1],
-            }}
+        <React.Fragment key={`${word}-${idx}`}>
+          <span
+            aria-hidden="true"
+            className="inline-block overflow-hidden align-bottom"
           >
-            {word}
-            {idx < words.length - 1 ? '\u00A0' : ''}
-          </motion.span>
-        </span>
+            <motion.span
+              className="inline-block"
+              initial={{ y: '105%' }}
+              animate={{ y: '0%' }}
+              transition={{
+                duration: 0.32,
+                delay: delay + idx * stagger,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+            >
+              {word}
+            </motion.span>
+          </span>
+          {idx < words.length - 1 ? ' ' : ''}
+        </React.Fragment>
       ))}
     </Tag>
   );

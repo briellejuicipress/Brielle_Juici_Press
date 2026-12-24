@@ -366,12 +366,16 @@ test('llms.txt, motion text crawlability, and grounded Contact FAQ schema stay s
   assert.ok(readWorkspace('src/proxy.ts').includes('llms\\\\.txt'));
   assert.match(readWorkspace('next.config.ts'), /llms\.txt/);
 
-  // Ensure animated headings keep normal word spacing and avoid SSR opacity:0 traps in SplitText
+  // Ensure animated headings keep normal word spacing, avoid SSR opacity:0 traps, and use permitted ARIA structure
   const splitSrc = readWorkspace('src/components/motion/SplitText.tsx');
   assert.doesNotMatch(splitSrc, /\\u00A0/);
   assert.doesNotMatch(splitSrc, /opacity:\s*0/);
+  assert.doesNotMatch(splitSrc, /aria-label=/);
+  assert.match(splitSrc, /sr-only/);
   const blurSrc = readWorkspace('src/components/motion/BlurText.tsx');
   assert.doesNotMatch(blurSrc, /\\u00A0/);
+  assert.doesNotMatch(blurSrc, /aria-label=/);
+  assert.match(blurSrc, /sr-only/);
 
   const faqs = buildBrielleFaqs({
     products: [

@@ -247,6 +247,7 @@ export default function HomeView({ initialProducts }: { initialProducts?: Catalo
                           alt="BRIELLE JUICI PRESS 100% cold-pressed fresh fruit juices and natural fruit beverages in Accra, Ghana"
                           fill
                           priority
+                          fetchPriority="high"
                           sizes="(max-width: 1024px) 100vw, 620px"
                           className="object-contain"
                         />
@@ -571,7 +572,7 @@ export default function HomeView({ initialProducts }: { initialProducts?: Catalo
               </button>
             )}
           </nav>
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-neutral-400">
             &copy; 2026 BRIELLE JUICI PRESS. Accra, Ghana. All rights reserved.
           </p>
         </div>

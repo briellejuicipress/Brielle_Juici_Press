@@ -52,8 +52,8 @@ export function BlurText({
     <Tag
       ref={ref as React.Ref<never>}
       className={cn(className)}
-      aria-label={text}
     >
+      <span className="sr-only">{text}</span>
       {words.map((word, index) => (
         <React.Fragment key={`${word}-${index}`}>
           <span

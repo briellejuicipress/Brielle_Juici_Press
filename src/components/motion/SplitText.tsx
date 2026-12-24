@@ -31,7 +31,8 @@ export function SplitText({
   }
 
   return (
-    <Tag className={cn('inline', className)} aria-label={text}>
+    <Tag className={cn('inline', className)}>
+      <span className="sr-only">{text}</span>
       {words.map((word, idx) => (
         <React.Fragment key={`${word}-${idx}`}>
           <span

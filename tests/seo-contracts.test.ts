@@ -24,6 +24,7 @@ import {
   resolveSiteUrl,
 } from '../src/lib/seo/site-config.ts';
 import type { CatalogProduct } from '../src/lib/commerce/types.ts';
+import { ensureGtagStub, type Ga4CommandTarget } from '../src/lib/analytics/ga4.ts';
 
 function readWorkspace(relPath: string): string {
   return readFileSync(resolve(process.cwd(), relPath), 'utf8');
@@ -414,4 +415,22 @@ test('llms.txt, motion text crawlability, and grounded Contact FAQ schema stay s
   assert.match(contactViewSrc, /id="faq"/);
   assert.match(contactViewSrc, /faq\.question/);
   assert.match(contactViewSrc, /faq\.answer/);
+});
+
+test('GA4 dataLayer stub queues native Arguments objects required by gtag.js', () => {
+  const mockWindow: { dataLayer?: unknown[]; gtag?: Ga4CommandTarget } = {};
+  const gtag = ensureGtagStub(mockWindow);
+  assert.ok(gtag);
+  gtag('config', 'G-3G75XCY22S', { send_page_view: false });
+
+  assert.equal(mockWindow.dataLayer?.length, 1);
+  const queued = mockWindow.dataLayer?.[0] as ArrayLike<unknown>;
+  assert.equal(Array.isArray(queued), false);
+  assert.equal(Object.prototype.toString.call(queued), '[object Arguments]');
+  assert.equal(queued[0], 'config');
+  assert.equal(queued[1], 'G-3G75XCY22S');
+
+  const consentSrc = readWorkspace('src/components/analytics/GoogleAnalyticsConsent.tsx');
+  assert.match(consentSrc, /ensureGtagStub/);
+  assert.doesNotMatch(consentSrc, /dataLayer\??\.push\(args\)/);
 });

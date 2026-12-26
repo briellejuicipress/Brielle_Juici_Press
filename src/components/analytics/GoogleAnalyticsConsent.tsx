@@ -4,6 +4,7 @@ import * as React from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   ANALYTICS_CONSENT_EVENT,
+  ensureGtagStub,
   isNonTrackableRoute,
   readStoredAnalyticsConsent,
   resolveGaMeasurementId,
@@ -44,23 +45,19 @@ function GoogleAnalyticsTracker({
   React.useEffect(() => {
     if (consent !== 'granted' || isNonTrackableRoute(pathname)) return;
 
-    window.dataLayer = window.dataLayer || [];
-    if (typeof window.gtag !== 'function') {
-      window.gtag = function gtag(...args: unknown[]) {
-        window.dataLayer?.push(args);
-      };
-    }
+    const gtag = ensureGtagStub();
+    if (!gtag) return;
 
     if (!configuredRef.current) {
       configuredRef.current = true;
-      window.gtag('consent', 'default', {
+      gtag('consent', 'default', {
         analytics_storage: 'granted',
         ad_storage: 'denied',
         ad_user_data: 'denied',
         ad_personalization: 'denied',
       });
-      window.gtag('js', new Date());
-      window.gtag('config', gaId, {
+      gtag('js', new Date());
+      gtag('config', gaId, {
         send_page_view: false,
         anonymize_ip: true,
         allow_google_signals: false,

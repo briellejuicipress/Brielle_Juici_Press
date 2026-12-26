@@ -121,6 +121,27 @@ export function writeStoredAnalyticsConsent(next: Exclude<AnalyticsConsentState,
   window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_EVENT, { detail: next }));
 }
 
+/**
+ * Ensures the global `dataLayer` and `gtag` stub exist using native `arguments`
+ * objects, which gtag.js requires when draining queued commands.
+ */
+export function ensureGtagStub(
+  target: { dataLayer?: unknown[]; gtag?: Ga4CommandTarget } | undefined =
+    typeof window !== 'undefined' ? window : undefined
+): Ga4CommandTarget | null {
+  if (!target) return null;
+  target.dataLayer = target.dataLayer || [];
+  if (typeof target.gtag !== 'function') {
+    const dataLayer = target.dataLayer;
+    target.gtag = function gtag() {
+      // gtag.js ignores plain Array items and only processes native Arguments objects.
+      // eslint-disable-next-line prefer-rest-params
+      dataLayer.push(arguments);
+    };
+  }
+  return target.gtag;
+}
+
 function getGtag(): Ga4CommandTarget | null {
   if (typeof window === 'undefined') return null;
   if (isNonTrackableRoute(window.location.pathname)) return null;

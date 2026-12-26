@@ -22,6 +22,10 @@ import {
   buildArticleMetadata,
 } from '../src/lib/seo/site-config.ts';
 import type { CatalogProduct } from '../src/lib/commerce/types.ts';
+import {
+  editorialArticleInputSchema,
+  editorialArticlePatchSchema,
+} from '../src/lib/seo/editorial-schema.ts';
 
 function readWorkspace(relPath: string): string {
   return readFileSync(resolve(process.cwd(), relPath), 'utf8');
@@ -232,4 +236,40 @@ test('SQL migration, editorial APIs, public journal routes, and admin studio pre
   assert.match(llmsSrc, /getCachedPublishedArticles/);
 
   assert.equal(existsSync(resolve(process.cwd(), 'docs/SEO_CONTENT_STRATEGY.md')), true);
+});
+
+test('editorial PATCH schema leaves omitted fields undefined so workflow actions never wipe saved article copy', () => {
+  const created = editorialArticleInputSchema.parse({
+    title: 'Sample Cold-Pressed Juice Guide',
+    seoTitle: 'Sample Cold-Pressed Juice Guide | BRIELLE',
+    metaDescription: 'Factual overview of BRIELLE JUICI PRESS cold-pressed fruit boxes in Accra, Ghana.',
+    slug: 'sample-cold-pressed-juice-guide',
+    category: 'product-education',
+  });
+  assert.equal(created.contentMarkdown, '');
+  assert.equal(created.initialStatus, 'draft');
+
+  const patch = editorialArticlePatchSchema.parse({ action: 'publish' });
+  assert.equal(patch.action, 'publish');
+  for (const field of [
+    'title',
+    'seoTitle',
+    'metaDescription',
+    'slug',
+    'category',
+    'excerpt',
+    'contentMarkdown',
+    'featuredImageUrl',
+    'featuredImageAlt',
+    'authorName',
+    'publisherName',
+    'canonicalUrl',
+    'targetKeyword',
+    'searchIntent',
+    'internalLinks',
+    'relatedProductSlugs',
+    'sources',
+  ] as const) {
+    assert.equal(patch[field], undefined, `Omitted PATCH field ${field} must stay undefined`);
+  }
 });

@@ -1,6 +1,5 @@
 import 'server-only';
 import { cache } from 'react';
-import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import {
@@ -8,7 +7,6 @@ import {
   canTransitionArticleStatus,
   hasPublishableArticleFields,
   isValidEditorialSlug,
-  normalizeEditorialSlug,
   type ContentCategoryId,
   type EditorialArticleRecord,
   type EditorialLinkRef,
@@ -16,117 +14,14 @@ import {
   type EditorialStatus,
   type SearchIntent,
 } from '@/lib/seo/content-strategy';
+import type { EditorialArticleInput, EditorialArticlePatchInput } from '@/lib/seo/editorial-schema';
 
-const categoryEnum = z.enum(['brand', 'product-education', 'customer-info', 'informational']);
-const intentEnum = z.enum(['informational', 'commercial', 'transactional', 'navigational']);
-
-const internalLinkSchema = z.object({
-  label: z.string().trim().min(1).max(80),
-  path: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .refine((value) => value.startsWith('/') && !value.startsWith('//'), {
-      message: 'Internal links must be relative paths starting with /',
-    }),
-});
-
-const sourceRefSchema = z.object({
-  label: z.string().trim().min(1).max(120),
-  url: z
-    .string()
-    .trim()
-    .url()
-    .refine((value) => /^https?:\/\//i.test(value), {
-      message: 'Source URLs must use HTTP or HTTPS',
-    }),
-});
-
-const safeImageUrlSchema = z
-  .string()
-  .trim()
-  .max(500)
-  .refine(
-    (value) =>
-      value === '' ||
-      (value.startsWith('/') && !value.startsWith('//')) ||
-      /^https:\/\//i.test(value),
-    { message: 'Featured image must be a /relative asset path or HTTPS URL' }
-  );
-
-const safeCanonicalSchema = z
-  .string()
-  .trim()
-  .max(300)
-  .refine(
-    (value) =>
-      value === '' ||
-      (value.startsWith('/') && !value.startsWith('//')) ||
-      /^https:\/\//i.test(value),
-    { message: 'Canonical URL must be a /relative path or HTTPS URL' }
-  );
-
-export const editorialArticleInputSchema = z.object({
-  title: z.string().trim().min(5).max(200),
-  seoTitle: z.string().trim().min(5).max(160),
-  metaDescription: z.string().trim().min(20).max(320),
-  slug: z
-    .string()
-    .trim()
-    .min(3)
-    .max(140)
-    .transform((value) => normalizeEditorialSlug(value))
-    .refine((value) => isValidEditorialSlug(value), {
-      message: 'Slug must contain lowercase letters, numbers, and hyphens',
-    }),
-  category: categoryEnum,
-  excerpt: z.string().trim().max(400).optional().default(''),
-  contentMarkdown: z.string().trim().max(50_000).optional().default(''),
-  featuredImageUrl: safeImageUrlSchema.nullable().optional(),
-  featuredImageAlt: z.string().trim().max(240).optional().default(''),
-  authorName: z.string().trim().min(2).max(120).optional().default('BRIELLE JUICI PRESS Editorial'),
-  publisherName: z.string().trim().min(2).max(120).optional().default('BRIELLE JUICI PRESS'),
-  canonicalUrl: safeCanonicalSchema.nullable().optional(),
-  targetKeyword: z.string().trim().max(160).optional().default(''),
-  searchIntent: intentEnum.optional().default('informational'),
-  internalLinks: z.array(internalLinkSchema).max(12).optional().default([]),
-  relatedProductSlugs: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .regex(/^[a-z0-9-]+$/i)
-    )
-    .max(8)
-    .optional()
-    .default([]),
-  sources: z.array(sourceRefSchema).max(12).optional().default([]),
-  initialStatus: z.enum(['draft', 'in_review']).optional().default('draft'),
-});
-
-export const editorialArticlePatchSchema = editorialArticleInputSchema
-  .omit({ initialStatus: true })
-  .partial()
-  .extend({
-    action: z
-      .enum([
-        'update',
-        'submit_review',
-        'approve',
-        'publish',
-        'unpublish',
-        'archive',
-        'restore_draft',
-      ])
-      .optional()
-      .default('update'),
-  });
-
-export type EditorialArticleInput = z.infer<typeof editorialArticleInputSchema>;
-export type EditorialArticlePatchInput = z.infer<typeof editorialArticlePatchSchema>;
+export {
+  editorialArticleInputSchema,
+  editorialArticlePatchSchema,
+  type EditorialArticleInput,
+  type EditorialArticlePatchInput,
+} from '@/lib/seo/editorial-schema';
 
 interface EditorialRow {
   id: string;

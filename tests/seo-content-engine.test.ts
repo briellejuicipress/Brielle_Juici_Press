@@ -173,9 +173,18 @@ test('Article metadata and Article JSON-LD enforce published-only visibility and
 
   const liveMeta = buildArticleMetadata(SAMPLE_ARTICLE, SAMPLE_ARTICLE.slug);
   assert.equal((liveMeta.robots as { index?: boolean })?.index, true);
+  assert.deepEqual(liveMeta.title, { absolute: SAMPLE_ARTICLE.seoTitle });
+  assert.equal(liveMeta.openGraph?.title, SAMPLE_ARTICLE.seoTitle);
   assert.equal(liveMeta.alternates?.canonical, `/journal/${SAMPLE_ARTICLE.slug}`);
   assert.equal((liveMeta.openGraph as { type?: string })?.type, 'article');
   assert.equal((liveMeta.openGraph as { publishedTime?: string })?.publishedTime, SAMPLE_ARTICLE.publishedAt);
+
+  const unbrandedMeta = buildArticleMetadata(
+    { ...SAMPLE_ARTICLE, seoTitle: 'Accra Juice Delivery Guide' },
+    SAMPLE_ARTICLE.slug
+  );
+  assert.equal(unbrandedMeta.title, 'Accra Juice Delivery Guide');
+  assert.equal(unbrandedMeta.openGraph?.title, 'Accra Juice Delivery Guide | BRIELLE JUICI PRESS');
 
   assert.equal(
     buildArticleDetailJsonLd({ ...SAMPLE_ARTICLE, status: 'approved', publishedAt: null }, [SAMPLE_PRODUCT]),

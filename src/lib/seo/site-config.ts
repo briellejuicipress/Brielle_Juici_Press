@@ -313,6 +313,18 @@ export interface BuildPageMetadataOptions {
 /**
  * Generates consistent route-level metadata with canonical URLs, OpenGraph, Twitter cards, and robots directives.
  */
+function resolveBrandedTitle(
+  rawTitle: string,
+  absoluteTitle = false
+): { title: Metadata['title']; fullTitle: string } {
+  const alreadyBranded = rawTitle.includes(SITE_INFO.brandName);
+  const fullTitle = alreadyBranded ? rawTitle : `${rawTitle} | ${SITE_INFO.brandName}`;
+  return {
+    title: absoluteTitle || alreadyBranded ? { absolute: rawTitle } : rawTitle,
+    fullTitle,
+  };
+}
+
 export function buildPageMetadata({
   title,
   description,
@@ -325,11 +337,10 @@ export function buildPageMetadata({
   absoluteTitle = false,
 }: BuildPageMetadataOptions): Metadata {
   const normalizedCanonical = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
-  const alreadyBranded = title.includes(SITE_INFO.brandName);
-  const fullTitle = alreadyBranded ? title : `${title} | ${SITE_INFO.brandName}`;
+  const { title: metadataTitle, fullTitle } = resolveBrandedTitle(title, absoluteTitle);
 
   return {
-    title: absoluteTitle || alreadyBranded ? { absolute: title } : title,
+    title: metadataTitle,
     description,
     ...(keywords && keywords.length > 0 ? { keywords } : {}),
     alternates: {
@@ -477,14 +488,12 @@ export function buildArticleMetadata(
 
   const categoryMeta = CONTENT_CATEGORY_MAP[article.category];
   const canonicalPath = article.canonicalUrl?.trim() || `/journal/${article.slug}`;
-  const fullTitle = article.seoTitle.includes(SITE_INFO.brandName)
-    ? article.seoTitle
-    : `${article.seoTitle} | ${SITE_INFO.brandName}`;
+  const { title: metadataTitle, fullTitle } = resolveBrandedTitle(article.seoTitle);
   const imagePath = article.featuredImageUrl ?? SITE_INFO.defaultOgImagePath;
   const imageAlt = article.featuredImageAlt || article.title;
 
   return {
-    title: article.seoTitle,
+    title: metadataTitle,
     description: article.metaDescription,
     keywords: [
       article.targetKeyword,

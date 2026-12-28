@@ -28,5 +28,18 @@ pnpm start
 ## Optional Environment Variables
 
 - `NEXT_PUBLIC_SITE_URL` — Canonical public origin (defaults to `https://briellejuicipress.com`).
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID` — Google Analytics 4 measurement ID.
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` — Google Search Console verification token.
 - `NEXT_PUBLIC_BING_SITE_VERIFICATION` — Bing Webmaster verification token.
+
+## Client Handover & Maintenance Guide
+
+- **Business Info & Navigation (`src/data/site.ts`):** Edit company address, phone numbers (`0593953835 / 0248021918`), WhatsApp number, email (`orders@briellejuicipress.com`), operating hours, delivery fee (`GH₵ 10`), free-delivery threshold (`GH₵ 150`), and future verified social links.
+- **Products, Prices & FAQs (`src/data/products.ts`):** Update festive box prices/ingredients, signature blends, craft highlights, storage tips, or FAQ entries in plain TypeScript objects without touching page layouts or databases.
+- **Brand & Product Images (`public/`):** Replace `public/images/hero-bottles.png`, `public/products/*.png`, `public/logo.png`, or `public/favicon.ico` keeping matching filenames so Next.js Image Optimization automatically serves WebP/AVIF variants.
+- **Deploy to Standalone Vercel Project (`brielle-juici-press-website`):**
+  ```bash
+  pnpm lint && pnpm build
+  vercel deploy --prod --project brielle-juici-press-website --scope briellejuicipress
+  ```
+- **Project Separation:** Keep `brielle-juici-press` (`prj_rD58gL3Pr29RL9604rDMtFsKrJla`) and Supabase/Paystack credentials untouched and independent from this website.

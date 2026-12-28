@@ -155,8 +155,16 @@ export default function RootLayout({
           }}
         />
         <div className="flex min-h-dvh flex-col bg-[#050508] text-white">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-black focus:shadow-lg"
+          >
+            Skip to main content
+          </a>
           <SiteHeader />
-          <div className="flex-1">{children}</div>
+          <div id="main-content" className="flex-1">
+            {children}
+          </div>
           <SiteFooter />
         </div>
         <WhatsAppFab />

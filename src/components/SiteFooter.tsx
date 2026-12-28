@@ -4,7 +4,7 @@ import { buildWhatsAppUrl, SITE_CONFIG } from "@/data/site";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/5 bg-[#050508] py-12 text-sm text-neutral-400">
+    <footer className="border-t border-white/5 bg-[#050508] pt-12 pb-20 text-sm text-neutral-400">
       <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
           <div className="flex flex-col items-center gap-1 md:items-start">
@@ -23,13 +23,13 @@ export function SiteFooter() {
 
           <nav
             aria-label="Footer navigation"
-            className="flex flex-wrap items-center justify-center gap-4 text-xs text-neutral-400 sm:gap-6"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-neutral-400 md:justify-end"
           >
             {SITE_CONFIG.navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-[40px] items-center px-1 transition-colors hover:text-white"
+                className="inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap px-1 transition-colors hover:text-white"
               >
                 {item.label}
               </Link>

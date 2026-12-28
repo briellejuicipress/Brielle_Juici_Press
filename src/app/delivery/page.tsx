@@ -32,7 +32,7 @@ const ORDERING_STEPS = [
     step: "02",
     title: "Send Your Order Directly",
     description:
-      "Message WhatsApp Business (0593953835), call 0593953835 / 0248021918, email orders@briellejuicipress.com, or submit our Contact inquiry form with your delivery landmark and preferred time.",
+      `Message WhatsApp Business (${SITE_CONFIG.contact.primaryPhone}), call ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, email ${SITE_CONFIG.contact.email}, or submit our Contact inquiry form with your delivery landmark and preferred time.`,
   },
   {
     step: "03",

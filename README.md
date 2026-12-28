@@ -34,7 +34,7 @@ pnpm start
 
 ## Client Handover & Maintenance Guide
 
-- **Business Info & Navigation (`src/data/site.ts`):** Edit company address, phone numbers (`0593953835 / 0248021918`), WhatsApp number, email (`orders@briellejuicipress.com`), operating hours, delivery fee (`GH₵ 10`), free-delivery threshold (`GH₵ 150`), and future verified social links.
+- **Business Info & Navigation (`src/data/site.ts`):** Edit company address, phone numbers (`0593953835 / 0248021918`), WhatsApp number, email (`briellejuicipress.info@gmail.com`), operating hours, delivery fee (`GH₵ 10`), free-delivery threshold (`GH₵ 150`), and future verified social links.
 - **Products, Prices & FAQs (`src/data/products.ts`):** Update festive box prices/ingredients, signature blends, craft highlights, storage tips, or FAQ entries in plain TypeScript objects without touching page layouts or databases.
 - **Brand & Product Images (`public/`):** Replace `public/images/hero-bottles.png`, `public/products/*.png`, `public/logo.png`, or `public/favicon.ico` keeping matching filenames so Next.js Image Optimization automatically serves WebP/AVIF variants.
 - **Deploy to Standalone Vercel Project (`brielle-juici-press-website`):**

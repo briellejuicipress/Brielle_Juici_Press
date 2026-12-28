@@ -1,3 +1,5 @@
+import { SITE_CONFIG } from "./site";
+
 export interface CuratedBox {
   id: string;
   slug: string;
@@ -339,7 +341,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "How do I place an order or book wholesale catering?",
     answer:
-      "Reach our Accra team directly via WhatsApp or phone on 0593953835 / 0248021918, email orders@briellejuicipress.com, or submit your inquiry through our Contact page for home, office, or event delivery.",
+      `Reach our Accra team directly via WhatsApp or phone on ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, email ${SITE_CONFIG.contact.email}, or submit your inquiry through our Contact page for home, office, or event delivery.`,
   },
   {
     question: "Where do you deliver and what are the delivery fees?",

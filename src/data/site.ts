@@ -31,7 +31,7 @@ export const SITE_CONFIG = {
     primaryPhone: "0593953835",
     secondaryPhone: "0248021918",
     internationalPhone: "+233593953835",
-    email: "orders@briellejuicipress.com",
+    email: "briellejuicipress.info@gmail.com",
     whatsappNumber: "233593953835",
   },
   delivery: {

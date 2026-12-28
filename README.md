@@ -5,10 +5,10 @@ Lightweight, five-page public business website for **BRIELLE JUICI PRESS** (Accr
 ## Pages
 
 1. **Home (`/`)** — Brand introduction, cold-pressed promise, curated gift box highlights, and signature blends snapshot.
-2. **Products (`/products`)** — Interactive filter between the 3 curated boxes (`THE ROYAL BOX`, `THE GOLDEN BOX`, `THE FESTIVE BOX`) and the 6 signature cold-pressed blends (`Golden Passion`, `Cool Tropics`, `Crimson Gold`, `Ginger Zing`, `Tropic Mist`, `Sweet Melon`) with direct WhatsApp order links.
-3. **About (`/about`)** — Story, Adjei-Kojo pressery workflow, farm-sourcing commitments, and eco-conscious packaging mission.
-4. **Delivery & Wholesale (`/delivery`)** — Accra delivery fees (`GH₵ 10` standard, free over `GH₵ 150`), hours (`Monday – Sunday, 8:00am – 8:00pm`), package comparison table, accepted payment channels, and cold-pressed storage guide.
-5. **Contact (`/contact`)** — Adjei-Kojo address, clickable phone/WhatsApp/email channels, WhatsApp/Email inquiry builder, and FAQs.
+2. **About Us (`/about`)** — Brand story, business & product philosophy, Adjei-Kojo craft workflow, and commitments.
+3. **Our Products (`/products`)** — Interactive filter between the 3 curated boxes (`THE ROYAL BOX`, `THE GOLDEN BOX`, `THE FESTIVE BOX`) and the 6 signature cold-pressed blends (`Golden Passion`, `Cool Tropics`, `Crimson Gold`, `Ginger Zing`, `Tropic Mist`, `Sweet Melon`) with direct WhatsApp order links.
+4. **Ordering & Delivery (`/delivery`)** — 3-step direct ordering guide, ordering channels, Accra delivery fees (`GH₵ 10` standard, free over `GH₵ 150`), hours (`Monday – Sunday, 8:00am – 8:00pm`), comparison table, accepted payment channels, cold-storage care guide, and ordering FAQs.
+5. **Contact Us (`/contact`)** — Adjei-Kojo address, clickable phone/WhatsApp/email channels, WhatsApp/Email inquiry builder, and FAQs.
 
 ## Architecture & Maintainability
 

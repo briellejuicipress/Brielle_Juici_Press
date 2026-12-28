@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Droplet, Leaf, Recycle, Users } from "lucide-react";
 import { ABOUT_METRICS, CRAFT_PILLARS, PRESS_STEPS } from "@/data/products";
@@ -21,20 +22,54 @@ const PILLAR_ICONS = {
 export default function AboutPage() {
   return (
     <main className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6 lg:px-8">
-      {/* Hero Intro */}
-      <section className="mx-auto max-w-3xl space-y-4 text-center">
-        <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
-          Our Story &amp; Mission
-        </span>
-        <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-          Pure Fruit. Zero Compromise.
-          <span className="text-shiny mt-1 block">Bottled in Ghana.</span>
-        </h1>
-        <p className="text-base leading-relaxed text-neutral-400 sm:text-lg">
-          Founded in Accra, {SITE_CONFIG.brandName} was built around one strict
-          standard: deliver authentic, 100% cold-pressed fruit juice without
-          adding a single grain of refined sugar or a drop of water.
-        </p>
+      {/* Hero Intro + Brand Visual */}
+      <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-6">
+          <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
+            Our Story &amp; Philosophy
+          </span>
+          <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+            Pure Fruit. Zero Compromise.
+            <span className="text-shiny mt-1 block">Bottled in Ghana.</span>
+          </h1>
+          <p className="text-base leading-relaxed text-neutral-300 sm:text-lg">
+            Founded in Accra, {SITE_CONFIG.brandName} was born from one focus:
+            providing authentic 100% cold-pressed fruit juices without adding a
+            single grain of sugar or drop of water.
+          </p>
+          <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-lime-400">
+                Business Philosophy
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
+                Honest, small-batch cold-chain preparation from farm sourcing to
+                chilled doorstep dispatch across Greater Accra every day.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-lime-400">
+                Product Philosophy
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
+                Slow hydraulic extraction preserves natural fruit enzymes and
+                bright tropical flavour with zero heat pasteurization.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6">
+          <div className="relative aspect-[1478/1154] overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b]">
+            <Image
+              src="/images/hero-bottles.png"
+              alt="BRIELLE JUICI PRESS cold-pressed juice bottles surrounded by fresh Ghanaian pineapple, watermelon, soursop, and mint"
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-contain p-4"
+            />
+          </div>
+        </div>
       </section>
 
       {/* Metrics */}

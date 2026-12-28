@@ -329,7 +329,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What products and packages does BRIELLE offer?",
     answer:
-      "We offer six signature cold-pressed juice blends (Golden Passion, Cool Tropics, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon) in 250ml, 350ml, and 500ml bottles starting from GH₵ 20, alongside three curated boxes: THE FESTIVE BOX (24 × 350ml, GH₵ 599), THE GOLDEN BOX (40 × 350ml, GH₵ 999), and THE ROYAL BOX (60 × 350ml, GH₵ 1,499).",
+      "We offer six signature cold-pressed juice blends (Golden Passion, Cool Tropics, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon) in 250ml, 350ml, and 500ml bottles (250ml bottles starting from GH₵ 20), alongside three curated boxes: THE FESTIVE BOX (24 × 350ml, GH₵ 599), THE GOLDEN BOX (40 × 350ml, GH₵ 999), and THE ROYAL BOX (60 × 350ml, GH₵ 1,499).",
   },
   {
     question: "Are there any sugars, water, or preservatives added?",

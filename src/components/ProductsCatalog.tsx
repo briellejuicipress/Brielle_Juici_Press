@@ -265,12 +265,12 @@ export function ProductsCatalog() {
                 <div className="relative mt-5 flex items-center justify-between gap-3 border-t border-white/8 pt-4">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-neutral-500">
-                      Starting from
+                      250ml Bottle Price (350ml &amp; 500ml on inquiry)
                     </p>
                     <p className="font-mono-label text-base font-bold text-white">
                       GH₵ {blend.priceFromGhs}.00{" "}
                       <span className="text-xs font-normal text-neutral-400">
-                        / bottle
+                        / 250ml
                       </span>
                     </p>
                   </div>

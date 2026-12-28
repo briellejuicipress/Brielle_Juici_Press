@@ -55,10 +55,13 @@ export default function ContactPage() {
               <MapPin className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 className="text-base font-bold text-white">
-              Pressery &amp; Central Kitchen
+              Pressery &amp; Service Area
             </h2>
             <p className="text-sm leading-relaxed text-neutral-400">
               {SITE_CONFIG.location.fullAddress}
+            </p>
+            <p className="text-xs text-lime-400">
+              Service Coverage: {SITE_CONFIG.delivery.coverage}
             </p>
           </div>
 
@@ -113,6 +116,9 @@ export default function ContactPage() {
             <p className="flex items-center gap-2 text-xs text-neutral-400">
               <Clock className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
               <span>{SITE_CONFIG.hours.summary}</span>
+            </p>
+            <p className="border-t border-white/8 pt-3 text-xs text-neutral-500">
+              Direct Messaging: Official WhatsApp Business ({SITE_CONFIG.contact.primaryPhone}) is our active social and instant-order channel.
             </p>
           </div>
         </div>

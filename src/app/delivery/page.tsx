@@ -4,19 +4,45 @@ import {
   ArrowRight,
   Clock,
   CreditCard,
+  Mail,
+  MapPin,
   MessageCircle,
+  Phone,
   Snowflake,
   Truck,
 } from "lucide-react";
-import { CURATED_BOXES, STORAGE_TIPS } from "@/data/products";
+import { CURATED_BOXES, FAQS, STORAGE_TIPS } from "@/data/products";
 import { buildWhatsAppUrl, SITE_CONFIG, SITE_URL } from "@/data/site";
 
 export const metadata: Metadata = {
-  title: "Accra Delivery, Wholesale & Care Guide",
+  title: "Ordering, Accra Delivery & Wholesale",
   description:
-    "Check BRIELLE JUICI PRESS Accra delivery hours (8am–8pm daily), GH₵ 10 standard fee, free delivery above GH₵ 150, wholesale case options, and cold-pressed storage care.",
+    "How to order BRIELLE JUICI PRESS in Accra via WhatsApp, phone, or email. Daily delivery 8:00am–8:00pm (GH₵ 10 standard, free over GH₵ 150), MoMo/Cash payments, and FAQs.",
   alternates: { canonical: `${SITE_URL}/delivery` },
 };
+
+const ORDERING_STEPS = [
+  {
+    step: "01",
+    title: "Select Your Juices or Festive Box",
+    description:
+      "Choose from our 3 curated hampers (THE FESTIVE BOX, THE GOLDEN BOX, or THE ROYAL BOX) or mix our 6 signature cold-pressed blends in 250ml, 350ml, or 500ml bottles.",
+  },
+  {
+    step: "02",
+    title: "Send Your Order Directly",
+    description:
+      "Message WhatsApp Business (0593953835), call 0593953835 / 0248021918, email orders@briellejuicipress.com, or submit our Contact inquiry form with your delivery landmark and preferred time.",
+  },
+  {
+    step: "03",
+    title: "Pay & Receive Chilled Dispatch",
+    description:
+      "Settle via MTN Mobile Money (MoMo), Cash on Delivery on eligible orders, or corporate transfer/invoice. Your order travels cold daily between 8:00am and 8:00pm.",
+  },
+];
+
+const DELIVERY_FAQS = FAQS.filter((_, idx) => [2, 3, 4, 5, 6].includes(idx));
 
 export default function DeliveryPage() {
   return (
@@ -24,19 +50,118 @@ export default function DeliveryPage() {
       {/* Header */}
       <section className="mx-auto max-w-3xl space-y-4 text-center">
         <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
-          Delivery, Wholesale &amp; Storage
+          Ordering, Delivery &amp; Wholesale
         </span>
         <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-          Chilled Across Accra.
+          Simple Direct Ordering.
           <span className="text-shiny mt-1 block">
-            Built for Homes &amp; Events.
+            Chilled Across Accra.
           </span>
         </h1>
         <p className="text-base leading-relaxed text-neutral-400 sm:text-lg">
-          From single daily bottles to 60-bottle Royal Boxes and custom corporate
-          event dispatches, every order travels chilled from our Adjei-Kojo
-          pressery.
+          Place single-bottle, festive box, or corporate wholesale orders directly
+          through our verified WhatsApp, phone, or email desk — no account signup
+          required.
         </p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <a
+            href={buildWhatsAppUrl(
+              "Hello BRIELLE JUICI PRESS, I would like to place a juice order for Accra delivery."
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shine inline-flex min-h-[46px] items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-black shadow-[0_0_20px_rgba(255,255,255,0.28)] hover:bg-neutral-200"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Order on WhatsApp Now</span>
+          </a>
+          <a
+            href={`tel:${SITE_CONFIG.contact.internationalPhone}`}
+            className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white hover:border-white/45 hover:bg-white/5"
+          >
+            <Phone className="h-4 w-4 text-lime-400" aria-hidden="true" />
+            <span>Call {SITE_CONFIG.contact.primaryPhone}</span>
+          </a>
+        </div>
+      </section>
+
+      {/* How to Order Steps */}
+      <section aria-labelledby="how-to-order-heading" className="space-y-6">
+        <div className="text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
+            How To Order
+          </p>
+          <h2
+            id="how-to-order-heading"
+            className="mt-1 text-2xl font-extrabold text-white sm:text-3xl"
+          >
+            Three Steps From Press to Doorstep
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {ORDERING_STEPS.map((item) => (
+            <div
+              key={item.step}
+              className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-6 transition-colors hover:border-white/25"
+            >
+              <span className="font-mono-label inline-flex rounded-full border border-lime-400/30 bg-lime-400/10 px-3 py-1 text-xs font-bold text-lime-400">
+                Step {item.step}
+              </span>
+              <h3 className="mt-4 text-lg font-bold text-white">{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-neutral-400">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-[#0b0b0b] p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <a
+            href={buildWhatsAppUrl(
+              "Hello BRIELLE JUICI PRESS, I would like to place an order."
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-lime-400/40"
+          >
+            <MessageCircle className="h-5 w-5 shrink-0 text-lime-400" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold text-white">WhatsApp Business</p>
+              <p className="text-[11px] text-neutral-400">0593953835 (Fastest)</p>
+            </div>
+          </a>
+          <a
+            href={`tel:${SITE_CONFIG.contact.internationalPhone}`}
+            className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-white/30"
+          >
+            <Phone className="h-5 w-5 shrink-0 text-lime-400" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold text-white">Phone Order Desk</p>
+              <p className="text-[11px] text-neutral-400">0593953835 / 0248021918</p>
+            </div>
+          </a>
+          <a
+            href={`mailto:${SITE_CONFIG.contact.email}`}
+            className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-white/30"
+          >
+            <Mail className="h-5 w-5 shrink-0 text-lime-400" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold text-white">Email / Corporate</p>
+              <p className="text-[11px] text-neutral-400">{SITE_CONFIG.contact.email}</p>
+            </div>
+          </a>
+          <Link
+            href="/contact"
+            className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-white/30"
+          >
+            <MapPin className="h-5 w-5 shrink-0 text-lime-400" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-bold text-white">Adjei-Kojo Pickup</p>
+              <p className="text-[11px] text-neutral-400">Janelle Apartment, Accra</p>
+            </div>
+          </Link>
+        </div>
       </section>
 
       {/* 3 Policy Cards */}
@@ -175,7 +300,7 @@ export default function DeliveryPage() {
                   Weddings, conferences, weekly office wellness &amp; retail
                 </td>
                 <td className="px-5 py-4 font-bold text-white">
-                  From GH₵ 20 / bottle
+                  From GH₵ 20 (250ml)
                 </td>
                 <td className="px-5 py-4 text-right">
                   <Link
@@ -218,6 +343,32 @@ export default function DeliveryPage() {
                 {tip.description}
               </p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Relevant Ordering FAQs */}
+      <section aria-labelledby="delivery-faq-heading" className="space-y-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
+            Ordering FAQs
+          </p>
+          <h2 id="delivery-faq-heading" className="mt-1 text-2xl font-bold text-white">
+            Common Questions Before You Order
+          </h2>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {DELIVERY_FAQS.map((faq) => (
+            <article
+              key={faq.question}
+              className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-6"
+            >
+              <h3 className="text-sm font-bold text-white">{faq.question}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-neutral-400">
+                {faq.answer}
+              </p>
+            </article>
           ))}
         </div>
       </section>

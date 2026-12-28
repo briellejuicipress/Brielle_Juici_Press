@@ -9,7 +9,6 @@ import {
   MessageCircle,
   ShieldCheck,
   Sparkles,
-  Star,
 } from "lucide-react";
 import {
   CURATED_BOXES,
@@ -178,15 +177,15 @@ export default function HomePage() {
                 </div>
 
                 <div className="absolute -right-1 top-8 hidden items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0b0b0b]/90 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
-                  <Star
-                    className="h-4 w-4 fill-white text-white"
+                  <Sparkles
+                    className="h-4 w-4 text-lime-400"
                     aria-hidden="true"
                   />
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                      4.9 / 5
+                      Chilled Dispatch
                     </p>
-                    <p className="text-[10px] text-neutral-400">2,400+ reviews</p>
+                    <p className="text-[10px] text-neutral-400">8:00am – 8:00pm Daily</p>
                   </div>
                 </div>
               </div>
@@ -344,7 +343,7 @@ export default function HomePage() {
                   </div>
                 </div>
                 <span className="font-mono-label shrink-0 text-xs font-semibold text-neutral-200">
-                  From GH₵ {blend.priceFromGhs}
+                  From GH₵ {blend.priceFromGhs} (250ml)
                 </span>
               </div>
             ))}
@@ -394,21 +393,32 @@ export default function HomePage() {
             Delivered chilled across Greater Accra daily from 8:00am to 8:00pm.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/products"
+            <a
+              href={buildWhatsAppUrl(
+                "Hello BRIELLE JUICI PRESS, I would like to place an order for cold-pressed juice."
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
               className="shine group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-8 py-3.5 text-sm font-bold text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-all hover:-translate-y-0.5 hover:bg-neutral-200"
             >
-              <span>Browse All Products</span>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Order on WhatsApp</span>
+            </a>
+            <Link
+              href="/products"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/25 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/5"
+            >
+              <span>Browse Products</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform group-hover:translate-x-1"
                 aria-hidden="true"
               />
             </Link>
             <Link
-              href="/delivery"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/20 px-8 py-3.5 text-sm font-medium text-white transition-colors hover:border-white/45 hover:bg-white/5"
+              href="/contact"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-medium text-neutral-200 transition-colors hover:border-white/40 hover:bg-white/5"
             >
-              <span>Delivery &amp; Wholesale Info</span>
+              <span>Contact Us</span>
             </Link>
           </div>
         </div>

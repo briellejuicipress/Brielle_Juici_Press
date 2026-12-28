@@ -52,10 +52,10 @@ export const SITE_CONFIG = {
   },
   navItems: [
     { label: "Home", href: "/" },
-    { label: "Products", href: "/products" },
-    { label: "About", href: "/about" },
-    { label: "Delivery & Wholesale", href: "/delivery" },
-    { label: "Contact", href: "/contact" },
+    { label: "About Us", href: "/about" },
+    { label: "Our Products", href: "/products" },
+    { label: "Ordering & Delivery", href: "/delivery" },
+    { label: "Contact Us", href: "/contact" },
   ] satisfies NavItem[],
 } as const;
 

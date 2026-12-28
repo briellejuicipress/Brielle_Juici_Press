@@ -1,0 +1,64 @@
+name: Deploy Standalone Business Website
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize]
+  workflow_dispatch:
+
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout standalone repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & lint
+        run: pnpm lint
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel
+
+      - name: Pull Vercel project environment (preview)
+        if: github.event_name == 'pull_request'
+        run: vercel pull --yes --environment=preview
+
+      - name: Pull Vercel project environment (production)
+        if: github.event_name != 'pull_request'
+        run: vercel pull --yes --environment=production
+
+      - name: Build preview bundle
+        if: github.event_name == 'pull_request'
+        run: vercel build
+
+      - name: Build production bundle
+        if: github.event_name != 'pull_request'
+        run: vercel build --prod
+
+      - name: Deploy preview to Vercel
+        if: github.event_name == 'pull_request'
+        run: vercel deploy --prebuilt
+
+      - name: Deploy production to Vercel
+        if: github.event_name != 'pull_request'
+        run: vercel deploy --prebuilt --prod

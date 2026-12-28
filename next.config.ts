@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  async redirects() {
+    return [
+      { source: "/home", destination: "/", permanent: true },
+      { source: "/menu", destination: "/products", permanent: true },
+      { source: "/catalog", destination: "/products", permanent: true },
+      { source: "/catalog/:slug", destination: "/products", permanent: true },
+      { source: "/order", destination: "/delivery", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

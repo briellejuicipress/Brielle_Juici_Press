@@ -1,0 +1,32 @@
+# BRIELLE JUICI PRESS — Standalone Business Website
+
+Lightweight, five-page public business website for **BRIELLE JUICI PRESS** (Accra, Ghana), strictly separated from the existing e-commerce application (`brielle-juici-press` / `briellejuicipress/Brielle_Juici_Press`).
+
+## Pages
+
+1. **Home (`/`)** — Brand introduction, cold-pressed promise, curated gift box highlights, and signature blends snapshot.
+2. **Products (`/products`)** — Interactive filter between the 3 curated boxes (`THE ROYAL BOX`, `THE GOLDEN BOX`, `THE FESTIVE BOX`) and the 6 signature cold-pressed blends (`Golden Passion`, `Cool Tropics`, `Crimson Gold`, `Ginger Zing`, `Tropic Mist`, `Sweet Melon`) with direct WhatsApp order links.
+3. **About (`/about`)** — Story, Adjei-Kojo pressery workflow, farm-sourcing commitments, and eco-conscious packaging mission.
+4. **Delivery & Wholesale (`/delivery`)** — Accra delivery fees (`GH₵ 10` standard, free over `GH₵ 150`), hours (`Monday – Sunday, 8:00am – 8:00pm`), package comparison table, accepted payment channels, and cold-pressed storage guide.
+5. **Contact (`/contact`)** — Adjei-Kojo address, clickable phone/WhatsApp/email channels, WhatsApp/Email inquiry builder, and FAQs.
+
+## Architecture & Maintainability
+
+- **Framework:** Next.js App Router + TypeScript + Tailwind CSS v4 (zero external database, auth, or payment gateway dependencies).
+- **Centralized Content:** Update business details, phone numbers, and hours in `src/data/site.ts`; update products, prices, and FAQs in `src/data/products.ts`.
+- **SEO & Metadata:** Built-in `src/app/sitemap.ts`, `src/app/robots.ts`, `OpenGraph`/`Twitter` tags, and `Schema.org` JSON-LD (`Organization`, `LocalBusiness`, `ItemList`, `FAQPage`).
+
+## Local Development & Verification
+
+```bash
+pnpm install
+pnpm lint
+pnpm build
+pnpm start
+```
+
+## Optional Environment Variables
+
+- `NEXT_PUBLIC_SITE_URL` — Canonical public origin (defaults to `https://briellejuicipress.com`).
+- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` — Google Search Console verification token.
+- `NEXT_PUBLIC_BING_SITE_VERIFICATION` — Bing Webmaster verification token.

@@ -3,7 +3,7 @@
   "regions": ["dub1"],
   "schedules": {
     "experience-automation": {
-      "schedule": "*/5 * * * *",
+      "schedule": "*/30 * * * *",
       "timezone": "Africa/Accra",
       "path": "/api/cron/experience-automation",
       "requestMethod": "POST"

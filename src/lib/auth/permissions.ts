@@ -1,4 +1,4 @@
-import type { AppRole } from './roles';
+import type { AppRole } from './roles.ts';
 
 export const PERMISSIONS = [
   'orders.read',
@@ -23,6 +23,16 @@ export const PERMISSIONS = [
   'delivery.update',
   'marketing.read',
   'marketing.update',
+  'experience.read',
+  'experience.write',
+  'experience.campaigns',
+  'experience.social',
+  'experience.design',
+  'experience.templates',
+  'experience.automation',
+  'experience.ads.approve',
+  'experience.publish',
+  'experience.brand',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -37,6 +47,7 @@ const STAFF_PERMISSIONS: readonly Permission[] = [
   'fulfil.update',
   'delivery.read',
   'delivery.update',
+  'experience.read',
 ];
 
 const MANAGER_PERMISSIONS: readonly Permission[] = [
@@ -49,6 +60,12 @@ const MANAGER_PERMISSIONS: readonly Permission[] = [
   'analytics.read',
   'marketing.read',
   'marketing.update',
+  'experience.read',
+  'experience.write',
+  'experience.campaigns',
+  'experience.social',
+  'experience.design',
+  'experience.templates',
 ];
 
 const ADMIN_PERMISSIONS: readonly Permission[] = [
@@ -58,6 +75,10 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   'settings.manage',
   'users.manage',
   'roles.manage',
+  'experience.automation',
+  'experience.ads.approve',
+  'experience.publish',
+  'experience.brand',
 ];
 
 export const ROLE_PERMISSIONS: Record<AppRole, readonly Permission[]> = {

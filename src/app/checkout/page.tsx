@@ -204,6 +204,31 @@ export default function CheckoutPage() {
   React.useEffect(() => {
     const controller = new AbortController();
     const quoteItems = JSON.parse(cartKey) as Array<{ productId: string; quantity: number }>;
+    if (quoteItems.length === 0) {
+      const zeroTimer = window.setTimeout(() => {
+        if (controller.signal.aborted) return;
+        setQuote({
+          items: [],
+          rawSubtotal: 0,
+          discount: 0,
+          subtotal: 0,
+          deliveryFee: 0,
+          total: 0,
+          couponCode: null,
+          currency: 'GHS',
+        });
+        setAppliedDiscount(null);
+        setCouponError(
+          requestedCouponCode
+            ? 'Add at least one item to your cart before applying a promo code.'
+            : ''
+        );
+      }, 0);
+      return () => {
+        window.clearTimeout(zeroTimer);
+        controller.abort();
+      };
+    }
     const timeout = window.setTimeout(async () => {
       try {
         const res = await fetch('/api/pricing/quote', {

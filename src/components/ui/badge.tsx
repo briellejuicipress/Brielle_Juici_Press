@@ -25,7 +25,7 @@ const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
       <span
         ref={ref}
         className={cn(
-          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors',
+          'inline-flex items-center rounded-[var(--bjp-radius-badge,9999px)] px-2.5 py-0.5 text-xs font-medium transition-colors',
           badgeVariants[variant],
           className
         )}

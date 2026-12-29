@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
 import ReviewsView from './view';
+import { CmsManagedOverlayBand } from '@/components/experience/CmsPageRenderer';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { getCachedPublicReviews } from '@/lib/seo/catalog-data';
+import { getStorefrontExperience } from '@/lib/experience/server';
+import { getCachedActiveProducts, getCachedPublicReviews } from '@/lib/seo/catalog-data';
 import { buildReviewsJsonLd } from '@/lib/seo/json-ld';
 import { buildPageMetadata } from '@/lib/seo/site-config';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Customer Reviews & Verified Feedback',
@@ -18,7 +22,11 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function ReviewsPage() {
-  const payload = await getCachedPublicReviews();
+  const [payload, experience, products] = await Promise.all([
+    getCachedPublicReviews(),
+    getStorefrontExperience('/reviews'),
+    getCachedActiveProducts(),
+  ]);
   return (
     <>
       <JsonLd data={buildReviewsJsonLd(payload.reviews)} />
@@ -27,6 +35,7 @@ export default async function ReviewsPage() {
         initialAverageRating={payload.averageRating}
         initialReviewCount={payload.count}
       />
+      <CmsManagedOverlayBand experience={experience} products={products} />
     </>
   );
 }

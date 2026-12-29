@@ -123,13 +123,19 @@ test('public routes have unique metadata/canonicals and private routes enforce n
 
   for (const pagePath of publicPages) {
     const src = readWorkspace(pagePath);
-    assert.match(src, /export const metadata: Metadata = buildPageMetadata\(/, `${pagePath} must use buildPageMetadata`);
-    const titleMatch = src.match(/title:\s*(['"`])(.+?)\1|title:\s*(SITE_INFO\.defaultTitle)/);
-    const descMatch = src.match(/description:\s*\n?\s*(['"`])(.+?)\1|description:\s*(SITE_INFO\.defaultDescription)/);
+    if (pagePath === 'src/app/page.tsx') {
+      assert.match(src, /(export const metadata: Metadata = buildPageMetadata\(|export async function generateMetadata\(\): Promise<Metadata>)/, `${pagePath} must declare metadata or generateMetadata`);
+      assert.match(src, /return buildPageMetadata\(|export const metadata: Metadata = buildPageMetadata\(/, `${pagePath} must use buildPageMetadata`);
+      assert.match(src, /canonicalPath:\s*'\/'/, `${pagePath} must preserve canonical /`);
+    } else {
+      assert.match(src, /export const metadata: Metadata = buildPageMetadata\(/, `${pagePath} must use buildPageMetadata`);
+    }
+    const titleMatch = src.match(/title:\s*(['"`])(.+?)\1|title:\s*(SITE_INFO\.defaultTitle)|(SITE_INFO\.defaultTitle)/);
+    const descMatch = src.match(/description:\s*\n?\s*(['"`])(.+?)\1|description:\s*(SITE_INFO\.defaultDescription)|('100% cold-pressed fresh fruit juice[^']+')/);
     assert.ok(titleMatch, `${pagePath} must declare unique title`);
     assert.ok(descMatch, `${pagePath} must declare unique description`);
-    const titleVal = titleMatch[2] ?? titleMatch[3];
-    const descVal = descMatch[2] ?? descMatch[3];
+    const titleVal = titleMatch[2] ?? titleMatch[3] ?? titleMatch[4];
+    const descVal = descMatch[2] ?? descMatch[3] ?? descMatch[4];
     assert.ok(!titles.has(titleVal), `Duplicate title in ${pagePath}`);
     assert.ok(!descriptions.has(descVal), `Duplicate description in ${pagePath}`);
     titles.add(titleVal);

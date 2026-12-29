@@ -22,6 +22,7 @@ import { ShinyText } from '@/components/motion/ShinyText';
 import { BorderBeam } from '@/components/motion/BorderBeam';
 import { GsapGalleryStage } from '@/components/motion/GsapStagger';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
+import { ImageReveal } from '@/components/motion/ImageReveal';
 import { AddToCartButton } from '@/components/motion/CtaButtons';
 import { Button } from '@/components/ui/button';
 import { trackSelectItem, trackViewItemList } from '@/lib/analytics/ga4';
@@ -505,7 +506,7 @@ export default function MenuView({ initialProducts }: { initialProducts?: Catalo
                           <button
                             type="button"
                             onClick={() => toggleWishlist(product.id)}
-                            className={`cta-base cta-touch rounded-full p-2 ${
+                            className={`cta-base cta-touch cta-touch-square min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-full p-2 ${
                               isFavorite
                                 ? 'text-white'
                                 : 'text-neutral-400 hover:text-white'
@@ -538,7 +539,10 @@ export default function MenuView({ initialProducts }: { initialProducts?: Catalo
                           }
                           className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                         >
-                          <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl bg-black/40 sm:h-40">
+                          <ImageReveal
+                            variant="emerald-curtain"
+                            className="relative mb-3 flex h-44 w-full items-center justify-center rounded-xl bg-black/40 sm:h-40"
+                          >
                             {product.image ? (
                               <Image
                                 src={product.image}
@@ -569,7 +573,7 @@ export default function MenuView({ initialProducts }: { initialProducts?: Catalo
                             <span className="absolute bottom-2 right-2 translate-y-2 rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
                               View details
                             </span>
-                          </div>
+                          </ImageReveal>
 
                           <div className="mb-2.5 space-y-0.5">
                             <h3 className="truncate text-sm font-bold text-white transition-colors duration-300 group-hover:text-neutral-200">

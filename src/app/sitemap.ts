@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { listPublishedCustomPagesForSitemap } from '@/lib/experience/server';
 import { getCachedActiveProducts } from '@/lib/seo/catalog-data';
 import { getCachedPublishedArticles } from '@/lib/seo/editorial';
 import { buildAbsoluteUrl, PUBLIC_SITEMAP_ROUTES } from '@/lib/seo/site-config';
@@ -6,9 +7,10 @@ import { buildAbsoluteUrl, PUBLIC_SITEMAP_ROUTES } from '@/lib/seo/site-config';
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, articles] = await Promise.all([
+  const [products, articles, customPages] = await Promise.all([
     getCachedActiveProducts(),
     getCachedPublishedArticles(),
+    listPublishedCustomPagesForSitemap(),
   ]);
   const now = new Date();
 
@@ -62,5 +64,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ]
       : [];
 
-  return [...staticEntries, ...productEntries, ...articleEntries];
+  const customPageEntries: MetadataRoute.Sitemap = customPages.map((pg) => ({
+    url: buildAbsoluteUrl(pg.routePath),
+    lastModified: new Date(pg.updatedAt),
+    changeFrequency: 'weekly',
+    priority: 0.75,
+    ...(pg.ogImageUrl ? { images: [buildAbsoluteUrl(pg.ogImageUrl)] } : {}),
+  }));
+
+  return [...staticEntries, ...productEntries, ...articleEntries, ...customPageEntries];
 }

@@ -66,11 +66,15 @@ test('AdminPageShell and AdminSidebar preserve single-screen dvh shell, drawer, 
   assert.ok(shell.includes('bjp:admin:sidebar-collapsed'));
 
   const sidebar = readSrc('src/components/layout/AdminSidebar.tsx');
-  assert.ok(sidebar.includes('Core Operations'));
-  assert.ok(sidebar.includes('Catalog & CRM'));
-  assert.ok(sidebar.includes('Finance & Growth'));
-  assert.ok(sidebar.includes('System'));
+  assert.ok(sidebar.includes('Experience Management'));
+  assert.ok(sidebar.includes('Brand Management'));
+  assert.ok(sidebar.includes('Business Operations'));
+  assert.ok(sidebar.includes('/admin/experience/assets'));
+  assert.ok(sidebar.includes('--bjp-brand-primary'));
   assert.ok(sidebar.includes('aria-expanded='));
+
+  const globals = readSrc('src/app/globals.css');
+  assert.ok(globals.includes('--bjp-brand-primary'));
 });
 
 test('admin products shares full editor parity and admin fulfil uses horizontally scrollable pricing table', () => {

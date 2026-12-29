@@ -28,6 +28,7 @@ test('CSP retains narrow style attribute allowance and configured origins', () =
   });
 
   assert.equal(directive(csp, 'style-src-attr'), "style-src-attr 'unsafe-inline'");
+  assert.match(directive(csp, 'media-src'), /https:\/\/\*\.supabase\.co/);
   assert.match(directive(csp, 'connect-src'), /https:\/\/sentry\.example$/);
   assert.equal(directive(csp, 'frame-src'), "frame-src 'none'");
 });

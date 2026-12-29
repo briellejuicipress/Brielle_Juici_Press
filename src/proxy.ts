@@ -118,6 +118,7 @@ export async function proxy(request: NextRequest) {
   const isApiMutation =
     pathname.startsWith('/api/') &&
     !pathname.startsWith('/api/payments/mtn/callback') &&
+    !pathname.startsWith('/api/cron/experience-automation') &&
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase());
 
   if (

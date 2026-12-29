@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminHeader } from './AdminHeader';
+import { AdminContextBar } from './AdminContextBar';
 import {
   Sheet,
   SheetContent,
@@ -52,7 +53,7 @@ export function AdminPageShell({
   }, []);
 
   return (
-    <div className="flex h-dvh supports-[height:100dvh]:h-dvh w-full bg-[#050508] text-white overflow-hidden">
+    <div className="flex h-dvh supports-[height:100dvh]:h-dvh w-full bg-[var(--bjp-bg-secondary,#050508)] text-[var(--bjp-text-primary,#ffffff)] overflow-hidden">
       <AdminSidebar collapsed={sidebarCollapsed} onToggleCollapse={handleToggleCollapse} />
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -60,7 +61,7 @@ export function AdminPageShell({
           side="left"
           hideCloseButton
           data-lenis-prevent="true"
-          className="w-[min(80vw,256px)] max-w-[260px] sm:max-w-[260px] p-0 bg-[#050508] border-r border-white/10 md:hidden lg:hidden"
+          className="w-[min(80vw,256px)] max-w-[260px] sm:max-w-[260px] p-0 bg-[var(--bjp-bg-secondary,#050508)] border-r border-[var(--bjp-border,rgba(255,255,255,0.1))] md:hidden lg:hidden"
         >
           <SheetTitle className="sr-only">Admin Navigation</SheetTitle>
           <SheetDescription className="sr-only">
@@ -76,6 +77,7 @@ export function AdminPageShell({
           onSearch={onSearch}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
+        <AdminContextBar />
         {children}
       </div>
     </div>

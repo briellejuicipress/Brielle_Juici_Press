@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"]
+  "regions": ["dub1"],
+  "schedules": {
+    "experience-automation": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Africa/Accra",
+      "path": "/api/cron/experience-automation",
+      "requestMethod": "POST"
+    }
+  }
 }

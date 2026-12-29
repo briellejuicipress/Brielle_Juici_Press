@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { useMotionEngine } from './MotionEngineContext';
 
 interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -10,7 +11,7 @@ interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /**
  * ReactBits-inspired cursor spotlight card surface using CSS variables for GPU-friendly
- * pointer hover illumination without adding runtime style tags (strict CSP safe).
+ * pointer hover illumination governed by Motion Engine CTA/microinteraction settings.
  */
 export function SpotlightCard({
   children,
@@ -21,11 +22,13 @@ export function SpotlightCard({
   onPointerLeave,
   ...props
 }: SpotlightCardProps) {
+  const { canAnimate, canUseCtaMicro, intensity } = useMotionEngine();
   const ref = React.useRef<HTMLDivElement | null>(null);
+  const spotlightEnabled = canAnimate && canUseCtaMicro && intensity !== 'off';
 
   const handleMove = (event: React.PointerEvent<HTMLDivElement>) => {
     onPointerMove?.(event);
-    if (event.pointerType !== 'mouse') return;
+    if (!spotlightEnabled || event.pointerType !== 'mouse') return;
     const node = ref.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();
@@ -48,7 +51,9 @@ export function SpotlightCard({
       style={{ '--spot-color': spotlightColor, ...style } as React.CSSProperties}
       {...props}
     >
-      <div className="spotlight-sheen pointer-events-none absolute inset-0 z-[1]" aria-hidden="true" />
+      {spotlightEnabled && (
+        <div className="spotlight-sheen pointer-events-none absolute inset-0 z-[1]" aria-hidden="true" />
+      )}
       <div className="relative z-[2] h-full">{children}</div>
     </div>
   );

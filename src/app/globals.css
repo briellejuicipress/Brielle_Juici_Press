@@ -3,31 +3,32 @@
 @import "driver.js/dist/driver.css";
 
 @theme {
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jetbrains-mono);
-  --font-display: var(--font-inter);
+  --font-sans: var(--bjp-font-body-stack, var(--font-inter));
+  --font-mono: var(--bjp-font-mono-stack, var(--font-jetbrains-mono));
+  --font-display: var(--bjp-font-secondary-stack, var(--font-inter));
+  --font-serif: var(--bjp-font-display-stack, var(--font-cormorant)), Georgia, serif;
 
-  /* Brand Colors */
-  --color-brand-black: #050505;
-  --color-brand-white: #FFFFFF;
-  --color-brand-lime: #ffffff;
-  --color-brand-lime-bright: #ffffff;
-  --color-brand-dark-green: #111111;
-  --color-brand-muted-green: #737373;
-  --color-brand-surface: #0b0b0b;
+  /* Brand Colors (Unified with Brand Studio CSS custom properties) */
+  --color-brand-black: var(--bjp-bg-primary, #040805);
+  --color-brand-white: var(--bjp-text-primary, #ffffff);
+  --color-brand-lime: var(--bjp-brand-primary, #84cc16);
+  --color-brand-lime-bright: var(--bjp-brand-accent, #a3e635);
+  --color-brand-dark-green: var(--bjp-brand-secondary, #09120b);
+  --color-brand-muted-green: var(--bjp-text-muted, #737373);
+  --color-brand-surface: var(--bjp-surface, #0b0b0d);
 
-  /* Admin/Dark UI Colors */
-  --color-admin-bg: #0a0a0a;
-  --color-admin-sidebar: #050508;
-  --color-admin-card: #121212;
-  --color-admin-card-hover: #161616;
-  --color-admin-border: #262626;
-  --color-admin-muted: #a3a3a3;
+  /* Admin/Dark UI Colors (Inheriting single-source Brand Studio tokens) */
+  --color-admin-bg: var(--bjp-bg-secondary, #050508);
+  --color-admin-sidebar: var(--bjp-bg-secondary, #050508);
+  --color-admin-card: var(--bjp-surface, #0b0b0d);
+  --color-admin-card-hover: var(--bjp-surface-elevated, #111c14);
+  --color-admin-border: var(--bjp-border, #262626);
+  --color-admin-muted: var(--bjp-text-muted, #a3a3a3);
 
   /* Surfaces */
-  --color-surface: #050508;
-  --color-card: #0b0b0b;
-  --color-card-elevated: #121212;
+  --color-surface: var(--bjp-bg-secondary, #050508);
+  --color-card: var(--bjp-surface, #0b0b0d);
+  --color-card-elevated: var(--bjp-surface-elevated, #111c14);
 
   /* Status Colors */
   --color-status-pending: #737373;
@@ -41,18 +42,18 @@
   --color-status-in-stock: #ffffff;
 
   /* Semantic */
-  --color-background: #050508;
-  --color-foreground: #FFFFFF;
-  --color-muted: #121212;
-  --color-muted-foreground: #a3a3a3;
-  --color-border: #262626;
-  --color-ring: #ffffff;
-  --color-destructive: #d4d4d4;
-  --color-destructive-foreground: #050505;
-  --color-success: #ffffff;
-  --color-success-foreground: #050505;
-  --color-warning: #a3a3a3;
-  --color-info: #737373;
+  --color-background: var(--bjp-bg-secondary, #050508);
+  --color-foreground: var(--bjp-text-primary, #ffffff);
+  --color-muted: var(--bjp-surface, #0b0b0d);
+  --color-muted-foreground: var(--bjp-text-muted, #a3a3a3);
+  --color-border: var(--bjp-border, #262626);
+  --color-ring: var(--bjp-focus-ring, #a3e635);
+  --color-destructive: var(--bjp-error, #ef4444);
+  --color-destructive-foreground: #ffffff;
+  --color-success: var(--bjp-success, #22c55e);
+  --color-success-foreground: #041106;
+  --color-warning: var(--bjp-warning, #f59e0b);
+  --color-info: var(--bjp-info, #38bdf8);
 
   --radius-none: 0;
   --radius-sm: 0.25rem;
@@ -120,7 +121,7 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-white/50 ring-offset-2 ring-offset-[#050508];
+    @apply outline-none ring-2 ring-[color:var(--bjp-focus-ring,#a3e635)]/60 ring-offset-2 ring-offset-[color:var(--bjp-bg-secondary,#050508)];
   }
 
   * {
@@ -165,6 +166,45 @@
 
   .hero-bg {
     background: linear-gradient(135deg, #0a0a0a 0%, #0b0b0b 50%, #080808 100%);
+  }
+
+  .brielle-welcome-bg {
+    background:
+      radial-gradient(ellipse 85% 58% at 50% 24%, rgba(28, 86, 40, 0.42) 0%, rgba(12, 40, 20, 0.28) 46%, rgba(4, 9, 6, 0.96) 100%),
+      linear-gradient(180deg, #030704 0%, #061209 48%, #040805 100%);
+  }
+
+  .brielle-cta-green {
+    background: linear-gradient(
+      180deg,
+      var(--bjp-brand-accent, #98ec4c) 0%,
+      var(--bjp-brand-primary, #84cc16) 55%,
+      var(--bjp-interactive-hover, #65a30d) 100%
+    );
+    color: var(--bjp-cta-text, #051206);
+    border-radius: var(--bjp-radius-btn, 9999px);
+    box-shadow:
+      0 14px 36px -10px rgba(132, 204, 22, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .brielle-cta-green:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 18px 42px -10px rgba(132, 204, 22, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .text-gradient-brielle {
+    background: linear-gradient(
+      100deg,
+      #d9f99d 0%,
+      var(--bjp-brand-accent, #a3e635) 50%,
+      var(--bjp-interactive-hover, #65a30d) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   .lime-glow {
@@ -463,9 +503,17 @@
   @media (pointer: coarse) {
     .cta-touch {
       min-height: 44px;
-      min-width: 36px;
+      min-width: 44px;
     }
 
+    .cta-touch-square {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .cta-touch,
     .cta-touch-square {
       min-height: 44px;
       min-width: 44px;
@@ -744,6 +792,64 @@
   }
 }
 
+@keyframes float-botanical {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(3.5deg);
+  }
+}
+
+@keyframes float-botanical-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(4px, 8px, 0) rotate(-4deg);
+  }
+}
+
+@keyframes brielle-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes split-word-rise {
+  0% {
+    transform: translate3d(0, 105%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-split-word {
+  animation: split-word-rise 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-float-botanical {
+  animation: float-botanical 6.5s ease-in-out infinite;
+}
+
+.animate-float-botanical-slow {
+  animation: float-botanical-slow 9s ease-in-out infinite;
+}
+
+.bg-brielle-gradient-animated {
+  background-size: 180% 180%;
+  animation: brielle-gradient-pan 16s ease-in-out infinite;
+}
+
 /* ============================================================
    Accessibility — honour reduced motion
    ============================================================ */
@@ -768,8 +874,14 @@
   }
 
   .spotlight-sheen,
-  .border-beam-ring {
+  .border-beam-ring,
+  .animate-float-botanical,
+  .animate-float-botanical-slow {
     display: none !important;
+  }
+
+  .bg-brielle-gradient-animated {
+    animation: none !important;
   }
 }
 

@@ -7,7 +7,31 @@ import { AdminPageShell } from '@/components/layout/AdminPageShell';
 import { AdminReauthDialog } from '@/components/auth/AdminReauthDialog';
 import { isReauthRequiredResponse, useAdminReauth } from '@/hooks/use-admin-reauth';
 import {
-  Leaf, ShoppingCart, Users, DollarSign, Package, TrendingUp, ArrowUpRight, ArrowRight, MoreVertical, AlertCircle, Star, ChevronRight, Plus, Crown, Zap, BarChart2, ShieldCheck } from 'lucide-react';
+  Leaf,
+  ShoppingCart,
+  Users,
+  DollarSign,
+  Package,
+  TrendingUp,
+  ArrowUpRight,
+  ArrowRight,
+  MoreVertical,
+  AlertCircle,
+  Star,
+  ChevronRight,
+  Plus,
+  Crown,
+  Zap,
+  BarChart2,
+  ShieldCheck,
+  Truck,
+  Megaphone,
+  Clock,
+  Globe,
+  Receipt,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
 import {
   AreaChart,
   Area,
@@ -95,6 +119,113 @@ type ChannelsStatus = {
   mode?: string;
   configured?: boolean;
   mobileMoney?: boolean;
+};
+
+type InventoryOverviewResponse = {
+  kpis?: {
+    totalProducts?: number;
+    inStock?: number;
+    lowStock?: number;
+    outOfStock?: number;
+    stockValue?: number;
+  };
+  items?: Array<{
+    id: string;
+    name: string;
+    category: string;
+    stock: number;
+    reorderLevel: number;
+    status: string;
+  }>;
+};
+
+type DeliveryOverviewResponse = {
+  kpis?: {
+    total?: number;
+    delivered?: number;
+    inTransit?: number;
+    pending?: number;
+    failed?: number;
+    successRate?: number;
+  };
+};
+
+type LedgerOverviewResponse = {
+  kpis?: {
+    sales?: number;
+    expenses?: number;
+    refunds?: number;
+    net?: number;
+  };
+  items?: Array<{
+    id: string;
+    type: string;
+    category: string;
+    description: string;
+    amount: number;
+    occurredAt: string;
+    source: string;
+  }>;
+};
+
+type ExperienceOverviewResponse = {
+  schemaReady?: boolean;
+  pages?: Array<{
+    id: string;
+    title: string;
+    routePath: string;
+    status: string;
+    hasUnpublishedDraft?: boolean;
+  }>;
+  themes?: Array<{
+    id: string;
+    name: string;
+    status: string;
+    isActive?: boolean;
+    hasUnpublishedDraft?: boolean;
+  }>;
+  campaigns?: Array<{
+    id: string;
+    title: string;
+    kind: string;
+    status: string;
+    placement: string;
+  }>;
+  socialPosts?: Array<{
+    id: string;
+    title: string;
+    status: string;
+  }>;
+  automation?: {
+    unresolvedAlertsCount?: number;
+  };
+};
+
+type PromoCampaignsResponse = {
+  campaigns?: Array<{
+    id: string;
+    code: string;
+    description?: string;
+    status: string;
+    isActive: boolean;
+  }>;
+};
+
+type EditorialOverviewResponse = {
+  schemaReady?: boolean;
+  articles?: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    status: string;
+  }>;
+};
+
+type SeoReadinessResponse = {
+  siteUrl?: string;
+  activeProductsCount?: number;
+  publishedArticlesCount?: number;
+  indexableCoreRoutes?: string[];
 };
 
 const TAB_TO_ORDER_STATUS: Record<string, string> = {
@@ -188,6 +319,26 @@ export default function AdminDashboardPage() {
     `/api/admin/analytics/overview?preset=${encodeURIComponent(preset)}`,
     [preset]
   );
+  const { data: inventoryData, loading: inventoryLoading } =
+    useAnalyticsData<InventoryOverviewResponse>('/api/admin/analytics/inventory');
+  const { data: deliveryData, loading: deliveryLoading } =
+    useAnalyticsData<DeliveryOverviewResponse>(
+      `/api/admin/analytics/delivery?preset=${encodeURIComponent(preset)}`,
+      [preset]
+    );
+  const { data: ledgerData, loading: ledgerLoading } =
+    useAnalyticsData<LedgerOverviewResponse>(
+      `/api/admin/analytics/ledger?preset=${encodeURIComponent(preset)}&limit=5`,
+      [preset]
+    );
+  const { data: experienceOverview, loading: experienceLoading } =
+    useAnalyticsData<ExperienceOverviewResponse>('/api/admin/experience/overview');
+  const { data: promoCampaignsData } =
+    useAnalyticsData<PromoCampaignsResponse>('/api/campaigns?operational=true');
+  const { data: editorialData } =
+    useAnalyticsData<EditorialOverviewResponse>('/api/editorial?operational=true');
+  const { data: seoReadiness } =
+    useAnalyticsData<SeoReadinessResponse>('/api/admin/analytics/seo-readiness');
   const { data: configPayload, refresh: refreshConfig } = useAnalyticsData<StoreConfigResponse>('/api/store?key=bjp%3Aconfig');
   const displayConfig = React.useMemo(() => parseDisplayConfig(configPayload), [configPayload]);
 
@@ -337,6 +488,87 @@ export default function AdminDashboardPage() {
     stock: toNumber(product.stock),
     status: product.status ?? (toNumber(product.stock) > 0 ? 'In Stock' : 'Out of Stock'),
   }));
+
+  const pendingOrdersCount = statusCount(overview?.orderStatus, ['pending']);
+  const completedOrdersCount = statusCount(overview?.orderStatus, ['delivered']);
+  const productCount = inventoryData?.kpis?.totalProducts ?? null;
+  const lowStockItems = (inventoryData?.items ?? []).filter(
+    (item) =>
+      item.status === 'low_stock' ||
+      item.status === 'out_of_stock' ||
+      (item.reorderLevel > 0 && item.stock <= item.reorderLevel)
+  );
+  const lowStockCount =
+    inventoryData?.kpis?.lowStock != null
+      ? toNumber(inventoryData.kpis.lowStock) + toNumber(inventoryData.kpis.outOfStock)
+      : lowStockItems.length;
+
+  const experienceSchemaReady = experienceOverview ? experienceOverview.schemaReady !== false : null;
+  const publishedPages = (experienceOverview?.pages ?? []).filter((p) => p.status === 'published');
+  const activeTheme = (experienceOverview?.themes ?? []).find((t) => t.isActive) ?? null;
+  const activeExperienceCampaigns = (experienceOverview?.campaigns ?? []).filter(
+    (c) => c.status === 'published'
+  );
+  const activePromoCampaigns = (promoCampaignsData?.campaigns ?? []).filter(
+    (c) => c.isActive && c.status === 'active'
+  );
+  const activeCampaignsTotal = activeExperienceCampaigns.length + activePromoCampaigns.length;
+
+  const pendingApprovalQueue = [
+    ...(experienceOverview?.pages ?? [])
+      .filter((p) => p.status === 'preview' || p.status === 'approved' || p.hasUnpublishedDraft)
+      .map((p) => ({
+        id: `page:${p.id}`,
+        title: p.title,
+        kind: `Page (${p.routePath})`,
+        stage: p.hasUnpublishedDraft ? 'Draft pending' : p.status,
+        href: p.routePath === '/' ? '/admin/experience/landing' : '/admin/experience/pages',
+      })),
+    ...(experienceOverview?.themes ?? [])
+      .filter((t) => t.status === 'preview' || t.status === 'approved' || t.hasUnpublishedDraft)
+      .map((t) => ({
+        id: `theme:${t.id}`,
+        title: t.name,
+        kind: 'Theme',
+        stage: t.hasUnpublishedDraft ? 'Draft pending' : t.status,
+        href: '/admin/experience/themes',
+      })),
+    ...(experienceOverview?.campaigns ?? [])
+      .filter((c) => c.status === 'preview' || c.status === 'approved')
+      .map((c) => ({
+        id: `camp:${c.id}`,
+        title: c.title,
+        kind: c.kind.replace(/_/g, ' '),
+        stage: c.status,
+        href: c.kind === 'visual_campaign' ? '/admin/experience/campaigns' : '/admin/experience/ads',
+      })),
+    ...(experienceOverview?.socialPosts ?? [])
+      .filter((s) => s.status === 'in_review' || s.status === 'approved')
+      .map((s) => ({
+        id: `social:${s.id}`,
+        title: s.title,
+        kind: 'Social Post',
+        stage: s.status.replace(/_/g, ' '),
+        href: '/admin/experience/social',
+      })),
+    ...(editorialData?.articles ?? [])
+      .filter((a) => a.status === 'in_review' || a.status === 'approved')
+      .map((a) => ({
+        id: `article:${a.id}`,
+        title: a.title,
+        kind: 'Editorial Guide',
+        stage: a.status.replace(/_/g, ' '),
+        href: '/admin/marketing',
+      })),
+  ];
+
+  const recentTransactions = (ledgerData?.items ?? []).slice(0, 5);
+  const deliveryKpis = deliveryData?.kpis ?? {};
+  const fulfilmentTotal = toNumber(deliveryKpis.total);
+  const fulfilmentPending = toNumber(deliveryKpis.pending);
+  const fulfilmentInTransit = toNumber(deliveryKpis.inTransit);
+  const fulfilmentDelivered = toNumber(deliveryKpis.delivered);
+  const fulfilmentFailed = toNumber(deliveryKpis.failed);
 
   const analyticsBarData =
     activeAnalyticsTab === 'Products'
@@ -514,6 +746,112 @@ export default function AdminDashboardPage() {
                 />
               </div>
             </div>
+          </div>
+
+          {/* Real Database Summary Strip: Orders Breakdown, Stock Alerts, Publishing & Approvals */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-3.5 sm:gap-4">
+            <Link
+              href="/admin/orders"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Pending Orders</span>
+                <Clock className="w-3.5 h-3.5 text-neutral-300" />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {loading ? '—' : formatNumber(pendingOrdersCount)}
+              </p>
+              <p className="text-[10px] text-neutral-500">Awaiting fulfilment</p>
+            </Link>
+
+            <Link
+              href="/admin/orders"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Completed Orders</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#84cc16]" />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {loading ? '—' : formatNumber(completedOrdersCount)}
+              </p>
+              <p className="text-[10px] text-neutral-500">Delivered in {presetLabel.toLowerCase()}</p>
+            </Link>
+
+            <Link
+              href="/admin/products"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Product Count</span>
+                <Package className="w-3.5 h-3.5 text-neutral-300" />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {inventoryLoading ? '—' : productCount != null ? formatNumber(productCount) : '—'}
+              </p>
+              <p className="text-[10px] text-neutral-500">Active SKUs in database</p>
+            </Link>
+
+            <Link
+              href="/admin/inventory"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Low-Stock Products</span>
+                <AlertTriangle
+                  className={`w-3.5 h-3.5 ${lowStockCount > 0 ? 'text-amber-300' : 'text-neutral-400'}`}
+                />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {inventoryLoading ? '—' : formatNumber(lowStockCount)}
+              </p>
+              <p className="text-[10px] text-neutral-500 truncate">
+                {inventoryLoading
+                  ? 'Checking stock...'
+                  : lowStockItems.length > 0
+                    ? lowStockItems
+                        .slice(0, 2)
+                        .map((i) => i.name)
+                        .join(', ')
+                    : 'All blends above threshold'}
+              </p>
+            </Link>
+
+            <Link
+              href="/admin/experience/ads"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Active Campaigns</span>
+                <Megaphone className="w-3.5 h-3.5 text-[#a3e635]" />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {experienceLoading ? '—' : formatNumber(activeCampaignsTotal)}
+              </p>
+              <p className="text-[10px] text-neutral-500">
+                {experienceSchemaReady === false
+                  ? 'Experience schema pending'
+                  : `${activeExperienceCampaigns.length} web · ${activePromoCampaigns.length} promo`}
+              </p>
+            </Link>
+
+            <Link
+              href="/admin/experience/pages"
+              className="rounded-2xl bg-[#0b0b0b] border border-white/8 hover:border-white/25 p-3.5 space-y-1 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <span>Pending Approvals</span>
+                <Globe className="w-3.5 h-3.5 text-sky-300" />
+              </div>
+              <p className="text-xl font-black text-white tabular-nums">
+                {experienceLoading ? '—' : formatNumber(pendingApprovalQueue.length)}
+              </p>
+              <p className="text-[10px] text-neutral-500 truncate">
+                {experienceSchemaReady === false
+                  ? 'CMS tables pending'
+                  : `${publishedPages.length} live page(s)`}
+              </p>
+            </Link>
           </div>
 
           {/* Middle Row: Revenue Overview (Area Chart) + Top Products + Recent Activity */}
@@ -1099,7 +1437,7 @@ export default function AdminDashboardPage() {
                     <span className="text-white font-medium">{settingsMessage}</span>
                   ) : (
                     <>
-                      Business: <strong className="text-white">BRIELLE Juici Press</strong> (orders@briellejuicipress.com)
+                      Business: <strong className="text-white">BRIELLE JUICI PRESS</strong> · Synced via Store Settings
                     </>
                   )}
                 </span>
@@ -1112,6 +1450,202 @@ export default function AdminDashboardPage() {
                 >
                   {savingSettings ? 'Saving...' : 'Save Changes'}
                 </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Operational & Website Publishing Summary Row (Live DB State Only) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Fulfilment Status + Recent Financial Transactions (6 cols) */}
+            <div className="lg:col-span-6 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-white" />
+                  <h3 className="text-sm font-bold text-white">Fulfilment &amp; Recent Transactions</h3>
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                  <Link href="/admin/fulfil" className="text-neutral-300 hover:text-white font-semibold">
+                    Fulfilment
+                  </Link>
+                  <Link href="/admin/ledger" className="text-white hover:underline font-semibold flex items-center gap-1">
+                    <span>Ledger</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {[
+                  { label: 'Pending Dispatch', val: fulfilmentPending },
+                  { label: 'In Transit', val: fulfilmentInTransit },
+                  { label: 'Delivered', val: fulfilmentDelivered },
+                  { label: 'Failed / Issue', val: fulfilmentFailed },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-xl border border-white/8 bg-white/[0.02] p-2.5"
+                  >
+                    <p className="text-[10px] text-neutral-400">{stat.label}</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-white tabular-nums">
+                      {deliveryLoading ? '—' : formatNumber(stat.val)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                Fulfilment volume ({presetLabel.toLowerCase()}):{' '}
+                <strong className="text-white">{deliveryLoading ? '—' : formatNumber(fulfilmentTotal)}</strong>{' '}
+                deliveries · Success rate:{' '}
+                <strong className="text-white">
+                  {deliveryLoading ? '—' : `${Math.round(toNumber(deliveryKpis.successRate))}%`}
+                </strong>
+              </p>
+
+              <div className="border-t border-white/8 pt-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="flex items-center gap-1.5 font-semibold text-neutral-300">
+                    <Receipt className="w-3.5 h-3.5" />
+                    <span>Recent Transactions</span>
+                  </span>
+                  <Link href="/admin/payments" className="text-neutral-400 hover:text-white">
+                    Payments &amp; MoMo →
+                  </Link>
+                </div>
+                {ledgerLoading ? (
+                  <p className="text-[11px] text-neutral-500">Loading recent ledger entries...</p>
+                ) : recentTransactions.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/10 px-3 py-3 text-[11px] text-neutral-400">
+                    No financial transactions recorded in the selected window.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/5">
+                    {recentTransactions.map((tx) => (
+                      <Link
+                        key={tx.id}
+                        href="/admin/ledger"
+                        className="flex items-center justify-between gap-2 py-2 text-xs hover:bg-white/[0.02]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">{tx.description || tx.category}</p>
+                          <p className="text-[10px] text-neutral-400">
+                            {tx.type.toUpperCase()} · {tx.source} · {formatDate(tx.occurredAt)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-mono font-bold text-white tabular-nums">
+                          {formatCurrency(toNumber(tx.amount))}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Website Publishing Status, Active Campaigns & Content Approvals (6 cols) */}
+            <div className="lg:col-span-6 rounded-2xl bg-[#0b0b0b] border border-white/8 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-[#a3e635]" />
+                  <h3 className="text-sm font-bold text-white">Website Publishing &amp; Campaign Status</h3>
+                </div>
+                <Link
+                  href="/admin/experience"
+                  className="text-xs text-[#d9f99d] hover:underline font-semibold flex items-center gap-1"
+                >
+                  <span>Control Hub</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+
+              {experienceSchemaReady === false && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                  Experience Management tables (`0028`–`0036`) are unavailable or not yet migrated on this database. Website publishing studio controls require schema provisioning before publishing live updates.
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="rounded-xl border border-white/8 bg-white/[0.02] p-3 space-y-0.5">
+                  <p className="text-[10px] text-neutral-400">Website Publishing</p>
+                  <p className="font-bold text-white">
+                    {experienceLoading
+                      ? '—'
+                      : experienceSchemaReady === false
+                        ? 'Schema Unavailable'
+                        : `${publishedPages.length} / ${(experienceOverview?.pages ?? []).length} Live`}
+                  </p>
+                  <p className="text-[10px] text-neutral-500 truncate">
+                    Theme: {activeTheme?.name ?? 'Default / None active'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/8 bg-white/[0.02] p-3 space-y-0.5">
+                  <p className="text-[10px] text-neutral-400">Active Campaigns</p>
+                  <p className="font-bold text-white">
+                    {experienceLoading ? '—' : `${activeCampaignsTotal} Active`}
+                  </p>
+                  <p className="text-[10px] text-neutral-500 truncate">
+                    {activePromoCampaigns.map((c) => c.code).join(', ') || 'No active promo codes'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/8 bg-white/[0.02] p-3 space-y-0.5">
+                  <p className="text-[10px] text-neutral-400">Published Guides &amp; Alerts</p>
+                  <p className="font-bold text-white">
+                    {seoReadiness?.publishedArticlesCount != null
+                      ? `${formatNumber(seoReadiness.publishedArticlesCount)} Articles`
+                      : '—'}
+                  </p>
+                  <p className="text-[10px] text-neutral-500">
+                    {experienceOverview?.automation?.unresolvedAlertsCount ?? 0} automation alert(s)
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/8 pt-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-neutral-300">
+                    Pending Content Approvals ({pendingApprovalQueue.length})
+                  </span>
+                  <Link href="/admin/experience/calendar" className="text-neutral-400 hover:text-white">
+                    Publishing Calendar →
+                  </Link>
+                </div>
+                {experienceLoading ? (
+                  <p className="text-[11px] text-neutral-500">Checking approval queue...</p>
+                ) : pendingApprovalQueue.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/10 px-3 py-3 text-[11px] text-neutral-400">
+                    No content, themes, or campaigns are currently awaiting approval.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/5">
+                    {pendingApprovalQueue.slice(0, 4).map((item) => (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="flex items-center justify-between gap-2 py-2 text-xs hover:bg-white/[0.02]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">{item.title}</p>
+                          <p className="text-[10px] text-neutral-400">{item.kind}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase text-neutral-200">
+                          {item.stage}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                {lowStockItems.length > 0 && (
+                  <div className="pt-2 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-amber-200 font-medium">
+                      Low Stock Alert: {lowStockItems.slice(0, 3).map((i) => `${i.name} (${i.stock})`).join(', ')}
+                    </span>
+                    <Link href="/admin/inventory" className="text-white underline font-semibold">
+                      Restock →
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
           </div>

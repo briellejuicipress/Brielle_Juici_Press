@@ -7,22 +7,27 @@ import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
   ShoppingBag,
-  Users,
-  Package,
   Warehouse,
   BarChart3,
-  Megaphone,
   Settings,
-  CreditCard,
   Leaf,
-  Truck,
-  ClipboardList,
   Receipt,
   PanelLeftClose,
   PanelLeftOpen,
   ChevronDown,
   Store,
   X,
+  Sparkles,
+  LayoutTemplate,
+  FileText,
+  Image as ImageIcon,
+  Palette,
+  BadgePercent,
+  Share2,
+  Gem,
+  Layers,
+  CalendarClock,
+  FolderOpen,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { TourTrigger } from '@/components/onboarding/GuidedTour';
@@ -40,43 +45,86 @@ interface AdminNavGroup {
     href: string;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
+    matchPrefixes?: readonly string[];
   }>;
 }
 
 const navGroups: AdminNavGroup[] = [
   {
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      {
+        href: '/admin/dashboard',
+        label: 'Dashboard Overview',
+        icon: LayoutDashboard,
+        matchPrefixes: ['/admin', '/admin/dashboard'],
+      },
+    ],
+  },
+  {
+    id: 'experience',
+    label: 'Experience Management',
+    items: [
+      { href: '/admin/experience/landing', label: 'Landing Page Studio', icon: Sparkles },
+      { href: '/admin/experience/homepage', label: 'Homepage Studio', icon: LayoutTemplate },
+      {
+        href: '/admin/experience/pages',
+        label: 'Page Manager',
+        icon: FileText,
+        matchPrefixes: ['/admin/experience/pages', '/admin/experience'],
+      },
+      { href: '/admin/experience/media', label: 'Motion & Media', icon: ImageIcon },
+      { href: '/admin/experience/ads', label: 'Advertisement Manager', icon: BadgePercent },
+      { href: '/admin/experience/social', label: 'Social Media Manager', icon: Share2 },
+      {
+        href: '/admin/experience/calendar',
+        label: 'Publishing Calendar',
+        icon: CalendarClock,
+        matchPrefixes: ['/admin/experience/calendar', '/admin/experience/campaigns'],
+      },
+    ],
+  },
+  {
+    id: 'brand',
+    label: 'Brand Management',
+    items: [
+      { href: '/admin/experience/brand', label: 'Brand Studio', icon: Gem },
+      { href: '/admin/experience/themes', label: 'Theme Manager', icon: Palette },
+      { href: '/admin/experience/templates', label: 'Template Library', icon: Layers },
+      { href: '/admin/experience/assets', label: 'Asset Library', icon: FolderOpen },
+    ],
+  },
+  {
     id: 'operations',
-    label: 'Core Operations',
+    label: 'Business Operations',
     items: [
-      { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
-      { href: '/admin/fulfil', label: 'Fulfil', icon: ClipboardList },
-      { href: '/admin/delivery', label: 'Delivery', icon: Truck },
+      {
+        href: '/admin/orders',
+        label: 'Orders & Products',
+        icon: ShoppingBag,
+        matchPrefixes: ['/admin/orders', '/admin/products', '/admin/customers'],
+      },
+      {
+        href: '/admin/inventory',
+        label: 'Inventory & Fulfilment',
+        icon: Warehouse,
+        matchPrefixes: ['/admin/inventory', '/admin/fulfil', '/admin/delivery'],
+      },
+      {
+        href: '/admin/ledger',
+        label: 'Financial Ledger',
+        icon: Receipt,
+        matchPrefixes: ['/admin/ledger', '/admin/payments'],
+      },
+      {
+        href: '/admin/analytics',
+        label: 'Analytics',
+        icon: BarChart3,
+        matchPrefixes: ['/admin/analytics', '/admin/marketing'],
+      },
+      { href: '/admin/settings', label: 'Settings & Security', icon: Settings },
     ],
-  },
-  {
-    id: 'catalog',
-    label: 'Catalog & CRM',
-    items: [
-      { href: '/admin/customers', label: 'Customers', icon: Users },
-      { href: '/admin/products', label: 'Products', icon: Package },
-      { href: '/admin/inventory', label: 'Inventory', icon: Warehouse },
-    ],
-  },
-  {
-    id: 'finance',
-    label: 'Finance & Growth',
-    items: [
-      { href: '/admin/ledger', label: 'Ledger', icon: Receipt },
-      { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-      { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
-      { href: '/admin/payments', label: 'Payments', icon: CreditCard },
-    ],
-  },
-  {
-    id: 'system',
-    label: 'System',
-    items: [{ href: '/admin/settings', label: 'Settings', icon: Settings }],
   },
 ];
 
@@ -118,8 +166,16 @@ export function AdminSidebar({
   const isCompact = collapsed && !mobile;
 
   const isItemActive = React.useCallback(
-    (href: string) =>
-      pathname === href || (href !== '/admin/dashboard' && pathname.startsWith(href)),
+    (item: AdminNavGroup['items'][number]) => {
+      if (item.matchPrefixes) {
+        return item.matchPrefixes.some((prefix) =>
+          prefix === '/admin' || prefix === '/admin/experience'
+            ? pathname === prefix
+            : pathname === prefix || pathname.startsWith(`${prefix}/`)
+        );
+      }
+      return pathname === item.href || pathname.startsWith(`${item.href}/`);
+    },
     [pathname]
   );
 
@@ -133,7 +189,7 @@ export function AdminSidebar({
   return (
     <div
       className={cn(
-        'flex h-full shrink-0 flex-col bg-[#050508] transition-all duration-300 ease-in-out',
+        'flex h-full shrink-0 flex-col bg-[var(--bjp-bg-secondary,#050508)] text-[var(--bjp-text-primary,#ffffff)] transition-all duration-300 ease-in-out',
         mobile
           ? 'w-full'
           : cn(
@@ -213,7 +269,7 @@ export function AdminSidebar({
           aria-label="Admin navigation"
         >
           {navGroups.map((group) => {
-            const groupHasActive = group.items.some((item) => isItemActive(item.href));
+            const groupHasActive = group.items.some((item) => isItemActive(item));
             const isGroupExpanded = !collapsedGroups[group.id] || groupHasActive;
 
             return (
@@ -239,7 +295,7 @@ export function AdminSidebar({
                   </button>
                 )}
 
-                {isCompact && group.id !== 'operations' && (
+                {isCompact && group.id !== 'overview' && (
                   <div className="mx-2 my-1 h-px bg-white/8" aria-hidden="true" />
                 )}
 
@@ -251,7 +307,7 @@ export function AdminSidebar({
                 >
                   {group.items.map((item) => {
                     const Icon = item.icon;
-                    const isActive = isItemActive(item.href);
+                    const isActive = isItemActive(item);
                     const badge =
                       item.href === '/admin/orders' && pendingCount && pendingCount > 0
                         ? pendingCount
@@ -278,7 +334,10 @@ export function AdminSidebar({
                         title={mobile ? undefined : item.label}
                       >
                         {isActive && (
-                          <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-black/60" />
+                          <span
+                            className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full"
+                            style={{ backgroundColor: 'var(--bjp-brand-primary, #84cc16)' }}
+                          />
                         )}
                         <Icon
                           className={cn(

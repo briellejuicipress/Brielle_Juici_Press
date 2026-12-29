@@ -112,6 +112,8 @@ export const PUBLIC_CRAWL_ALLOW_PATHS = [
   '/reviews',
   '/contact',
   '/order',
+  '/privacy-policy',
+  '/terms-of-service',
   '/llms.txt',
 ];
 
@@ -296,6 +298,8 @@ export const PUBLIC_SITEMAP_ROUTES = [
   { path: '/reviews', changeFrequency: 'daily' as const, priority: 0.7 },
   { path: '/contact', changeFrequency: 'monthly' as const, priority: 0.7 },
   { path: '/order', changeFrequency: 'weekly' as const, priority: 0.8 },
+  { path: '/privacy-policy', changeFrequency: 'monthly' as const, priority: 0.4 },
+  { path: '/terms-of-service', changeFrequency: 'monthly' as const, priority: 0.4 },
 ] as const;
 
 export interface BuildPageMetadataOptions {

@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { useMotionEngine } from './MotionEngineContext';
 
 interface SplitTextProps {
   text: string;
@@ -13,8 +13,8 @@ interface SplitTextProps {
 }
 
 /**
- * ReactBits-inspired word-stagger headline reveal that respects prefers-reduced-motion
- * and exposes clean accessible text via aria-label.
+ * ReactBits-inspired word-stagger headline reveal with invariant SSR/client DOM markup
+ * (zero hydration mismatch), non-blocking LCP opacity, and Motion Engine gating.
  */
 export function SplitText({
   text,
@@ -23,12 +23,10 @@ export function SplitText({
   stagger = 0.03,
   as: Tag = 'span',
 }: SplitTextProps) {
-  const prefersReduced = useReducedMotion();
+  const { canAnimateHero, speedScale, intensity } = useMotionEngine();
   const words = React.useMemo(() => text.trim().split(/\s+/), [text]);
-
-  if (prefersReduced) {
-    return <Tag className={className}>{text}</Tag>;
-  }
+  const shouldAnimate = canAnimateHero && intensity !== 'off';
+  const mult = 1 / (speedScale || 1);
 
   return (
     <Tag className={cn('inline', className)}>
@@ -39,18 +37,22 @@ export function SplitText({
             aria-hidden="true"
             className="inline-block overflow-hidden align-bottom"
           >
-            <motion.span
-              className="inline-block"
-              initial={{ y: '105%' }}
-              animate={{ y: '0%' }}
-              transition={{
-                duration: 0.32,
-                delay: delay + idx * stagger,
-                ease: [0.16, 1, 0.3, 1],
-              }}
+            <span
+              className={
+                shouldAnimate
+                  ? 'animate-split-word inline-block motion-reduce:animate-none motion-reduce:transform-none'
+                  : 'inline-block'
+              }
+              style={
+                shouldAnimate
+                  ? {
+                      animationDelay: `${Math.round((delay + idx * stagger) * mult * 1000)}ms`,
+                    }
+                  : undefined
+              }
             >
               {word}
-            </motion.span>
+            </span>
           </span>
           {idx < words.length - 1 ? ' ' : ''}
         </React.Fragment>

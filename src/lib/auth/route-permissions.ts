@@ -11,6 +11,7 @@ const ROUTE_PERMISSION_MAP: ReadonlyArray<{ prefix: string; permission: Permissi
   { prefix: '/admin/ledger', permission: 'ledger.read' },
   { prefix: '/admin/analytics', permission: 'analytics.read' },
   { prefix: '/admin/marketing', permission: 'marketing.read' },
+  { prefix: '/admin/experience', permission: 'experience.read' },
   { prefix: '/admin/payments', permission: 'payments.read' },
   { prefix: '/admin/settings', permission: 'settings.manage' },
 ];

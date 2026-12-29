@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import ContactView from './view';
+import { CmsManagedOverlayBand } from '@/components/experience/CmsPageRenderer';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getCommerceConfig } from '@/lib/commerce/config';
+import { getStorefrontExperience } from '@/lib/experience/server';
 import { getCachedActiveProducts } from '@/lib/seo/catalog-data';
 import { buildContactJsonLd } from '@/lib/seo/json-ld';
 import { buildBrielleFaqs, buildPageMetadata } from '@/lib/seo/site-config';
@@ -23,9 +25,10 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function ContactPage() {
-  const [products, commerceConfig] = await Promise.all([
+  const [products, commerceConfig, experience] = await Promise.all([
     getCachedActiveProducts(),
     getCommerceConfig(),
+    getStorefrontExperience('/contact'),
   ]);
 
   const faqs = buildBrielleFaqs({
@@ -38,6 +41,7 @@ export default async function ContactPage() {
     <>
       <JsonLd data={buildContactJsonLd(faqs)} />
       <ContactView faqs={faqs} />
+      <CmsManagedOverlayBand experience={experience} products={products} />
     </>
   );
 }

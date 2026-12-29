@@ -12,7 +12,18 @@ import { Separator } from '@/components/ui/separator';
 import { Reveal } from '@/components/motion/Reveal';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { GsapGalleryStage } from '@/components/motion/GsapStagger';
-import { Star, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight } from 'lucide-react';
+import { Bottle3DStageLoader } from '@/components/motion/Bottle3DStageLoader';
+import { FloatingBotanicals } from '@/components/motion/FloatingBotanicals';
+import { ImageReveal } from '@/components/motion/ImageReveal';
+import { useMotionEngine } from '@/components/motion/MotionEngineContext';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Star, Shield, Droplet, Leaf, ChevronLeft, ZoomIn, ZoomOut, ArrowRight, Box } from 'lucide-react';
 import type { CatalogProduct, CatalogProductVariantRecord } from '@/lib/commerce/types';
 import type { EditorialArticleRecord } from '@/lib/seo/content-strategy';
 import { formatCurrency } from '@/lib/utils';
@@ -85,6 +96,8 @@ export default function ProductDetailView({
     initialAverageRating ?? null
   );
   const [zoomed, setZoomed] = React.useState(false);
+  const [bottle3dOpen, setBottle3dOpen] = React.useState(false);
+  const { canPlayBottle3D } = useMotionEngine();
   const isLoading = pending || loadedSlug !== slug;
   const hasInitialProductRef = React.useRef(hasInitialProduct);
   const trackedProductIdRef = React.useRef<string>('');
@@ -362,18 +375,21 @@ export default function ProductDetailView({
               transitionKey="studio"
               className="group relative aspect-square overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b]"
             >
+              <FloatingBotanicals variant="showcase" />
               {hasPrimaryImage && primaryImage ? (
-                <Image
-                  src={primaryImage.url}
-                  alt={`${product.name}${product.shortDescription ? ` (${product.shortDescription})` : ''} — 100% cold-pressed ${product.categoryId.toLowerCase() === 'packages' ? 'festive juice package' : 'fruit juice'} by BRIELLE JUICI PRESS`}
-                  fill
-                  className={`object-cover transition-transform duration-700 ease-out ${
-                    zoomed ? 'scale-125 cursor-zoom-out' : 'group-hover:scale-105 cursor-zoom-in'
-                  }`}
-                  onClick={() => setZoomed((z) => !z)}
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                />
+                <ImageReveal variant="soft-zoom" className="h-full w-full">
+                  <Image
+                    src={primaryImage.url}
+                    alt={`${product.name}${product.shortDescription ? ` (${product.shortDescription})` : ''} — 100% cold-pressed ${product.categoryId.toLowerCase() === 'packages' ? 'festive juice package' : 'fruit juice'} by BRIELLE JUICI PRESS`}
+                    fill
+                    className={`object-cover transition-transform duration-700 ease-out ${
+                      zoomed ? 'scale-125 cursor-zoom-out' : 'group-hover:scale-105 cursor-zoom-in'
+                    }`}
+                    onClick={() => setZoomed((z) => !z)}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                  />
+                </ImageReveal>
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white/[0.03] text-neutral-600">
                   <Leaf className="h-12 w-12" />
@@ -383,17 +399,30 @@ export default function ProductDetailView({
                 </div>
               )}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-              {hasPrimaryImage && (
-                <button
-                  type="button"
-                  onClick={() => setZoomed((z) => !z)}
-                  aria-label={zoomed ? 'Reset product image zoom' : 'Zoom product image'}
-                  className="cta-base cta-touch absolute bottom-4 right-4 z-10 rounded-full border border-white/20 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md hover:border-white/40 hover:bg-black"
-                >
-                  {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
-                  <span>{zoomed ? 'Reset' : 'Zoom'}</span>
-                </button>
-              )}
+              <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
+                {canPlayBottle3D && (
+                  <button
+                    type="button"
+                    onClick={() => setBottle3dOpen(true)}
+                    aria-label="Inspect product bottle in 3D"
+                    className="cta-base cta-touch rounded-full border border-[#84cc16]/35 bg-[#08130a]/85 px-3 py-1.5 text-[11px] font-semibold text-[#d9f99d] backdrop-blur-md hover:border-[#84cc16]/70"
+                  >
+                    <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>3D View</span>
+                  </button>
+                )}
+                {hasPrimaryImage && (
+                  <button
+                    type="button"
+                    onClick={() => setZoomed((z) => !z)}
+                    aria-label={zoomed ? 'Reset product image zoom' : 'Zoom product image'}
+                    className="cta-base cta-touch rounded-full border border-white/20 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md hover:border-white/40 hover:bg-black"
+                  >
+                    {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+                    <span>{zoomed ? 'Reset' : 'Zoom'}</span>
+                  </button>
+                )}
+              </div>
 
               {product.isFeatured && (
                 <Badge
@@ -750,6 +779,26 @@ export default function ProductDetailView({
           </section>
         )}
       </main>
+
+      <Dialog open={bottle3dOpen} onOpenChange={setBottle3dOpen}>
+        <DialogContent className="border-white/15 bg-[#0a0d0b] text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-lg font-bold text-white">
+              3D Bottle Presentation
+            </DialogTitle>
+            <DialogDescription className="text-xs text-neutral-400">
+              Drag to inspect the {product.name} chilled bottle silhouette in 360°.
+            </DialogDescription>
+          </DialogHeader>
+          {bottle3dOpen && (
+            <Bottle3DStageLoader
+              productName={product.name}
+              subtitle={product.shortDescription}
+              category={product.categoryId}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

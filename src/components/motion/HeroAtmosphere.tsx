@@ -29,13 +29,21 @@ function createSoftParticleTexture(): THREE.CanvasTexture | null {
  * Completely halts its animation loop when scrolled out of view or hidden, degrades
  * gracefully on low-power devices, and disposes all GPU resources on unmount.
  */
-export default function HeroAtmosphere() {
+interface HeroAtmosphereProps {
+  accentColor?: string;
+  intensity?: 'off' | 'subtle' | 'balanced' | 'expressive';
+}
+
+export default function HeroAtmosphere({
+  accentColor = '#a3e635',
+  intensity = 'balanced',
+}: HeroAtmosphereProps = {}) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof window === 'undefined') return;
-    if (!shouldEnable3D()) return;
+    if (intensity === 'off' || !shouldEnable3D()) return;
 
     let frameId = 0;
     let inView = true;
@@ -71,7 +79,9 @@ export default function HeroAtmosphere() {
     camera.position.set(0, 0, 9.5);
 
     const isMobile = window.innerWidth < 768;
-    const count = isMobile ? 28 : 54;
+    const densityMultiplier =
+      intensity === 'expressive' ? 1.35 : intensity === 'subtle' ? 0.65 : 1;
+    const count = Math.round((isMobile ? 28 : 54) * densityMultiplier);
     const frameIntervalMs = isMobile ? 33 : 22;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
@@ -79,8 +89,8 @@ export default function HeroAtmosphere() {
 
     const palette = [
       new THREE.Color('#ffffff'),
-      new THREE.Color('#e5e5e5'),
-      new THREE.Color('#a3e635'),
+      new THREE.Color(accentColor),
+      new THREE.Color('#eab308'),
     ];
 
     for (let i = 0; i < count; i += 1) {
@@ -117,12 +127,23 @@ export default function HeroAtmosphere() {
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.09,
+      opacity: intensity === 'expressive' ? 0.14 : 0.09,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI * 0.36;
     ring.rotation.y = -Math.PI * 0.12;
     scene.add(ring);
+
+    const citrusRingGeo = new THREE.TorusGeometry(3.35, 0.009, 8, 64);
+    const citrusRingMat = new THREE.MeshBasicMaterial({
+      color: accentColor,
+      transparent: true,
+      opacity: intensity === 'subtle' ? 0.08 : 0.15,
+    });
+    const citrusRing = new THREE.Mesh(citrusRingGeo, citrusRingMat);
+    citrusRing.rotation.x = -Math.PI * 0.28;
+    citrusRing.rotation.y = Math.PI * 0.18;
+    scene.add(citrusRing);
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     const onPointerMove = (event: PointerEvent) => {
@@ -172,6 +193,8 @@ export default function HeroAtmosphere() {
       points.rotation.x = pointer.y * 0.25;
       ring.rotation.z += 0.0022;
       ring.rotation.y = -Math.PI * 0.12 + pointer.x * 0.4;
+      citrusRing.rotation.z -= 0.0016;
+      citrusRing.rotation.x = -Math.PI * 0.28 + pointer.y * 0.25;
 
       renderer.render(scene, camera);
     };
@@ -222,12 +245,14 @@ export default function HeroAtmosphere() {
       particleTex?.dispose();
       ringGeo.dispose();
       ringMat.dispose();
+      citrusRingGeo.dispose();
+      citrusRingMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [accentColor, intensity]);
 
   return (
     <div

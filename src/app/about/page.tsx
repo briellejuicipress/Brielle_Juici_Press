@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
 import AboutView from './view';
+import { CmsManagedOverlayBand } from '@/components/experience/CmsPageRenderer';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { getStorefrontExperience } from '@/lib/experience/server';
+import { getCachedActiveProducts } from '@/lib/seo/catalog-data';
 import { buildAboutJsonLd } from '@/lib/seo/json-ld';
 import { buildPageMetadata } from '@/lib/seo/site-config';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'About Us & Cold-Press Craft',
@@ -17,11 +22,16 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const [experience, products] = await Promise.all([
+    getStorefrontExperience('/about'),
+    getCachedActiveProducts(),
+  ]);
   return (
     <>
       <JsonLd data={buildAboutJsonLd()} />
       <AboutView />
+      <CmsManagedOverlayBand experience={experience} products={products} />
     </>
   );
 }

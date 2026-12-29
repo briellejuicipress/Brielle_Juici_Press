@@ -53,6 +53,8 @@ test('homepage hero, menu gallery transitions, and storytelling pages run smooth
   await expect(page.locator('header[data-hydrated="true"]')).toBeVisible();
 
   await expect(page.getByRole('heading', { name: /100% Cold-Pressed Fresh Juices/i })).toBeVisible();
+  await expect(page.locator('[data-hero-bottle]')).toBeVisible();
+  await expect(page.locator('[data-floating-botanicals="hero"]')).toBeAttached();
   await expect(page.getByRole('link', { name: 'Order Now' }).first()).toBeVisible();
 
   await page.goto('/about', { waitUntil: 'domcontentloaded' });
@@ -70,9 +72,18 @@ test('product detail removes Craft & Blend 3D canvas while checkout and admin ro
   await page.goto('/catalog/pineapple-ginger-boost', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Pineapple Ginger Boost' })).toBeVisible();
 
-  // Product detail should have zero 3D canvases and no Craft & Blend tab
+  // Product detail should have zero 3D canvases initially and no Craft & Blend tab
   await expect(page.locator('canvas')).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /craft & blend/i })).toHaveCount(0);
+
+  // Selective opt-in 3D showcase triggers cleanly on request without blocking tabs
+  const view3dBtn = page.getByRole('button', { name: /Inspect product bottle in 3D/i });
+  if (await view3dBtn.isVisible()) {
+    await view3dBtn.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /3D Bottle Presentation/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
 
   // Checkout and admin routes remain free of 3D canvases
   await page.goto('/checkout', { waitUntil: 'domcontentloaded' });
@@ -91,4 +102,5 @@ test('reduced-motion mode disables WebGL canvases while preserving hero, gallery
   await expect(page.getByRole('heading', { name: /100% Cold-Pressed Fresh Juices/i })).toBeVisible();
   await page.waitForTimeout(400);
   await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('[data-floating-botanicals]')).toHaveCount(0);
 });

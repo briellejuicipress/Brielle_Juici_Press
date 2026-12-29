@@ -3,7 +3,11 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { rateLimit } from '@/lib/security/rate-limit';
-import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import {
+  resolveOAuthCallbackErrorKey,
+  resolveTrustedRequestOrigin,
+  safeCustomerRedirectPath,
+} from '@/lib/auth/oauth-providers';
 
 const OTP_TYPES: readonly EmailOtpType[] = [
   'signup',
@@ -24,8 +28,9 @@ export async function GET(request: NextRequest) {
   const limited = await rateLimit(request, 'auth:confirm', 20, 60_000);
   if (limited) return limited;
 
-  const { searchParams, origin } = new URL(request.url);
-  const next = safeRedirectPath(searchParams.get('next'));
+  const { searchParams } = new URL(request.url);
+  const origin = resolveTrustedRequestOrigin(request.url, request.headers);
+  const next = safeCustomerRedirectPath(searchParams.get('next'), '/account');
   const parsed = confirmSchema.safeParse({
     token_hash: searchParams.get('token_hash') ?? undefined,
     type: searchParams.get('type') ?? undefined,
@@ -39,9 +44,37 @@ export async function GET(request: NextRequest) {
         type: parsed.data.type,
         token_hash: parsed.data.token_hash,
       });
-      if (!error) return NextResponse.redirect(`${origin}${next}`);
+
+      if (error) {
+        const errKey = resolveOAuthCallbackErrorKey({
+          error: error.message,
+          errorCode: (error as { code?: string }).code ?? null,
+        });
+        return NextResponse.redirect(`${origin}/login?error=${errKey}`);
+      }
+
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('account_status')
+          .eq('id', userData.user.id)
+          .maybeSingle();
+
+        if (profile && profile.account_status !== 'active') {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          return NextResponse.redirect(`${origin}/login?error=account_suspended`);
+        }
+      }
+
+      const targetUrl = new URL(next, origin);
+      if (targetUrl.origin !== origin) {
+        return NextResponse.redirect(`${origin}/account`);
+      }
+
+      return NextResponse.redirect(targetUrl.toString());
     }
   }
 
-  return NextResponse.redirect(`${origin}/account?error=auth_callback`);
+  return NextResponse.redirect(`${origin}/login?error=auth_callback`);
 }

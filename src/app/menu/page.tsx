@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
 import MenuView from './view';
+import { CmsManagedOverlayBand } from '@/components/experience/CmsPageRenderer';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { getStorefrontExperience } from '@/lib/experience/server';
 import { getCachedActiveProducts } from '@/lib/seo/catalog-data';
 import { buildMenuJsonLd } from '@/lib/seo/json-ld';
 import { buildPageMetadata } from '@/lib/seo/site-config';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Menu & Christmas Festive Packages',
@@ -21,11 +25,15 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function MenuPage() {
-  const products = await getCachedActiveProducts();
+  const [products, experience] = await Promise.all([
+    getCachedActiveProducts(),
+    getStorefrontExperience('/menu'),
+  ]);
   return (
     <>
       <JsonLd data={buildMenuJsonLd(products)} />
       <MenuView initialProducts={products} />
+      <CmsManagedOverlayBand experience={experience} products={products} />
     </>
   );
 }

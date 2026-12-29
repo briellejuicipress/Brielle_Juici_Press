@@ -212,6 +212,16 @@ export function AdminHeader({
                 View all orders
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/admin/inventory" className="text-xs text-neutral-300 cursor-pointer">
+                Low-stock alerts &amp; batches
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/admin/experience" className="text-xs text-neutral-300 cursor-pointer">
+                Content &amp; publishing queue
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

@@ -26,9 +26,12 @@ import { Reveal } from '@/components/motion/Reveal';
 import { CancelOrderButton } from '@/components/customer/CancelOrderButton';
 import { OrderStatusSummary } from '@/components/customer/OrderStatusSummary';
 import { CustomerAuthForm } from '@/components/auth/CustomerAuthForm';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
+import { ConnectedAccountsCard } from '@/components/auth/ConnectedAccountsCard';
 import { MfaEnrollmentCard } from '@/components/auth/MfaEnrollmentCard';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { useAuth } from '@/lib/auth/auth-context';
+import { mapAuthErrorParam } from '@/lib/auth/oauth-providers';
 import { evaluatePasswordStrength } from '@/lib/auth/password-policy';
 import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -129,14 +132,21 @@ export default function AccountPage() {
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const message =
-      params.get('error') === 'forbidden'
-        ? 'Your account does not have permission to access the admin area.'
-        : params.get('error') === 'auth_callback'
-          ? 'We could not complete that authentication link. Please try again.'
-          : null;
-    if (!message) return;
-    const timer = window.setTimeout(() => setAuthError(message), 0);
+    const message = mapAuthErrorParam(params.get('error'));
+    const authNoticeParam = params.get('auth_notice');
+    const noticeMessage =
+      authNoticeParam === 'linked'
+        ? 'Social sign-in method connected to your existing BRIELLE account.'
+        : authNoticeParam === 'welcome_back'
+          ? 'Welcome back! Signed in to your existing BRIELLE account.'
+          : authNoticeParam === 'welcome'
+            ? 'Welcome to BRIELLE JUICI PRESS! Your customer account is ready.'
+            : null;
+    if (!message && !noticeMessage) return;
+    const timer = window.setTimeout(() => {
+      if (message) setAuthError(message);
+      if (noticeMessage) setAuthNotice(noticeMessage);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -509,7 +519,13 @@ export default function AccountPage() {
           </div>
 
           <Reveal variant="up">
-            <div data-tour="account-auth-card">
+            <div data-tour="account-auth-card" className="space-y-4">
+              <div className="rounded-2xl border border-white/10 bg-[#08110b]/90 p-5 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">
+                  Quick Social Sign In
+                </p>
+                <SocialAuthButtons redirectTo="/account" compact />
+              </div>
               <CustomerAuthForm defaultRedirect="/account" initialError={authError} />
             </div>
           </Reveal>
@@ -528,6 +544,16 @@ export default function AccountPage() {
           <p className="text-neutral-400 mt-1">Manage your profile and preferences</p>
         </div>
       </div>
+
+      {authNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-[#84cc16]/30 bg-[#0b1f10]/85 px-4 py-3 text-xs text-white"
+        >
+          {authNotice}
+        </div>
+      )}
 
       <Reveal variant="up">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
@@ -813,6 +839,7 @@ export default function AccountPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {isConfigured && <ConnectedAccountsCard />}
               <Button variant="outline" className="w-full justify-start gap-3" onClick={() => setPasswordDialogOpen(true)}>
                 <Lock className="h-4 w-4" />
                 Change Password

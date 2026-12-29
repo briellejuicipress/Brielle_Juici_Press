@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useMotionEngine } from './MotionEngineContext';
 
 let scrollTriggerRegistered = false;
 
@@ -33,13 +34,14 @@ function hasNestedScrollContainer(node: Element): boolean {
 
 export function SmoothScroll() {
   const pathname = usePathname();
+  const { canUseSmoothDesktopScroll } = useMotionEngine();
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'auto';
     }
-    if (pathname.startsWith('/admin')) return;
+    if (pathname.startsWith('/admin') || !canUseSmoothDesktopScroll) return;
 
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const desktopQuery = window.matchMedia(
@@ -210,7 +212,7 @@ export function SmoothScroll() {
       desktopQuery.removeEventListener('change', handleMediaChange);
       cleanupLenis?.();
     };
-  }, [pathname]);
+  }, [canUseSmoothDesktopScroll, pathname]);
 
   return null;
 }

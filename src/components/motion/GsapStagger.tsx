@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { prefersReducedMotion } from '@/lib/motion/capabilities';
 import { cn } from '@/lib/utils';
+import { useMotionEngine } from './MotionEngineContext';
 
 let pluginRegistered = false;
 
@@ -26,7 +27,7 @@ interface GsapStaggerProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /**
  * Scroll-triggered stagger container powered by GSAP with automatic React context cleanup,
- *ScrollTrigger refresh calibration, and zero movement under prefers-reduced-motion.
+ * ScrollTrigger refresh calibration, and Motion Engine + reduced-motion gating.
  */
 export function GsapStagger({
   children,
@@ -38,14 +39,17 @@ export function GsapStagger({
   className,
   ...props
 }: GsapStaggerProps) {
+  const { canScrollReveal, speedScale, intensity } = useMotionEngine();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const shouldAnimate = canScrollReveal && intensity !== 'off';
 
   React.useLayoutEffect(() => {
     const root = containerRef.current;
     if (!root || typeof window === 'undefined') return;
-    if (prefersReducedMotion()) return;
+    if (!shouldAnimate || prefersReducedMotion()) return;
 
     ensureGsapPlugin();
+    const mult = 1 / (speedScale || 1);
 
     const ctx = gsap.context(() => {
       const items = gsap.utils.toArray<HTMLElement>(itemSelector, root);
@@ -57,8 +61,8 @@ export function GsapStagger({
         {
           opacity: 1,
           y: 0,
-          duration,
-          stagger,
+          duration: duration * mult,
+          stagger: stagger * mult,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
           scrollTrigger: {
@@ -78,7 +82,7 @@ export function GsapStagger({
       cancelAnimationFrame(raf);
       ctx.revert();
     };
-  }, [duration, itemSelector, once, stagger, yOffset]);
+  }, [duration, itemSelector, once, shouldAnimate, speedScale, stagger, yOffset]);
 
   return (
     <div ref={containerRef} className={cn(className)} {...props}>

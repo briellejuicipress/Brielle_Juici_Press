@@ -12,6 +12,7 @@ import {
   useCtaFeedback,
   useReducedMotion,
 } from '@/lib/motion/cta';
+import { useMotionEngine } from './MotionEngineContext';
 
 export interface CtaButtonProps extends ButtonProps {
   magnetic?: boolean;
@@ -31,6 +32,7 @@ export function CtaButton({
   ...props
 }: CtaButtonProps) {
   const reduced = useReducedMotion();
+  const { canUseCtaMicro } = useMotionEngine();
   const isBusy = Boolean(loading || state === 'loading');
   const buttonNode = (
     <Button
@@ -42,7 +44,7 @@ export function CtaButton({
     />
   );
 
-  if (!magnetic || reduced || disabled || isBusy) {
+  if (!magnetic || reduced || !canUseCtaMicro || disabled || isBusy) {
     return buttonNode;
   }
 

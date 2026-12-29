@@ -685,10 +685,10 @@ export default function MenuView({ initialProducts }: { initialProducts?: Catalo
               Added <span className="text-white">{addedToast}</span> to cart!
             </p>
             <Link
-              href="/checkout"
+              href="/order"
               className="cta-base inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:border-white/40 hover:text-white"
             >
-              Checkout
+              Order
             </Link>
           </div>
           <span

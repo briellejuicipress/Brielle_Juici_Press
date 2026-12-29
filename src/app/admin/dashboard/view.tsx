@@ -348,14 +348,7 @@ export default function AdminDashboardPage() {
     thresholdDraft ?? (displayConfig.freeDeliveryThreshold !== undefined ? String(displayConfig.freeDeliveryThreshold) : '');
 
   React.useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/payments/channels', { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: ChannelsStatus) => {
-        if (!controller.signal.aborted) setChannels(data);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+    setChannels(null);
   }, []);
 
   React.useEffect(() => {

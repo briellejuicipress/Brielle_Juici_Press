@@ -116,12 +116,7 @@ export default function AdminSettingsPage() {
           }
         })
         .catch(() => undefined),
-      fetch('/api/payments/channels', { signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : Promise.reject()))
-        .then((data: ChannelsStatus) => {
-          if (!controller.signal.aborted) setChannels(data);
-        })
-        .catch(() => undefined),
+      Promise.resolve(),
     ]);
     return () => controller.abort();
   }, []);

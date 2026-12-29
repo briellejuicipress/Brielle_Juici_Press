@@ -245,13 +245,13 @@ export function CartSheet({ open, onOpenChange }: CartSheetProps) {
             </div>
 
             <NavigationCtaLink
-              href="/checkout"
+              href="/order"
               variant="checkout"
               data-tour="cart-checkout-cta"
               onClick={() => onOpenChange(false)}
               className="w-full rounded-xl py-3 text-xs font-bold"
             >
-              Proceed to Checkout
+              Order via Contact / Wholesale
             </NavigationCtaLink>
           </div>
         )}

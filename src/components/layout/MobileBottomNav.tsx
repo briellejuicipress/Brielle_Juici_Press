@@ -5,14 +5,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useCartStore, useUIStore } from '@/hooks/store';
-import { Home, Menu, ShoppingBag, User, ShoppingCart } from 'lucide-react';
+import { Home, Menu, Package, Phone } from 'lucide-react';
 
 const navItems = [
   { href: '/', label: 'Home', icon: Home },
-  { href: '/catalog', label: 'Menu', icon: Menu, match: (pathname: string) => pathname.startsWith('/catalog') },
-  { href: '/orders', label: 'Orders', icon: ShoppingBag, match: (pathname: string) => pathname.startsWith('/orders') },
-  { href: '/checkout', label: 'Cart', icon: ShoppingCart, match: (pathname: string) => pathname.startsWith('/checkout') },
-  { href: '/account', label: 'Account', icon: User, match: (pathname: string) => pathname.startsWith('/account') },
+  { href: '/menu', label: 'Menu', icon: Menu, match: (pathname: string) => pathname.startsWith('/menu') || pathname.startsWith('/catalog') },
+  { href: '/order', label: 'Order', icon: Package, match: (pathname: string) => pathname.startsWith('/order') },
+  { href: '/contact', label: 'Contact', icon: Phone, match: (pathname: string) => pathname.startsWith('/contact') },
 ];
 
 export function MobileBottomNav() {
@@ -29,7 +28,7 @@ export function MobileBottomNav() {
       className="fixed bottom-0 inset-x-0 z-40 bg-[#0b0b0b] border-t border-white/8 lg:hidden pb-[env(safe-area-inset-bottom)]"
       aria-label="Mobile navigation"
     >
-      <div className="grid grid-cols-5 h-16">
+      <div className="grid grid-cols-4 h-16">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = item.match ? item.match(pathname) : pathname === item.href;

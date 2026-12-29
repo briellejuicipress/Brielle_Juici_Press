@@ -189,7 +189,7 @@ test('sitemap, proxy, next.config, and semantic HTML invariants hold cleanly', (
   assert.match(orderView, /<main className=/);
 
   const loginPage = readWorkspace('src/app/login/page.tsx');
-  assert.match(loginPage, /<main className=/);
+  assert.match(loginPage, /redirect\('\/menu'\)/);
 });
 
 test('dynamic product metadata handles out-of-stock, unpublished, updated prices, and invalid slugs safely', () => {

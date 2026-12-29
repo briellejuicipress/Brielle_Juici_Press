@@ -4,21 +4,11 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Navbar } from '@/components/marketing/Navbar';
-import { BrielleLogo } from '@/components/brand/BrielleLogo';
-import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
-import { EmailAuthDialog } from '@/components/auth/EmailAuthDialog';
-import { useAuth } from '@/lib/auth/auth-context';
 import {
   ArrowRight,
   Leaf,
-  Droplets,
-  Ban,
-  ShieldCheck,
   Heart,
   Sparkles,
-  Star,
-  Mail,
-  UserCheck,
   Box,
 } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/commerce/types';
@@ -33,15 +23,11 @@ import {
 import { Reveal } from '@/components/motion/Reveal';
 import { CountUp } from '@/components/motion/CountUp';
 import { Marquee } from '@/components/motion/Marquee';
-import { SplitText } from '@/components/motion/SplitText';
 import { BlurText } from '@/components/motion/BlurText';
 import { ShinyText } from '@/components/motion/ShinyText';
 import { SpotlightCard } from '@/components/motion/SpotlightCard';
-import { GsapHeroSequence } from '@/components/motion/GsapHero';
 import { GsapStagger } from '@/components/motion/GsapStagger';
-import { HeroAtmosphereLoader } from '@/components/motion/HeroAtmosphereLoader';
 import { Bottle3DStageLoader } from '@/components/motion/Bottle3DStageLoader';
-import { DepthParallax } from '@/components/motion/DepthParallax';
 import { FloatingBotanicals } from '@/components/motion/FloatingBotanicals';
 import { ImageReveal } from '@/components/motion/ImageReveal';
 import { MotionSection } from '@/components/motion/MotionSection';
@@ -52,10 +38,7 @@ import { AddToCartButton, NavigationCtaLink } from '@/components/motion/CtaButto
 import { OPEN_CONSENT_BANNER_EVENT } from '@/components/analytics/GoogleAnalyticsConsent';
 import { resolveGaMeasurementId, trackSelectItem, trackViewItemList } from '@/lib/analytics/ga4';
 import { getDefaultStorefrontExperience } from '@/lib/experience/defaults';
-import {
-  LANDING_LAYOUT_PRESETS,
-  resolveTransitionDurationMs,
-} from '@/lib/experience/presets';
+import { resolveTransitionDurationMs } from '@/lib/experience/presets';
 import type {
   ExperienceSectionRecord,
   StorefrontExperiencePayload,
@@ -78,12 +61,10 @@ export default function HomeView({
   initialExperience?: StorefrontExperiencePayload;
   isMotionDraftPreview?: boolean;
 }) {
-  const { user, isAuthenticated, isLoading: authLoading, isConfigured: authConfigured } = useAuth();
   const addItem = useCartStore((s) => s.addItem);
   const [products, setProducts] = React.useState<CatalogProduct[]>(initialProducts ?? []);
   const [isLoadingProducts, setIsLoadingProducts] = React.useState(initialProducts === undefined);
   const [productsError, setProductsError] = React.useState<string | null>(null);
-  const [emailAuthOpen, setEmailAuthOpen] = React.useState(false);
   const [bottle3dProduct, setBottle3dProduct] = React.useState<CatalogProduct | null>(null);
   const initialCountRef = React.useRef((initialProducts ?? []).length);
   const trackedListKeyRef = React.useRef<string>('');
@@ -112,14 +93,12 @@ export default function HomeView({
     orchestration,
   } = experience;
   const publicityEnabled = publicitySettings?.homepagePublicityEnabled !== false;
-  const presetDef =
-    LANDING_LAYOUT_PRESETS[page.layoutPreset] ??
-    LANDING_LAYOUT_PRESETS['cinematic-showcase'];
 
   const visibleSections = React.useMemo(
     () =>
       page.sections
         .filter((s) => s.isVisible && s.status !== 'archived' && s.status !== 'draft')
+        .filter((s) => s.sectionType !== 'hero')
         .filter((s) => {
           if (!publicityEnabled) {
             return (
@@ -149,18 +128,6 @@ export default function HomeView({
   const topBarCampaign =
     publicityEnabled && publicitySettings.showPromoBanners
       ? activeCampaigns.find((c) => c.placement === 'top_bar') ?? null
-      : null;
-  const heroCampaign =
-    publicityEnabled && publicitySettings.showCampaignHero
-      ? activeCampaigns.find((c) => c.id === orchestration?.winningCampaignId) ??
-        activeCampaigns.find(
-          (c) => c.placement === 'home_hero' && c.kind !== 'social_post'
-        ) ??
-        null
-      : null;
-  const landingPromo =
-    publicityEnabled && orchestration?.landingPromo?.enabled
-      ? orchestration.landingPromo
       : null;
   const midCampaign =
     publicityEnabled && publicitySettings.showPromoBanners
@@ -302,526 +269,6 @@ export default function HomeView({
       'data-motion-intensity': motion.intensity ?? 'balanced',
       style: { transitionDuration: `${durationMs}ms` } as React.CSSProperties,
     };
-
-    if (section.sectionType === 'hero') {
-      const heroEyebrow = text(
-        heroCampaign?.eyebrow || c.eyebrow,
-        brand.tagline || 'PURE. FRESH. POWERFUL.'
-      );
-      const headingLine1 = text(c.headingLine1, '100% Cold-Pressed');
-      const headingHighlight = text(c.headingHighlight, 'Fresh Juices');
-      const heroSubtitle = text(
-        heroCampaign?.subheadline || c.subtitle,
-        'Real Ghanaian fruits pressed daily with zero added sugar, zero added water, and chilled Accra delivery.'
-      );
-      const seasonalHeroImage =
-        !theme.isDefaultBrand && theme.seasonalConfig?.heroImageUrl
-          ? theme.seasonalConfig.heroImageUrl
-          : '';
-      const seasonalCtaLabel =
-        !theme.isDefaultBrand && theme.seasonalConfig?.ctaLabelOverride
-          ? theme.seasonalConfig.ctaLabelOverride
-          : '';
-      const primaryCtaLabel = text(
-        publicityEnabled && publicitySettings.showCampaignCtas && heroCampaign?.ctaLabel
-          ? heroCampaign.ctaLabel
-          : seasonalCtaLabel || c.primaryCtaLabel,
-        'GET STARTED'
-      );
-      const primaryCtaHref = sanitizeExperienceHref(
-        publicityEnabled && publicitySettings.showCampaignCtas && heroCampaign?.landingPath
-          ? heroCampaign.landingPath
-          : c.primaryCtaHref,
-        '/menu'
-      );
-      const secondaryCtaLabel = text(c.secondaryCtaLabel);
-      const secondaryCtaHref = sanitizeExperienceHref(c.secondaryCtaHref, '/order');
-      const brandLogoAssetUrl =
-        typeof c.brandLogoAssetUrl === 'string' && isSafeExperienceMediaUrl(c.brandLogoAssetUrl)
-          ? c.brandLogoAssetUrl.trim()
-          : '';
-      const primaryMediaUrl = text(
-        heroCampaign?.imageUrl || seasonalHeroImage || c.primaryMediaUrl,
-        '/images/hero-bottles.png'
-      );
-      const primaryMediaAlt = text(
-        (!theme.isDefaultBrand && theme.seasonalConfig?.heroImageAlt) || c.primaryMediaAlt,
-        'BRIELLE JUICI PRESS 100% cold-pressed fresh fruit juices surrounded by watermelon, soursop, pineapple, and mint'
-      );
-      const heroVideoUrl = text(
-        (!theme.isDefaultBrand && theme.seasonalConfig?.heroVideoUrl) || c.backgroundVideoUrl
-      );
-      const scheduledHeroVideo =
-        activeScheduledMedia.find((m) => m.category === 'hero' && m.mediaKind === 'video') ?? null;
-      const resolvedHeroVideo =
-        heroVideoUrl ||
-        scheduledHeroVideo?.publicUrl ||
-        motionEngine.settings.mediaBindings.heroDesktopVideoUrl ||
-        '';
-      const resolvedHeroMobileVideo =
-        text(c.mobileVideoUrl) ||
-        scheduledHeroVideo?.mobileVideoUrl ||
-        motionEngine.settings.mediaBindings.heroMobileVideoUrl ||
-        '';
-      const resolvedHeroWebm =
-        text(c.webmUrl) ||
-        scheduledHeroVideo?.webmUrl ||
-        motionEngine.settings.mediaBindings.heroWebmVideoUrl ||
-        '';
-      const resolvedHeroPoster =
-        (!theme.isDefaultBrand && theme.seasonalConfig?.heroVideoPosterUrl) ||
-        scheduledHeroVideo?.posterUrl ||
-        motionEngine.settings.mediaBindings.heroPosterUrl ||
-        primaryMediaUrl;
-      const hasValidVideo = Boolean(resolvedHeroVideo && isSafeExperienceMediaUrl(resolvedHeroVideo));
-      const heroAlign = text(c.heroAlign, presetDef.heroAlign);
-      const isCenteredHero = heroAlign === 'centered';
-      const bgFrom = text(
-        theme.isDefaultBrand ? c.heroCustomBgFrom : theme.tokens.backgroundColor,
-        presetDef.heroCustomBgFrom
-      );
-      const bgTo = text(
-        theme.isDefaultBrand ? c.heroCustomBgTo : theme.tokens.surfaceElevated,
-        presetDef.heroCustomBgTo
-      );
-      const bgEffect = text(c.backgroundEffect, presetDef.backgroundEffect);
-      const decorative = text(c.decorativeGraphics, presetDef.decorativeGraphics);
-      const logoVariant = text(c.brandLogoVariant, 'lime') === 'neutral' ? 'neutral' : 'lime';
-      const wordmarkTone = text(c.brandWordmarkTone, 'editorial') === 'sans' ? 'sans' : 'editorial';
-      const ctaVariant = text(c.ctaVariant, presetDef.ctaVariant);
-      const socialPresentation = (
-        ['compact-grid', 'stacked', 'pill-row'].includes(text(c.socialPresentation))
-          ? text(c.socialPresentation)
-          : presetDef.socialPresentation
-      ) as 'compact-grid' | 'stacked' | 'pill-row';
-      const socialDividerLabel = text(c.socialDividerLabel, 'or sign in quickly');
-      const socialButtonsEnabled = c.socialButtonsEnabled !== false;
-      // Enforce auth requirement: never let both email and social auth disappear together
-      const emailAuthEnabled = c.emailAuthEnabled !== false || !socialButtonsEnabled;
-      const emailButtonLabel = text(c.emailButtonLabel, 'Continue with Email');
-      const emailPresentation = text(c.emailPresentation, presetDef.emailPresentation);
-      const privacyLinkLabel = text(c.privacyLinkLabel, 'Privacy Policy');
-      const termsLinkLabel = text(c.termsLinkLabel, 'Terms of Service');
-      const showCornerBadges = c.showCornerBadges !== false && presetDef.showCornerBadges;
-      const showAtmosphere =
-        motionEngine.canPlayHero3D &&
-        theme.motionPreset.enableAtmosphere !== false &&
-        motion.heroAtmosphere !== false &&
-        (motion.intensity ?? 'balanced') !== 'off';
-      const featuredMedia = Array.isArray(c.featuredMedia)
-        ? (c.featuredMedia as Array<{ url?: string; caption?: string }>).filter(
-            (m) => m.url && isSafeExperienceMediaUrl(m.url)
-          )
-        : [];
-
-      const trustItems =
-        Array.isArray(c.trustItems) && c.trustItems.length > 0
-          ? (c.trustItems as Array<{ icon?: string; title?: string; subtitle?: string }>)
-          : [
-              { icon: 'leaf', title: '100%', subtitle: 'Cold-Pressed' },
-              { icon: 'ban', title: 'No Added', subtitle: 'Sugar' },
-              { icon: 'droplets', title: 'No Added', subtitle: 'Water' },
-            ];
-
-      const ctaClasses =
-        ctaVariant === 'high-contrast'
-          ? 'bg-white text-[#050508] hover:bg-neutral-100 shadow-[0_14px_32px_rgba(255,255,255,0.16)]'
-          : ctaVariant === 'emerald-outline'
-            ? 'border border-[#84cc16]/60 bg-[#0d2213] text-[#d9f99d] hover:bg-[#14331d]'
-            : 'brielle-cta-green';
-
-      const emailBtnClasses =
-        emailPresentation === 'ghost-minimal'
-          ? 'border border-white/15 bg-transparent hover:bg-white/10 text-neutral-100'
-          : emailPresentation === 'solid-dark'
-            ? 'border border-white/20 bg-[#101410] hover:bg-[#171d17] text-white'
-            : 'border border-[#84cc16]/30 bg-[#07140b]/85 hover:border-[#84cc16]/60 hover:bg-[#0d2113] text-white';
-
-      return (
-        <section
-          key={section.id}
-          {...motionDataAttrs}
-          className={`bg-noise brielle-welcome-bg relative overflow-hidden pb-14 pt-6 sm:pt-8 lg:pb-20 lg:pt-12 ${
-            motionEngine.canAnimateGradients && motion.backgroundMovement !== 'static'
-              ? 'bg-brielle-gradient-animated'
-              : ''
-          }`}
-          style={{
-            background: `radial-gradient(ellipse at 50% 0%, ${bgTo}, ${bgFrom} 72%)`,
-          }}
-        >
-          {hasValidVideo && (
-            <ResponsiveVideo
-              mode="background"
-              desktopSrc={resolvedHeroVideo}
-              desktopWebmSrc={resolvedHeroWebm || null}
-              mobileSrc={resolvedHeroMobileVideo || null}
-              posterUrl={resolvedHeroPoster}
-              alt={primaryMediaAlt}
-              className="pointer-events-none !absolute inset-0 h-full w-full opacity-25"
-            />
-          )}
-
-          {showAtmosphere && (
-            <HeroAtmosphereLoader
-              accentColor={theme.tokens.accentBright}
-              intensity={motionEngine.settings.intensity}
-            />
-          )}
-
-          <FloatingBotanicals variant="hero" accentHex={theme.tokens.accentBright} />
-
-          {bgEffect === 'aurora-botanical' && (
-            <>
-              <div
-                className="aurora-blob -right-24 top-[-160px] h-[480px] w-[480px] bg-[radial-gradient(circle,rgba(132,204,22,0.28),transparent_65%)]"
-                style={{ animationDelay: '-4s' }}
-              />
-              <div
-                className="aurora-blob -left-32 bottom-[-200px] h-[460px] w-[460px] bg-[radial-gradient(circle,rgba(22,101,52,0.34),transparent_65%)]"
-                style={{ animationDelay: '-11s' }}
-              />
-            </>
-          )}
-
-          {(bgEffect === 'subtle-grid' || decorative === 'botanical-grid-and-halo') && (
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.04]"
-              style={{
-                backgroundImage:
-                  'linear-gradient(rgba(163,230,53,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(163,230,53,0.4) 1px, transparent 1px)',
-                backgroundSize: '64px 64px',
-                maskImage: 'radial-gradient(ellipse at 50% 15%, #000 15%, transparent 72%)',
-                WebkitMaskImage: 'radial-gradient(ellipse at 50% 15%, #000 15%, transparent 72%)',
-              }}
-            />
-          )}
-
-          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <GsapHeroSequence
-              className={
-                isCenteredHero
-                  ? 'mx-auto flex max-w-3xl flex-col items-center space-y-6 text-center'
-                  : 'grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-x-10 lg:gap-y-6'
-              }
-            >
-              {/* Brand Lockup & Positioning */}
-              <div
-                className={
-                  isCenteredHero
-                    ? 'z-10 flex flex-col items-center space-y-3 text-center'
-                    : 'z-10 flex flex-col items-center space-y-3 text-center lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:items-start lg:text-left'
-                }
-              >
-                <div
-                  data-hero-eyebrow
-                  className={`flex flex-col items-center ${isCenteredHero ? '' : 'lg:items-start'}`}
-                >
-                  {brandLogoAssetUrl ? (
-                    <div className="mb-1 flex items-center gap-3">
-                      <Image
-                        src={brandLogoAssetUrl}
-                        alt={brand.brandName}
-                        width={42}
-                        height={42}
-                        className="h-10 w-10 rounded-full border border-[#84cc16]/35 object-contain"
-                      />
-                      <BrielleLogo
-                        size="xl"
-                        href=""
-                        leafTone={logoVariant}
-                        wordmarkTone={wordmarkTone}
-                      />
-                    </div>
-                  ) : (
-                    <BrielleLogo
-                      size="xl"
-                      href=""
-                      leafTone={logoVariant}
-                      wordmarkTone={wordmarkTone}
-                    />
-                  )}
-                  <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.28em] text-neutral-100 sm:text-xs">
-                    {heroEyebrow}
-                  </p>
-                </div>
-
-                <div>
-                  <h1 className="font-serif text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-5xl xl:text-6xl">
-                    <SplitText text={headingLine1} delay={0.05} />
-                    <span className="text-gradient-brielle mt-0.5 block">
-                      {headingHighlight}
-                    </span>
-                  </h1>
-                </div>
-
-                <div data-hero-copy>
-                  <p className="max-w-md text-xs leading-relaxed text-neutral-300 sm:text-sm lg:text-base">
-                    {heroSubtitle}
-                  </p>
-                </div>
-              </div>
-
-              {/* Centerpiece Product Imagery */}
-              <div
-                className={
-                  isCenteredHero
-                    ? 'relative flex w-full items-center justify-center'
-                    : 'relative flex items-center justify-center lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2'
-                }
-                data-tour="hero-showcase"
-              >
-                <div className="relative mx-auto w-full max-w-[300px] sm:max-w-[460px] lg:max-w-[580px]">
-                  {decorative !== 'none' && decorative !== 'minimal-lines' && (
-                    <>
-                      <div className="pointer-events-none absolute inset-x-8 inset-y-6 rounded-full bg-[radial-gradient(circle,rgba(132,204,22,0.22)_0%,rgba(21,128,61,0.18)_45%,transparent_72%)] blur-2xl" />
-                      <div className="pointer-events-none absolute -bottom-2 left-1/2 h-12 w-4/5 -translate-x-1/2 rounded-full bg-black/80 blur-xl" />
-                    </>
-                  )}
-
-                  <DepthParallax depth={12}>
-                    <div
-                      data-hero-bottle
-                      className="relative aspect-[1478/1154] drop-shadow-[0_32px_54px_rgba(0,0,0,0.9)]"
-                    >
-                      <Image
-                        src={primaryMediaUrl}
-                        alt={primaryMediaAlt}
-                        fill
-                        priority
-                        fetchPriority="high"
-                        sizes="(max-width: 640px) 92vw, (max-width: 1024px) 540px, 620px"
-                        className="object-contain"
-                      />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#040805]/85 via-[#040805]/25 to-transparent lg:hidden" />
-                    </div>
-                  </DepthParallax>
-
-                  {showCornerBadges && (
-                    <>
-                      <div className="absolute -left-2 bottom-6 hidden items-center gap-2 rounded-2xl border border-[#84cc16]/20 bg-[#061109]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
-                        <ShieldCheck className="h-4 w-4 text-[#a3e635]" aria-hidden="true" />
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                            {text(c.leftBadgeTitle, 'Freshness')}
-                          </p>
-                          <p className="text-[10px] text-neutral-300">
-                            {text(c.leftBadgeSubtitle, 'Pressed daily')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="absolute -right-1 top-8 hidden items-center gap-2 rounded-2xl border border-[#84cc16]/20 bg-[#061109]/85 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
-                        <Star className="h-4 w-4 fill-[#a3e635] text-[#a3e635]" aria-hidden="true" />
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                            {text(c.rightBadgeTitle, '4.9 / 5')}
-                          </p>
-                          <p className="text-[10px] text-neutral-300">
-                            {text(c.rightBadgeSubtitle, '2,400+ reviews')}
-                          </p>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {featuredMedia.length > 0 && (
-                <div className="col-span-full flex flex-wrap items-center justify-center gap-3">
-                  {featuredMedia.slice(0, 4).map((item, idx) => (
-                    <div
-                      key={`${item.url}-${idx}`}
-                      className="relative h-16 w-20 overflow-hidden rounded-xl border border-white/15 bg-black/50"
-                    >
-                      <Image
-                        src={item.url!}
-                        alt={item.caption || 'BRIELLE featured showcase'}
-                        fill
-                        sizes="80px"
-                        className="object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Action Stack */}
-              <div
-                className={
-                  isCenteredHero
-                    ? 'z-10 mx-auto w-full max-w-md space-y-5'
-                    : 'z-10 mx-auto w-full max-w-sm space-y-5 lg:col-span-6 lg:col-start-1 lg:row-start-2 lg:mx-0 lg:max-w-md'
-                }
-              >
-                {landingPromo && landingPromo.headline && (
-                  <Link
-                    href={sanitizeExperienceHref(landingPromo.ctaHref, '/menu')}
-                    onClick={() => trackCampaignClick(heroCampaign?.id, 'landing_promo')}
-                    className="block rounded-2xl border border-[#84cc16]/35 bg-[#09180d]/90 px-4 py-3 text-left transition hover:border-[#84cc16]/65"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      {landingPromo.badgeText && (
-                        <span className="rounded-full bg-[#84cc16] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#041106]">
-                          {landingPromo.badgeText}
-                        </span>
-                      )}
-                      {landingPromo.ctaLabel && (
-                        <span className="text-[11px] font-bold text-[#a3e635]">
-                          {landingPromo.ctaLabel} →
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1.5 text-sm font-bold text-white">{landingPromo.headline}</p>
-                    {landingPromo.supportingText && (
-                      <p className="mt-0.5 text-xs text-neutral-300">
-                        {landingPromo.supportingText}
-                      </p>
-                    )}
-                  </Link>
-                )}
-
-                <div data-hero-cta data-tour="hero-cta" className="space-y-4">
-                  <Link
-                    href={primaryCtaHref}
-                    className={`${ctaClasses} cta-base shine group flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-extrabold uppercase tracking-[0.08em] transition-all duration-300 hover:-translate-y-0.5`}
-                  >
-                    <span>{primaryCtaLabel}</span>
-                    <ArrowRight
-                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </Link>
-
-                  {secondaryCtaLabel && (
-                    <Link
-                      href={secondaryCtaHref}
-                      className="cta-base flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all duration-200 hover:border-[#84cc16]/50 hover:bg-white/[0.08]"
-                    >
-                      <span>{secondaryCtaLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#a3e635]" aria-hidden="true" />
-                    </Link>
-                  )}
-
-                  {authConfigured && !authLoading && isAuthenticated && user ? (
-                    <div className="rounded-2xl border border-[#84cc16]/25 bg-[#08150c]/85 p-3.5 text-center lg:text-left">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-white">
-                          <UserCheck className="h-4 w-4 text-[#a3e635]" aria-hidden="true" />
-                          <span>Welcome back, {user.name}</span>
-                        </span>
-                        <div className="flex items-center gap-3 text-xs">
-                          <Link
-                            href="/orders"
-                            className="inline-flex min-h-[44px] items-center font-semibold text-[#a3e635] underline-offset-4 hover:underline"
-                          >
-                            My Orders
-                          </Link>
-                          <Link
-                            href="/account"
-                            className="inline-flex min-h-[44px] items-center font-medium text-neutral-200 underline-offset-4 hover:text-white hover:underline"
-                          >
-                            Account
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  ) : authConfigured ? (
-                    <div className="space-y-3" aria-label="Customer sign-in options">
-                      {socialButtonsEnabled && (
-                        <>
-                          <div className="flex items-center gap-3">
-                            <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-neutral-400">
-                              {socialDividerLabel}
-                            </span>
-                            <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                          </div>
-
-                          <SocialAuthButtons
-                            redirectTo="/account"
-                            presentation={socialPresentation}
-                            compact
-                          />
-                        </>
-                      )}
-
-                      {emailAuthEnabled && (
-                        <button
-                          type="button"
-                          onClick={() => setEmailAuthOpen(true)}
-                          className={`${emailBtnClasses} cta-base flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition-all duration-200`}
-                        >
-                          <Mail className="h-4 w-4 text-[#a3e635]" aria-hidden="true" />
-                          <span>{emailButtonLabel}</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-
-                  <div
-                    className={`flex flex-wrap items-center justify-center gap-1.5 text-xs text-neutral-400 ${
-                      isCenteredHero ? '' : 'lg:justify-start'
-                    }`}
-                  >
-                    <Link
-                      href="/privacy-policy"
-                      className="inline-flex min-h-[44px] items-center px-1.5 text-neutral-300 underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#a3e635] hover:decoration-[#a3e635]"
-                    >
-                      {privacyLinkLabel}
-                    </Link>
-                    <span aria-hidden="true" className="text-neutral-600">
-                      |
-                    </span>
-                    <Link
-                      href="/terms-of-service"
-                      className="inline-flex min-h-[44px] items-center px-1.5 text-neutral-300 underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#a3e635] hover:decoration-[#a3e635]"
-                    >
-                      {termsLinkLabel}
-                    </Link>
-                  </div>
-                </div>
-
-                <div data-hero-trust>
-                  <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-5 sm:gap-4">
-                    {trustItems.map((item, index) => {
-                      const iconKey = String(item.icon ?? 'leaf');
-                      const Icon =
-                        iconKey === 'ban'
-                          ? Ban
-                          : iconKey === 'droplets'
-                            ? Droplets
-                            : Leaf;
-                      return (
-                        <div
-                          key={`${item.subtitle ?? index}-${index}`}
-                          className={`group flex min-w-0 items-center justify-center gap-2 ${
-                            isCenteredHero ? '' : 'lg:justify-start'
-                          }`}
-                          style={{ animationDelay: `${index * 90}ms` }}
-                        >
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#84cc16]/25 bg-[#0a190f] text-[#a3e635] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#84cc16]/50">
-                            <Icon className="h-4 w-4" aria-hidden="true" />
-                          </div>
-                          <div className="min-w-0 text-left">
-                            <p className="text-[11px] font-bold leading-tight text-white">
-                              {item.title}
-                            </p>
-                            <p className="text-[10px] leading-tight text-neutral-400">
-                              {item.subtitle}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </GsapHeroSequence>
-          </div>
-        </section>
-      );
-    }
 
     if (section.sectionType === 'marquee') {
       const items =
@@ -1657,12 +1104,6 @@ export default function HomeView({
           </p>
         </div>
       </footer>
-
-      <EmailAuthDialog
-        open={emailAuthOpen}
-        onOpenChange={setEmailAuthOpen}
-        defaultRedirect="/account"
-      />
 
       <Dialog
         open={Boolean(bottle3dProduct)}

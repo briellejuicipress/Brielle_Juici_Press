@@ -114,20 +114,22 @@ test('OAuth callback error mapping and trusted origin resolution fail safe', () 
   );
 });
 
-test('landing page and login view preserve BRIELLE hierarchy, collapsed email flow, social providers, and legal links', () => {
+test('storefront removes landing hero and customer sign-in while archiving the reusable template', () => {
   const homeView = readWorkspace('src/app/view.tsx');
-  assert.match(homeView, /PURE\. FRESH\. POWERFUL\./);
-  assert.match(homeView, /GET STARTED/);
-  assert.match(homeView, /SocialAuthButtons/);
-  assert.match(homeView, /Continue with Email/);
-  assert.match(homeView, /EmailAuthDialog/);
+  assert.match(homeView, /s\.sectionType !== 'hero'/);
+  assert.doesNotMatch(homeView, /SocialAuthButtons/);
+  assert.doesNotMatch(homeView, /EmailAuthDialog/);
+  assert.doesNotMatch(homeView, /<CustomerAuthForm/);
   assert.match(homeView, /\/privacy-policy/);
   assert.match(homeView, /\/terms-of-service/);
-  assert.doesNotMatch(homeView, /<CustomerAuthForm/);
 
   const loginPage = readWorkspace('src/app/login/page.tsx');
-  assert.match(loginPage, /SocialAuthButtons/);
-  assert.match(loginPage, /CustomerAuthForm/);
+  assert.match(loginPage, /redirect\('\/menu'\)/);
+  assert.doesNotMatch(loginPage, /SocialAuthButtons/);
+  assert.doesNotMatch(loginPage, /CustomerAuthForm/);
+
+  assert.equal(existsSync(resolve(process.cwd(), 'templates/landing-page-template/LandingPageHeroTemplate.tsx')), true);
+  assert.equal(existsSync(resolve(process.cwd(), 'templates/landing-page-template/CustomerLoginTemplate.tsx')), true);
 
   assert.deepEqual(
     OAUTH_PROVIDERS.map((p) => p.id),

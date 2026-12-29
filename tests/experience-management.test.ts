@@ -1339,7 +1339,8 @@ test('CMS route protection, HTML/XSS sanitization, Studio editors, and connected
 
   const homeView = readWorkspace('src/app/view.tsx');
   assert.match(homeView, /secondaryCtaLabel/);
-  assert.match(homeView, /c\.emailAuthEnabled !== false \|\| !socialButtonsEnabled/);
+  assert.match(homeView, /s\.sectionType !== 'hero'/);
+  assert.doesNotMatch(homeView, /SocialAuthButtons|EmailAuthDialog/);
 
   // 4. Homepage Studio supports duplicating sections, Product Highlights, Brand Intro, collections & brand values editors
   const sectionEditor = readWorkspace('src/components/admin/experience/SectionListEditor.tsx');

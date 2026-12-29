@@ -6,16 +6,12 @@ import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { BrielleLogo } from '@/components/brand/BrielleLogo';
 import { useCartStore } from '@/hooks/store';
-import { useAuth } from '@/lib/auth/auth-context';
-import { useCustomerOrderSummary } from '@/hooks/use-customer-order-summary';
 import {
   Search,
   ShoppingBag,
-  Package,
   ArrowRight,
   Sparkles,
   Menu,
-  User,
 } from 'lucide-react';
 import { CartSheet } from '@/components/customer/CartSheet';
 import {
@@ -31,23 +27,9 @@ import { TourTrigger } from '@/components/onboarding/GuidedTour';
 import { cn } from '@/lib/utils';
 import { CART_ADDED_EVENT, playCartBagFeedback } from '@/lib/motion/cta';
 
-function OrderBadge({ count }: { count: number }) {
-  if (count <= 0) return null;
-  return (
-    <span
-      key={count}
-      className="animate-badge-pop absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-black shadow-[0_0_10px_rgba(255,255,255,0.6)]"
-    >
-      {count > 9 ? '9+' : count}
-    </span>
-  );
-}
-
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuth();
-  const { summary } = useCustomerOrderSummary();
   const [mounted, setMounted] = React.useState(false);
   const [cartOpen, setCartOpen] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
@@ -244,17 +226,6 @@ export function Navbar() {
               )}
             </button>
 
-            {user && (
-              <Link
-                href="/orders"
-                aria-label={`My orders, ${summary.active} active`}
-                className="cta-nav hidden md:inline-flex group relative h-11 w-11 rounded-full text-neutral-300 hover:bg-white/5 hover:text-white"
-              >
-                <Package className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
-                <OrderBadge count={summary.active} />
-              </Link>
-            )}
-
             <TourTrigger scope="customer" className="hidden min-[360px]:inline-flex" />
 
             <button
@@ -306,8 +277,6 @@ export function Navbar() {
               {[
                 ...navLinks,
                 { href: '/order', label: 'Wholesale & Bulk' },
-                { href: '/orders', label: 'My Orders' },
-                { href: '/account', label: 'My Account' },
               ].map((link) => {
                 const isActive =
                   pathname === link.href ||
@@ -339,14 +308,6 @@ export function Navbar() {
               onBeforeStart={() => setMobileMenuOpen(false)}
               className="w-full justify-start gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 text-neutral-200 hover:bg-white/10"
             />
-            <Link
-              href="/account"
-              onClick={() => setMobileMenuOpen(false)}
-              className="cta-nav min-h-[44px] flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
-            >
-              <User className="h-4 w-4 shrink-0" />
-              <span className="truncate">{user ? `Account (${user.name})` : 'Sign In / Create Account'}</span>
-            </Link>
             <Link
               href="/menu"
               onClick={() => setMobileMenuOpen(false)}

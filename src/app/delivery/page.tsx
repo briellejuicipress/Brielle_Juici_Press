@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   Clock,
-  CreditCard,
   Mail,
   MapPin,
   MessageCircle,
@@ -17,7 +16,7 @@ import { buildWhatsAppUrl, SITE_CONFIG, SITE_URL } from "@/data/site";
 export const metadata: Metadata = {
   title: "Ordering, Accra Delivery & Wholesale",
   description:
-    "How to order BRIELLE JUICI PRESS in Accra via WhatsApp, phone, or email. Daily delivery 8:00am–8:00pm (GH₵ 10 standard, free over GH₵ 150), MoMo/Cash payments, and FAQs.",
+    "How to order BRIELLE JUICI PRESS in Accra via WhatsApp, phone, or email. Daily delivery 8:00am-8:00pm (GH₵ 10 standard, free over GH₵ 150) and FAQs.",
   alternates: { canonical: `${SITE_URL}/delivery` },
 };
 
@@ -32,17 +31,17 @@ const ORDERING_STEPS = [
     step: "02",
     title: "Send Your Order Directly",
     description:
-      `Message WhatsApp Business (${SITE_CONFIG.contact.primaryPhone}), call ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, email ${SITE_CONFIG.contact.email}, or submit our Contact inquiry form with your delivery landmark and preferred time.`,
+      `Message WhatsApp Business (${SITE_CONFIG.contact.primaryPhone}), call ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, or email ${SITE_CONFIG.contact.email} with your delivery landmark and preferred time.`,
   },
   {
     step: "03",
-    title: "Pay & Receive Chilled Dispatch",
+    title: "Confirm & Receive Chilled Dispatch",
     description:
-      "Settle via MTN Mobile Money (MoMo), Cash on Delivery on eligible orders, or corporate transfer/invoice. Your order travels cold daily between 8:00am and 8:00pm.",
+      "We confirm availability and dispatch details, then your order travels cold daily between 8:00am and 8:00pm across Accra and Greater Accra.",
   },
 ];
 
-const DELIVERY_FAQS = FAQS.filter((_, idx) => [2, 3, 4, 5, 6].includes(idx));
+const DELIVERY_FAQS = FAQS.filter((_, idx) => [2, 3, 4, 5].includes(idx));
 
 export default function DeliveryPage() {
   return (
@@ -60,8 +59,7 @@ export default function DeliveryPage() {
         </h1>
         <p className="text-base leading-relaxed text-neutral-400 sm:text-lg">
           Place single-bottle, festive box, or corporate wholesale orders directly
-          through our verified WhatsApp, phone, or email desk — no account signup
-          required.
+          through our verified WhatsApp, phone, or email desk.
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <a
@@ -164,10 +162,10 @@ export default function DeliveryPage() {
         </div>
       </section>
 
-      {/* 3 Policy Cards */}
+      {/* Policy Cards */}
       <section
-        aria-label="Delivery and payment overview"
-        className="grid grid-cols-1 gap-6 md:grid-cols-3"
+        aria-label="Delivery overview"
+        className="grid grid-cols-1 gap-6 md:grid-cols-2"
       >
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -201,18 +199,6 @@ export default function DeliveryPage() {
             </strong>{" "}
             receive complimentary Accra delivery.
           </p>
-        </div>
-
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white">
-            <CreditCard className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="text-lg font-bold text-white">Accepted Payments</h2>
-          <ul className="space-y-1 text-sm text-neutral-400">
-            {SITE_CONFIG.delivery.paymentMethods.map((method) => (
-              <li key={method}>• {method}</li>
-            ))}
-          </ul>
         </div>
       </section>
 

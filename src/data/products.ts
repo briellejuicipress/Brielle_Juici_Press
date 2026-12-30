@@ -51,7 +51,7 @@ export const CURATED_BOXES: CuratedBox[] = [
     id: "royal-box",
     slug: "the-royal-box",
     name: "THE ROYAL BOX",
-    packSize: "60 × 350ml Bottles",
+    packSize: "60 x 350ml Bottles",
     totalVolume: "21.0 Litres",
     priceGhs: 1499,
     priceFormatted: "GH₵ 1,499",
@@ -59,9 +59,9 @@ export const CURATED_BOXES: CuratedBox[] = [
     occasion: "Corporate gifting, weddings & grand hosting",
     image: "/products/the-royal-box.png",
     imageAlt:
-      "THE ROYAL BOX — 60 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
+      "THE ROYAL BOX - 60 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
     description:
-      "Our flagship hamper featuring 60 chilled 350ml bottles of 100% cold-pressed BRIELLE juice across our full signature assortment — pressed fresh in Accra with zero added sugar and zero added water.",
+      "Our flagship hamper featuring 60 chilled 350ml bottles of 100% cold-pressed BRIELLE juice across our full signature assortment - pressed fresh in Accra with zero added sugar and zero added water.",
     ingredients: [
       "Pineapple",
       "Mint",
@@ -83,7 +83,7 @@ export const CURATED_BOXES: CuratedBox[] = [
     id: "golden-box",
     slug: "the-golden-box",
     name: "THE GOLDEN BOX",
-    packSize: "40 × 350ml Bottles",
+    packSize: "40 x 350ml Bottles",
     totalVolume: "14.0 Litres",
     priceGhs: 999,
     priceFormatted: "GH₵ 999",
@@ -91,9 +91,9 @@ export const CURATED_BOXES: CuratedBox[] = [
     occasion: "Office teams, executive gifting & celebrations",
     image: "/products/the-golden-box.png",
     imageAlt:
-      "THE GOLDEN BOX — 40 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
+      "THE GOLDEN BOX - 40 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
     description:
-      "An executive collection of 40 chilled 350ml cold-pressed juice bottles spanning Cool Tropics, Golden Passion, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon — pure sun-ripened Ghanaian fruit.",
+      "An executive collection of 40 chilled 350ml cold-pressed juice bottles spanning Cool Tropics, Golden Passion, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon - pure sun-ripened Ghanaian fruit.",
     ingredients: [
       "Pineapple",
       "Passionfruit",
@@ -115,7 +115,7 @@ export const CURATED_BOXES: CuratedBox[] = [
     id: "festive-box",
     slug: "the-festive-box",
     name: "THE FESTIVE BOX",
-    packSize: "24 × 350ml Bottles",
+    packSize: "24 x 350ml Bottles",
     totalVolume: "8.4 Litres",
     priceGhs: 599,
     priceFormatted: "GH₵ 599",
@@ -123,9 +123,9 @@ export const CURATED_BOXES: CuratedBox[] = [
     occasion: "Family dinners, wellness gifting & small gatherings",
     image: "/products/the-festive-box.png",
     imageAlt:
-      "THE FESTIVE BOX — 24 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
+      "THE FESTIVE BOX - 24 chilled 350ml cold-pressed juice bottles by BRIELLE JUICI PRESS",
     description:
-      "A curated box filled with 24 chilled 350ml cold-pressed bottles across BRIELLE's six signature blends — ideal for dinner tables, wellness gifting, and refreshing gatherings across Accra.",
+      "A curated box filled with 24 chilled 350ml cold-pressed bottles across BRIELLE's six signature blends - ideal for dinner tables, wellness gifting, and refreshing gatherings across Accra.",
     ingredients: [
       "Pineapple",
       "Watermelon",
@@ -181,7 +181,7 @@ export const SIGNATURE_BLENDS: JuiceBlend[] = [
     priceFromGhs: 20,
     sizes: ["250ml", "350ml", "500ml"],
     tastingNote:
-      "Deep ruby beetroot balanced naturally with sweet Ghanaian pineapple — rich in colour, zero earthy bitterness.",
+      "Deep ruby beetroot balanced naturally with sweet Ghanaian pineapple - rich in colour, zero earthy bitterness.",
     accentGradient: "from-rose-500/20 via-rose-500/5 to-transparent",
     dotColor: "bg-rose-400",
   },
@@ -294,7 +294,7 @@ export const PRESS_STEPS = [
     step: "02",
     title: "Small-Batch Hydraulic Press",
     description:
-      "Whole washed fruit is pressed slowly under cold hydraulic pressure in our Adjei-Kojo kitchen — zero heat, zero added sugar, zero water.",
+      "Whole washed fruit is pressed slowly under cold hydraulic pressure in our Adjei-Kojo kitchen - zero heat, zero added sugar, zero water.",
   },
   {
     step: "03",
@@ -308,7 +308,7 @@ export const STORAGE_TIPS = [
   {
     title: "Keep Continuously Refrigerated",
     description:
-      "Because BRIELLE juices are unpasteurized and preservative-free, store sealed bottles inside a refrigerator immediately upon arrival — or in an ice-packed cooler for outdoor events.",
+      "Because BRIELLE juices are unpasteurized and preservative-free, store sealed bottles inside a refrigerator immediately upon arrival - or in an ice-packed cooler for outdoor events.",
   },
   {
     title: "Swirl Gently Before Pouring",
@@ -331,7 +331,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What products and packages does BRIELLE offer?",
     answer:
-      "We offer six signature cold-pressed juice blends (Golden Passion, Cool Tropics, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon) in 250ml, 350ml, and 500ml bottles (250ml bottles starting from GH₵ 20), alongside three curated boxes: THE FESTIVE BOX (24 × 350ml, GH₵ 599), THE GOLDEN BOX (40 × 350ml, GH₵ 999), and THE ROYAL BOX (60 × 350ml, GH₵ 1,499).",
+      "We offer six signature cold-pressed juice blends (Golden Passion, Cool Tropics, Crimson Gold, Ginger Zing, Tropic Mist, and Sweet Melon) in 250ml, 350ml, and 500ml bottles (250ml bottles starting from GH₵ 20), alongside three curated boxes: THE FESTIVE BOX (24 x 350ml, GH₵ 599), THE GOLDEN BOX (40 x 350ml, GH₵ 999), and THE ROYAL BOX (60 x 350ml, GH₵ 1,499).",
   },
   {
     question: "Are there any sugars, water, or preservatives added?",
@@ -341,7 +341,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "How do I place an order or book wholesale catering?",
     answer:
-      `Reach our Accra team directly via WhatsApp or phone on ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, email ${SITE_CONFIG.contact.email}, or submit your inquiry through our Contact page for home, office, or event delivery.`,
+      `Reach our Accra team directly via WhatsApp or phone on ${SITE_CONFIG.contact.primaryPhone} / ${SITE_CONFIG.contact.secondaryPhone}, or email ${SITE_CONFIG.contact.email} for home, office, or event delivery.`,
   },
   {
     question: "Where do you deliver and what are the delivery fees?",
@@ -349,13 +349,8 @@ export const FAQS: FaqItem[] = [
       "We dispatch chilled orders daily across Accra and Greater Accra from Monday to Sunday, 8:00am to 8:00pm. Standard delivery is GH₵ 10, and orders above GH₵ 150 qualify for free Accra delivery. Pickup is also available at Janelle Apartment, Adjei-Kojo.",
   },
   {
-    question: "What payment methods do you accept?",
-    answer:
-      "We accept MTN Mobile Money (MoMo), Cash on Delivery for eligible Accra orders, and Bank Transfer or corporate invoicing for approved wholesale and event bookings.",
-  },
-  {
     question: "Where is BRIELLE JUICI PRESS located?",
     answer:
-      "Our pressery and central kitchen are located at Janelle Apartment, Adjei-Kojo, Accra, Greater Accra, Ghana — open daily from 8:00am to 8:00pm.",
+      "Our pressery and central kitchen are located at Janelle Apartment, Adjei-Kojo, Accra, Greater Accra, Ghana - open daily from 8:00am to 8:00pm.",
   },
 ];

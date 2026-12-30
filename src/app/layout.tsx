@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { WhatsAppFab } from "@/components/WhatsAppFab";
+import { SiteChrome } from "@/components/SiteChrome";
 import { SITE_CONFIG, SITE_URL } from "@/data/site";
 import "./globals.css";
 
@@ -67,7 +65,7 @@ export const metadata: Metadata = {
         url: "/products/the-royal-box.png",
         width: 1024,
         height: 1024,
-        alt: "BRIELLE JUICI PRESS — 100% Cold-Pressed Fruit Juices in Accra",
+        alt: "BRIELLE JUICI PRESS - 100% Cold-Pressed Fruit Juices in Accra",
       },
     ],
   },
@@ -82,61 +80,6 @@ export const metadata: Metadata = {
   },
 };
 
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": `${SITE_URL}/#organization`,
-      name: SITE_CONFIG.brandName,
-      url: SITE_URL,
-      description: SITE_CONFIG.description,
-      logo: {
-        "@type": "ImageObject",
-        url: `${SITE_URL}/logo.png`,
-        width: 512,
-        height: 512,
-      },
-      email: SITE_CONFIG.contact.email,
-      telephone: SITE_CONFIG.contact.internationalPhone,
-    },
-    {
-      "@type": "LocalBusiness",
-      "@id": `${SITE_URL}/#localbusiness`,
-      name: SITE_CONFIG.brandName,
-      description: SITE_CONFIG.description,
-      url: SITE_URL,
-      image: `${SITE_URL}/products/the-royal-box.png`,
-      telephone: SITE_CONFIG.contact.internationalPhone,
-      email: SITE_CONFIG.contact.email,
-      address: {
-        "@type": "PostalAddress",
-        streetAddress: SITE_CONFIG.location.street,
-        addressLocality: SITE_CONFIG.location.city,
-        addressRegion: SITE_CONFIG.location.region,
-        addressCountry: SITE_CONFIG.location.countryCode,
-      },
-      openingHoursSpecification: [
-        {
-          "@type": "OpeningHoursSpecification",
-          dayOfWeek: [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-          ],
-          opens: "08:00",
-          closes: "20:00",
-        },
-      ],
-      priceRange: "GH₵ 20 – GH₵ 1,499",
-    },
-  ],
-};
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -148,26 +91,7 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} dark`}
     >
       <body className="min-h-dvh bg-[#050508] text-white antialiased">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(organizationJsonLd),
-          }}
-        />
-        <div className="flex min-h-dvh flex-col bg-[#050508] text-white">
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-black focus:shadow-lg"
-          >
-            Skip to main content
-          </a>
-          <SiteHeader />
-          <div id="main-content" className="flex-1">
-            {children}
-          </div>
-          <SiteFooter />
-        </div>
-        <WhatsAppFab />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );

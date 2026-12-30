@@ -12,21 +12,6 @@ const nextConfig: NextConfig = {
       { source: "/catalog", destination: "/products", permanent: true },
       { source: "/catalog/:slug", destination: "/products", permanent: true },
       { source: "/order", destination: "/delivery", permanent: true },
-      {
-        source: "/admin",
-        destination: "https://brielle-juici-press.vercel.app/admin/login",
-        permanent: false,
-      },
-      {
-        source: "/admin/login",
-        destination: "https://brielle-juici-press.vercel.app/admin/login",
-        permanent: false,
-      },
-      {
-        source: "/admin/:path*",
-        destination: "https://brielle-juici-press.vercel.app/admin/:path*",
-        permanent: false,
-      },
     ];
   },
   async headers() {
@@ -37,6 +22,13 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      {
+        source: "/admin/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
         ],
       },
     ];

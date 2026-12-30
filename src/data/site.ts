@@ -23,9 +23,9 @@ export const SITE_CONFIG = {
     fullAddress: "Janelle Apartment, Adjei-Kojo, Accra, Greater Accra, Ghana",
   },
   hours: {
-    days: "Monday – Sunday",
-    time: "8:00am – 8:00pm",
-    summary: "Monday – Sunday, 8:00am – 8:00pm",
+    days: "Monday - Sunday",
+    time: "8:00am - 8:00pm",
+    summary: "Monday - Sunday, 8:00am - 8:00pm",
   },
   contact: {
     primaryPhone: "0593953835",
@@ -40,11 +40,6 @@ export const SITE_CONFIG = {
     standardFeeGhs: 10,
     freeThresholdGhs: 150,
     coverage: "Accra & Greater Accra",
-    paymentMethods: [
-      "MTN Mobile Money (MoMo)",
-      "Cash on Delivery (eligible orders)",
-      "Bank Transfer / Invoice (corporate & wholesale)",
-    ],
   },
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,

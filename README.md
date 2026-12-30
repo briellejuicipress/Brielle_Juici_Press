@@ -39,8 +39,16 @@ pnpm start
 - **Business Info & Navigation (`src/data/site.ts`):** Edit company address, phone numbers (`0593953835 / 0248021918`), WhatsApp number, email (`briellejuicipress.info@gmail.com`), operating hours, delivery fee (`GH₵ 10`), free-delivery threshold (`GH₵ 150`), and future verified social links.
 - **Products, Prices & FAQs (`src/data/products.ts`):** Update festive box prices/ingredients, signature blends, craft highlights, storage tips, or FAQ entries in plain TypeScript objects without touching page layouts.
 - **Brand & Product Images (`public/`):** Replace `public/images/hero-bottles.png`, `public/products/*.png`, `public/logo.png`, or `public/favicon.ico` keeping matching filenames so Next.js Image Optimization automatically serves WebP/AVIF variants.
-- **Deploy to Standalone Vercel Project (`brielle-juici-press-website`):**
-  ```bash
-  pnpm lint && pnpm build
-  vercel deploy --prod --project brielle-juici-press-website --scope briellejuicipress
-  ```
+## Canonical Repository & Auto-Deploy
+
+- **Repository:** `https://github.com/briellejuicipress/Brielle_Juici_Press`
+- **Production branch:** `master` (connected to Vercel project `brielle-juici-press-website`, which serves `https://briellejuicipress.com`).
+- Pushing a commit to `master` triggers a GitHub Actions build check (`pnpm lint && pnpm build`) and a Vercel production deployment automatically. No manual `vercel deploy` is needed.
+- The retired e-commerce app is preserved on branch `legacy-ecommerce` and tag `legacy-ecommerce-backup` for reference only; it is not deployed.
+- Owner console secrets (`ADMIN_SESSION_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `ADMIN_OWNER_EMAIL`) are stored as server-only Vercel environment variables, never in git.
+
+For manual deployment only:
+```bash
+pnpm lint && pnpm build
+npx vercel@latest deploy --prod --yes --project brielle-juici-press-website --scope briellejuicipress
+```

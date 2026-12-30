@@ -1,4 +1,4 @@
-name: Deploy Standalone Business Website
+name: Verify Website Build
 
 on:
   push:
@@ -7,13 +7,8 @@ on:
     types: [opened, synchronize]
   workflow_dispatch:
 
-env:
-  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-
 jobs:
-  verify-and-deploy:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout standalone repository
@@ -36,29 +31,9 @@ jobs:
       - name: Typecheck & lint
         run: pnpm lint
 
-      - name: Install Vercel CLI
-        run: npm install -g vercel
+      - name: Production build
+        run: pnpm build
 
-      - name: Pull Vercel project environment (preview)
-        if: github.event_name == 'pull_request'
-        run: vercel pull --yes --environment=preview
-
-      - name: Pull Vercel project environment (production)
-        if: github.event_name != 'pull_request'
-        run: vercel pull --yes --environment=production
-
-      - name: Build preview bundle
-        if: github.event_name == 'pull_request'
-        run: vercel build
-
-      - name: Build production bundle
-        if: github.event_name != 'pull_request'
-        run: vercel build --prod
-
-      - name: Deploy preview to Vercel
-        if: github.event_name == 'pull_request'
-        run: vercel deploy --prebuilt
-
-      - name: Deploy production to Vercel
-        if: github.event_name != 'pull_request'
-        run: vercel deploy --prebuilt --prod
+# Production deployments are handled automatically by Vercel's GitHub integration
+# on the brielle-juici-press-website project. To deploy manually instead:
+#   npx vercel@latest deploy --prod --yes --project brielle-juici-press-website --scope briellejuicipress

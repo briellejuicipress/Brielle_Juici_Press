@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SiteChrome } from "@/components/SiteChrome";
-import { SITE_CONFIG, SITE_URL } from "@/data/site";
+import { SITE_URL } from "@/data/site";
+import { getSiteContent } from "@/lib/content-store";
 import "./globals.css";
 
 const inter = localFont({
@@ -24,74 +25,77 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: `${SITE_CONFIG.brandName} | 100% Cold-Pressed Fruit Juice in Accra, Ghana`,
-    template: `%s | ${SITE_CONFIG.brandName}`,
-  },
-  description: SITE_CONFIG.description,
-  applicationName: SITE_CONFIG.brandName,
-  authors: [{ name: SITE_CONFIG.brandName }],
-  keywords: [
-    "BRIELLE JUICI PRESS",
-    "cold-pressed juice Accra",
-    "fresh fruit juice Ghana",
-    "natural juice beverages",
-    "no added sugar juice",
-    "THE ROYAL BOX",
-    "THE GOLDEN BOX",
-    "THE FESTIVE BOX",
-  ],
-  robots: {
-    index: true,
-    follow: true,
-  },
-  verification: {
-    google: SITE_CONFIG.verification.google,
-    other: SITE_CONFIG.verification.bing
-      ? { "msvalidate.01": SITE_CONFIG.verification.bing }
-      : undefined,
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_GH",
-    url: SITE_URL,
-    siteName: SITE_CONFIG.brandName,
-    title: `${SITE_CONFIG.brandName} | 100% Cold-Pressed Fruit Juice in Accra, Ghana`,
-    description: SITE_CONFIG.description,
-    images: [
-      {
-        url: "/products/the-royal-box.png",
-        width: 1024,
-        height: 1024,
-        alt: "BRIELLE JUICI PRESS - 100% Cold-Pressed Fruit Juices in Accra",
-      },
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: content.seo.homeTitle,
+      template: `%s | ${content.brand.brandName}`,
+    },
+    description: content.brand.description,
+    applicationName: content.brand.brandName,
+    authors: [{ name: content.brand.brandName }],
+    keywords: [
+      content.brand.brandName,
+      "cold-pressed juice Accra",
+      "fresh fruit juice Ghana",
+      "natural juice beverages",
+      "no added sugar juice",
+      ...content.products.curatedBoxes.map((box) => box.name),
     ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${SITE_CONFIG.brandName} | 100% Cold-Pressed Fruit Juice in Accra, Ghana`,
-    description: SITE_CONFIG.description,
-    images: ["/products/the-royal-box.png"],
-  },
-  icons: {
-    icon: "/favicon.ico",
-  },
-};
+    robots: {
+      index: true,
+      follow: true,
+    },
+    verification: {
+      google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+      other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+        ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION }
+        : undefined,
+    },
+    openGraph: {
+      type: "website",
+      locale: "en_GH",
+      url: SITE_URL,
+      siteName: content.brand.brandName,
+      title: content.seo.homeTitle,
+      description: content.brand.description,
+      images: [
+        {
+          url: content.images.royalBox,
+          width: 1024,
+          height: 1024,
+          alt: `${content.brand.brandName} - 100% Cold-Pressed Fruit Juices in Accra`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: content.seo.homeTitle,
+      description: content.brand.description,
+      images: [content.images.royalBox],
+    },
+    icons: {
+      icon: "/favicon.ico",
+    },
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const content = await getSiteContent();
+
   return (
     <html
       lang="en-GH"
       className={`${inter.variable} ${jetbrainsMono.variable} dark`}
     >
       <body className="min-h-dvh bg-[#050508] text-white antialiased">
-        <SiteChrome>{children}</SiteChrome>
+        <SiteChrome content={content}>{children}</SiteChrome>
       </body>
     </html>
   );

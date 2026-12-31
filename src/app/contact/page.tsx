@@ -1,29 +1,43 @@
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
-import { FAQS } from "@/data/products";
-import { buildWhatsAppUrl, SITE_CONFIG, SITE_URL } from "@/data/site";
+import { SITE_URL } from "@/data/site";
+import { buildWhatsAppUrl, interpolateContent } from "@/lib/content-schema";
+import { getSiteContent } from "@/lib/content-store";
 
-export const metadata: Metadata = {
-  title: "Contact Us, Accra Location & FAQs",
-  description:
-    "Contact BRIELLE JUICI PRESS at Janelle Apartment, Adjei-Kojo, Accra, Ghana. Open Monday to Sunday 8:00am - 8:00pm. Call or WhatsApp 0593953835 / 0248021918.",
-  alternates: { canonical: `${SITE_URL}/contact` },
-};
+export const dynamic = "force-dynamic";
 
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQS.map((item) => ({
-    "@type": "Question",
-    name: item.question,
-    acceptedAnswer: {
-      "@type": "Answer",
-      text: item.answer,
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return {
+    title: content.seo.contactTitle,
+    description: content.seo.contactDescription,
+    alternates: { canonical: `${SITE_URL}/contact` },
+    openGraph: {
+      title: content.seo.contactTitle,
+      description: content.seo.contactDescription,
+      url: `${SITE_URL}/contact`,
     },
-  })),
-};
+  };
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const content = await getSiteContent();
+  const contact = content.contactPage;
+  const t = (value: string) => interpolateContent(value, content);
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: content.faqs.map((item) => ({
+      "@type": "Question",
+      name: t(item.question),
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: t(item.answer),
+      },
+    })),
+  };
+
   return (
     <main className="mx-auto max-w-7xl space-y-14 px-4 py-12 sm:px-6 lg:px-8">
       <script
@@ -34,15 +48,13 @@ export default function ContactPage() {
       {/* Header */}
       <section className="mx-auto max-w-2xl space-y-3 text-center">
         <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
-          Reach Out To Us
+          {contact.eyebrow}
         </span>
         <h1 className="text-4xl font-extrabold text-white sm:text-5xl">
-          Get in Touch
+          {contact.heading}
         </h1>
         <p className="text-sm leading-relaxed text-neutral-400 sm:text-base">
-          Questions about daily Accra juice delivery, festive gift boxes,
-          corporate subscriptions, or event catering? Connect with our Adjei-Kojo
-          pressery team directly.
+          {contact.intro}
         </p>
       </section>
 
@@ -52,14 +64,12 @@ export default function ContactPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
             <MapPin className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-white">
-            Pressery &amp; Service Area
-          </h2>
+          <h2 className="text-base font-bold text-white">{contact.locationCardTitle}</h2>
           <p className="text-sm leading-relaxed text-neutral-400">
-            {SITE_CONFIG.location.fullAddress}
+            {content.location.fullAddress}
           </p>
           <p className="text-xs text-lime-400">
-            Service Coverage: {SITE_CONFIG.delivery.coverage}
+            Service Coverage: {content.delivery.coverage}
           </p>
         </div>
 
@@ -67,27 +77,26 @@ export default function ContactPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
             <Phone className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-white">
-            Phone &amp; WhatsApp Orders
-          </h2>
+          <h2 className="text-base font-bold text-white">{contact.phoneCardTitle}</h2>
           <p className="text-sm text-neutral-300">
             <a
-              href={`tel:${SITE_CONFIG.contact.internationalPhone}`}
+              href={`tel:${content.contact.internationalPhone}`}
               className="hover:underline"
             >
-              {SITE_CONFIG.contact.primaryPhone}
+              {content.contact.primaryPhone}
             </a>
             <span className="mx-2 text-neutral-600">/</span>
             <a
-              href={`tel:+233${SITE_CONFIG.contact.secondaryPhone.slice(1)}`}
+              href={`tel:+233${content.contact.secondaryPhone.replace(/^\+?0/, "")}`}
               className="hover:underline"
             >
-              {SITE_CONFIG.contact.secondaryPhone}
+              {content.contact.secondaryPhone}
             </a>
           </p>
           <a
             href={buildWhatsAppUrl(
-              "Hello BRIELLE JUICI PRESS, I would like to ask about an order."
+              content.contact.whatsappNumber,
+              `Hello ${content.brand.brandName}, I would like to ask about an order.`
             )}
             target="_blank"
             rel="noopener noreferrer"
@@ -102,28 +111,23 @@ export default function ContactPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
             <Mail className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-white">Email</h2>
+          <h2 className="text-base font-bold text-white">{contact.emailCardTitle}</h2>
           <p className="text-sm text-neutral-300">
-            <a
-              href={`mailto:${SITE_CONFIG.contact.email}`}
-              className="hover:underline"
-            >
-              {SITE_CONFIG.contact.email}
+            <a href={`mailto:${content.contact.email}`} className="hover:underline">
+              {content.contact.email}
             </a>
           </p>
-          <p className="text-xs text-neutral-400">
-            For orders, catering, and general inquiries.
-          </p>
+          <p className="text-xs text-neutral-400">{contact.emailNote}</p>
         </div>
 
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-6">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
             <Clock className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-white">Hours</h2>
-          <p className="text-sm text-neutral-300">{SITE_CONFIG.hours.summary}</p>
+          <h2 className="text-base font-bold text-white">{contact.hoursCardTitle}</h2>
+          <p className="text-sm text-neutral-300">{content.hours.summary}</p>
           <p className="border-t border-white/8 pt-3 text-xs text-neutral-500">
-            Direct Messaging: Official WhatsApp Business ({SITE_CONFIG.contact.primaryPhone}) is our active social and instant-order channel.
+            {t(contact.hoursNote)}
           </p>
         </div>
       </section>
@@ -136,25 +140,25 @@ export default function ContactPage() {
       >
         <div className="max-w-2xl">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-lime-400">
-            Frequently Asked Questions
+            {contact.faqEyebrow}
           </p>
           <h2
             id="faq-heading"
             className="mt-2 text-3xl font-extrabold text-white"
           >
-            Ordering, Delivery &amp; Ingredient Answers
+            {contact.faqHeading}
           </h2>
         </div>
 
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          {FAQS.map((faq) => (
+          {content.faqs.map((faq) => (
             <article
               key={faq.question}
               className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-6"
             >
-              <h3 className="text-sm font-bold text-white">{faq.question}</h3>
+              <h3 className="text-sm font-bold text-white">{t(faq.question)}</h3>
               <p className="mt-2 text-sm leading-relaxed text-neutral-400">
-                {faq.answer}
+                {t(faq.answer)}
               </p>
             </article>
           ))}

@@ -1,8 +1,14 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/data/site";
+import { getSiteContent } from "@/lib/content-store";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const content = await getSiteContent();
+  const absolute = (path: string) =>
+    path.startsWith("http") ? path : `${SITE_URL}${path}`;
+  const lastModified = new Date(content.updatedAt);
 
   return [
     {
@@ -10,7 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "weekly",
       priority: 1,
-      images: [`${SITE_URL}/images/hero-bottles.png`],
+      images: [absolute(content.images.hero)],
     },
     {
       url: `${SITE_URL}/products`,
@@ -18,9 +24,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.9,
       images: [
-        `${SITE_URL}/products/the-royal-box.png`,
-        `${SITE_URL}/products/the-golden-box.png`,
-        `${SITE_URL}/products/the-festive-box.png`,
+        absolute(content.images.royalBox),
+        absolute(content.images.goldenBox),
+        absolute(content.images.festiveBox),
       ],
     },
     {

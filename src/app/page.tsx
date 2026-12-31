@@ -10,29 +10,33 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import {
-  CURATED_BOXES,
-  HOME_HIGHLIGHTS,
-  SIGNATURE_BLENDS,
-} from "@/data/products";
-import { buildWhatsAppUrl, SITE_CONFIG, SITE_URL } from "@/data/site";
+import { SITE_URL } from "@/data/site";
+import { buildWhatsAppUrl, formatGhs } from "@/lib/content-schema";
+import { getSiteContent } from "@/lib/content-store";
 
-export const metadata: Metadata = {
-  title: `${SITE_CONFIG.brandName} | 100% Cold-Pressed Fruit Juice in Accra, Ghana`,
-  description: SITE_CONFIG.description,
-  alternates: { canonical: `${SITE_URL}/` },
-};
+export const dynamic = "force-dynamic";
 
-const MARQUEE_ITEMS = [
-  "Cold-pressed daily in Accra",
-  "No added sugar",
-  "No added water",
-  "100% real fruit",
-  "Free delivery over GH₵ 150",
-  "Bottled within 24 hours",
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return {
+    title: { absolute: content.seo.homeTitle },
+    description: content.brand.description,
+    alternates: { canonical: `${SITE_URL}/` },
+    openGraph: {
+      title: content.seo.homeTitle,
+      description: content.brand.description,
+      url: `${SITE_URL}/`,
+    },
+  };
+}
 
-export default function HomePage() {
+const BADGE_ICONS = [Leaf, Ban, Droplets];
+
+export default async function HomePage() {
+  const content = await getSiteContent();
+  const home = content.home;
+  const marquee = home.marqueeItems;
+
   return (
     <main>
       {/* Hero Section */}
@@ -69,19 +73,17 @@ export default function HomePage() {
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
                 </span>
                 <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-white sm:text-xs">
-                  {SITE_CONFIG.tagline}
+                  {content.brand.tagline}
                 </span>
               </div>
 
               <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                100% Cold-Pressed
-                <span className="text-shiny mt-1 block">Fresh Juices</span>
+                {home.heroTitleLine1}
+                <span className="text-shiny mt-1 block">{home.heroTitleLine2}</span>
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-neutral-300 sm:text-lg">
-                Real fruits pressed daily in Adjei-Kojo, Accra. Natural cold-pressed
-                fruit beverages and curated gift boxes with zero added sugar, zero
-                added water, and chilled delivery across Greater Accra.
+                {home.heroDescription}
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -89,7 +91,7 @@ export default function HomePage() {
                   href="/products"
                   className="shine group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-black shadow-[0_0_24px_rgba(255,255,255,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-200 hover:shadow-[0_10px_32px_-8px_rgba(255,255,255,0.55)]"
                 >
-                  <span>Explore Products</span>
+                  <span>{home.primaryCtaLabel}</span>
                   <ArrowRight
                     className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"
@@ -100,7 +102,7 @@ export default function HomePage() {
                   href="/contact"
                   className="group inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/20 bg-transparent px-7 py-3.5 text-sm font-medium text-white transition-all duration-300 hover:border-white/45 hover:bg-white/5"
                 >
-                  <span>Contact &amp; Bulk Inquiries</span>
+                  <span>{home.secondaryCtaLabel}</span>
                   <ArrowRight
                     className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"
@@ -109,41 +111,24 @@ export default function HomePage() {
               </div>
 
               <div className="grid max-w-lg grid-cols-2 gap-4 border-t border-white/10 pt-8 sm:grid-cols-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-neutral-800/70 text-white">
-                    <Leaf className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold leading-tight text-white">100%</p>
-                    <p className="text-[11px] leading-tight text-neutral-400">
-                      Cold-Pressed
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-neutral-800/70 text-white">
-                    <Ban className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold leading-tight text-white">
-                      No Added
-                    </p>
-                    <p className="text-[11px] leading-tight text-neutral-400">Sugar</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-neutral-800/70 text-white">
-                    <Droplets className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold leading-tight text-white">
-                      No Added
-                    </p>
-                    <p className="text-[11px] leading-tight text-neutral-400">Water</p>
-                  </div>
-                </div>
+                {home.heroBadges.map((badge, idx) => {
+                  const Icon = BADGE_ICONS[idx % BADGE_ICONS.length];
+                  return (
+                    <div key={badge.label + badge.value} className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-neutral-800/70 text-white">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold leading-tight text-white">
+                          {badge.value}
+                        </p>
+                        <p className="text-[11px] leading-tight text-neutral-400">
+                          {badge.label}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -155,8 +140,8 @@ export default function HomePage() {
                 />
                 <div className="relative aspect-[1478/1154] drop-shadow-[0_30px_60px_rgba(0,0,0,0.85)]">
                   <Image
-                    src="/images/hero-bottles.png"
-                    alt="BRIELLE JUICI PRESS 100% cold-pressed fresh fruit juices and natural fruit beverages in Accra, Ghana"
+                    src={content.images.hero}
+                    alt={`${content.brand.brandName} 100% cold-pressed fresh fruit juices and natural fruit beverages in ${content.location.city}, ${content.location.country}`}
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 600px"
@@ -168,24 +153,23 @@ export default function HomePage() {
                   <ShieldCheck className="h-4 w-4 text-lime-400" aria-hidden="true" />
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                      Freshness
+                      {home.freshnessLabel}
                     </p>
                     <p className="text-[10px] text-neutral-400">
-                      Guaranteed daily
+                      {home.freshnessValue}
                     </p>
                   </div>
                 </div>
 
                 <div className="absolute -right-1 top-8 hidden items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0b0b0b]/90 px-4 py-2.5 shadow-xl backdrop-blur-md sm:flex">
-                  <Sparkles
-                    className="h-4 w-4 text-lime-400"
-                    aria-hidden="true"
-                  />
+                  <Sparkles className="h-4 w-4 text-lime-400" aria-hidden="true" />
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                      Chilled Dispatch
+                      {home.dispatchLabel}
                     </p>
-                    <p className="text-[10px] text-neutral-400">8:00am – 8:00pm Daily</p>
+                    <p className="text-[10px] text-neutral-400">
+                      {home.dispatchValue}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -204,7 +188,7 @@ export default function HomePage() {
                 aria-hidden={dup === 1}
                 className="flex shrink-0 items-center gap-10 pr-10"
               >
-                {MARQUEE_ITEMS.map((item) => (
+                {marquee.map((item) => (
                   <span key={item} className="flex items-center gap-10">
                     <span className="whitespace-nowrap">{item}</span>
                     <span className="text-white/60">✦</span>
@@ -226,17 +210,17 @@ export default function HomePage() {
           <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
-                Curated Juice Collections
+                {home.boxesEyebrow}
               </p>
               <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                Festive &amp; Gift Packages
+                {home.boxesHeading}
               </h2>
             </div>
             <Link
               href="/products"
               className="group inline-flex items-center gap-1.5 text-sm font-semibold text-white transition-colors hover:text-neutral-300"
             >
-              <span>View Full Menu &amp; Blends</span>
+              <span>{home.boxesLinkLabel}</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
                 aria-hidden="true"
@@ -245,7 +229,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {CURATED_BOXES.map((box) => (
+            {content.products.curatedBoxes.map((box) => (
               <article
                 key={box.id}
                 className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#121212] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)]"
@@ -270,9 +254,7 @@ export default function HomePage() {
                     <p className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
                       {box.totalVolume}
                     </p>
-                    <h3 className="mt-1 text-lg font-bold text-white">
-                      {box.name}
-                    </h3>
+                    <h3 className="mt-1 text-lg font-bold text-white">{box.name}</h3>
                     <p className="mt-0.5 text-xs text-neutral-400">
                       {box.packSize} · {box.occasion}
                     </p>
@@ -285,7 +267,8 @@ export default function HomePage() {
                   </span>
                   <a
                     href={buildWhatsAppUrl(
-                      `Hello BRIELLE JUICI PRESS, I would like to order ${box.name} (${box.packSize}, ${box.priceFormatted}).`
+                      content.contact.whatsappNumber,
+                      `Hello ${content.brand.brandName}, I would like to order ${box.name} (${box.packSize}, ${box.priceFormatted}).`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -307,26 +290,26 @@ export default function HomePage() {
           <div className="mb-8 flex flex-col justify-between gap-3 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
-                250ml · 350ml · 500ml Bottles
+                {home.blendsEyebrow}
               </p>
               <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-                Six Signature Cold-Pressed Blends
+                {home.blendsHeading}
               </h2>
             </div>
             <Link
               href="/products#blends"
               className="group inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-300 hover:text-white"
             >
-              <span>See All Flavours &amp; Sizes</span>
+              <span>{home.blendsLinkLabel}</span>
               <ArrowRight
-                className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
                 aria-hidden="true"
               />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SIGNATURE_BLENDS.map((blend) => (
+            {content.products.signatureBlends.map((blend) => (
               <div
                 key={blend.code}
                 className="flex items-center justify-between gap-4 rounded-2xl border border-white/8 bg-[#0b0b0b] p-4 transition-colors hover:border-white/25"
@@ -336,14 +319,12 @@ export default function HomePage() {
                     {blend.code}
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-white">
-                      {blend.name}
-                    </h3>
+                    <h3 className="text-sm font-bold text-white">{blend.name}</h3>
                     <p className="text-xs text-neutral-400">{blend.pairing}</p>
                   </div>
                 </div>
                 <span className="font-mono-label shrink-0 text-xs font-semibold text-neutral-200">
-                  From GH₵ {blend.priceFromGhs} (250ml)
+                  {home.blendPricePrefix} {formatGhs(blend.priceFromGhs, content.delivery.currencySymbol)} {home.blendPriceSuffix}
                 </span>
               </div>
             ))}
@@ -351,10 +332,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4-Column Highlights */}
+      {/* Highlights */}
       <section className="border-y border-white/5 bg-black py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 text-center sm:px-6 md:grid-cols-4 lg:px-8">
-          {HOME_HIGHLIGHTS.map((item) => (
+          {home.highlights.map((item) => (
             <div
               key={item.title}
               className="rounded-xl border border-white/8 bg-white/[0.02] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/25"
@@ -362,9 +343,7 @@ export default function HomePage() {
               <p className="text-2xl font-black text-white sm:text-3xl">
                 {item.value}
               </p>
-              <p className="mt-1 text-xs font-semibold text-white">
-                {item.title}
-              </p>
+              <p className="mt-1 text-xs font-semibold text-white">{item.title}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
                 {item.subtitle}
               </p>
@@ -382,43 +361,40 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-300">
             <Sparkles className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-            <span>Pressed for you, today</span>
+            <span>{home.ctaEyebrow}</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
-            Your daily dose of{" "}
-            <span className="text-shiny inline-block">pure goodness</span>
+            {home.ctaHeadingLine1}{" "}
+            <span className="text-shiny inline-block">{home.ctaHeadingLine2}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
-            Curated festive boxes and pure cold-pressed blends. Zero shortcuts.
-            Delivered chilled across Greater Accra daily from 8:00am to 8:00pm.
+            {home.ctaDescription}
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <a
               href={buildWhatsAppUrl(
-                "Hello BRIELLE JUICI PRESS, I would like to place an order for cold-pressed juice."
+                content.contact.whatsappNumber,
+                `Hello ${content.brand.brandName}, I would like to place an order for cold-pressed juice.`
               )}
               target="_blank"
               rel="noopener noreferrer"
               className="shine group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-8 py-3.5 text-sm font-bold text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-all hover:-translate-y-0.5 hover:bg-neutral-200"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Order on WhatsApp</span>
+              <span>{home.ctaPrimaryLabel}</span>
             </a>
             <Link
               href="/products"
               className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/25 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/5"
             >
-              <span>Browse Products</span>
-              <ArrowRight
-                className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                aria-hidden="true"
-              />
+              <span>{home.ctaSecondaryLabel}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href="/contact"
               className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-medium text-neutral-200 transition-colors hover:border-white/40 hover:bg-white/5"
             >
-              <span>Contact Us</span>
+              <span>{home.ctaTertiaryLabel}</span>
             </Link>
           </div>
         </div>

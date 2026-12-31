@@ -1,6 +1,12 @@
-import { SITE_CONFIG } from "@/data/site";
+import type { SiteContent } from "@/lib/content-schema";
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
+export function BrandMark({
+  content,
+  compact = false,
+}: {
+  content: SiteContent;
+  compact?: boolean;
+}) {
   return (
     <div className="inline-flex flex-col items-center justify-center select-none">
       <div className="mb-0.5 flex items-center justify-center">
@@ -33,12 +39,12 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
             : "text-base tracking-[0.18em] sm:text-lg sm:tracking-[0.25em]"
         }`}
       >
-        {SITE_CONFIG.shortName}
+        {content.brand.shortName}
       </span>
       <div className="mt-0.5 flex items-center gap-1 sm:gap-1.5">
         <span className="h-[1px] w-2 bg-white/60 sm:w-2.5" />
         <span className="text-[7.5px] font-medium uppercase tracking-[0.16em] text-neutral-300 sm:text-[8px] sm:tracking-[0.22em]">
-          {SITE_CONFIG.subMark}
+          {content.brand.subMark}
         </span>
         <span className="h-[1px] w-2 bg-white/60 sm:w-2.5" />
       </div>

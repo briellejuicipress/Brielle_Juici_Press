@@ -1,61 +1,30 @@
-export interface NavItem {
-  label: string;
-  href: "/" | "/products" | "/about" | "/delivery" | "/contact";
-}
+/**
+ * Static defaults and canonical origin.
+ *
+ * Live content is loaded at request time by `src/lib/content-store.ts` from
+ * Vercel Blob; these exports describe the factory defaults used before the
+ * first dashboard edit (and during local builds without blob credentials).
+ */
+import { buildWhatsAppUrl } from "@/lib/content-schema";
+import { DEFAULT_CONTENT } from "./default-content";
+
+export type NavItem = (typeof DEFAULT_CONTENT.navigation)[number];
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://briellejuicipress.com"
 ).replace(/\/+$/, "");
 
 export const SITE_CONFIG = {
-  brandName: "BRIELLE JUICI PRESS",
-  shortName: "BRIELLE",
-  subMark: "JUICI PRESS",
-  tagline: "Pure. Fresh. Powerful.",
-  description:
-    "100% cold-pressed fruit juices and curated festive boxes crafted daily in Adjei-Kojo, Accra, Ghana. Zero added sugar, zero added water, cold-chain delivered.",
-  location: {
-    street: "Janelle Apartment, Adjei-Kojo",
-    city: "Accra",
-    region: "Greater Accra",
-    country: "Ghana",
-    countryCode: "GH",
-    fullAddress: "Janelle Apartment, Adjei-Kojo, Accra, Greater Accra, Ghana",
-  },
-  hours: {
-    days: "Monday - Sunday",
-    time: "8:00am - 8:00pm",
-    summary: "Monday - Sunday, 8:00am - 8:00pm",
-  },
-  contact: {
-    primaryPhone: "0593953835",
-    secondaryPhone: "0248021918",
-    internationalPhone: "+233593953835",
-    email: "briellejuicipress.info@gmail.com",
-    whatsappNumber: "233593953835",
-  },
-  delivery: {
-    currency: "GHS",
-    currencySymbol: "GH₵",
-    standardFeeGhs: 10,
-    freeThresholdGhs: 150,
-    coverage: "Accra & Greater Accra",
-  },
+  ...DEFAULT_CONTENT.brand,
+  location: DEFAULT_CONTENT.location,
+  hours: DEFAULT_CONTENT.hours,
+  contact: DEFAULT_CONTENT.contact,
+  delivery: DEFAULT_CONTENT.delivery,
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
     bing: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
   },
-  navItems: [
-    { label: "Home", href: "/" },
-    { label: "About Us", href: "/about" },
-    { label: "Our Products", href: "/products" },
-    { label: "Ordering & Delivery", href: "/delivery" },
-    { label: "Contact Us", href: "/contact" },
-  ] satisfies NavItem[],
-} as const;
+  navItems: DEFAULT_CONTENT.navigation,
+};
 
-export function buildWhatsAppUrl(message?: string): string {
-  const base = `https://wa.me/${SITE_CONFIG.contact.whatsappNumber}`;
-  if (!message) return base;
-  return `${base}?text=${encodeURIComponent(message)}`;
-}
+export { buildWhatsAppUrl };

@@ -157,7 +157,13 @@ export function AdminLoginView({
       }
       if (!res.ok || !body.ok) {
         setTotpCode("");
-        setError(body.error ?? "Invalid or expired authenticator code.");
+        const message = body.error ?? "Invalid or expired authenticator code.";
+        if (message.includes("Session challenge expired")) {
+          await resetToCredentials();
+          setNotice("Verification window expired. Enter your password again to start a fresh challenge.");
+          return;
+        }
+        setError(message);
         return;
       }
       router.replace(body.redirectTo ?? redirectTarget);

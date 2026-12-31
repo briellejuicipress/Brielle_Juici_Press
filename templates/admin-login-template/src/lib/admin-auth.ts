@@ -107,7 +107,7 @@ export function readAdminSession(cookieValue?: string | null): AdminSession | nu
 }
 
 export const ADMIN_PENDING_COOKIE_NAME = `${ADMIN_COOKIE_NAME}-mfa`;
-const PENDING_TTL_SECONDS = 5 * 60;
+const PENDING_TTL_SECONDS = 15 * 60;
 
 /** Short-lived, single-purpose token between password check and TOTP check. */
 export function createPendingMfaToken(): string {

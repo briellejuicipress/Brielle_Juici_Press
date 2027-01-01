@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { SiteChrome } from "@/components/SiteChrome";
 import { SITE_URL } from "@/data/site";
 import { getSiteContent } from "@/lib/content-store";
+import { getAdminState } from "@/lib/admin-state-store";
 import "./globals.css";
 
 const inter = localFont({
@@ -87,15 +88,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const content = await getSiteContent();
+  const [content, adminState] = await Promise.all([getSiteContent(), getAdminState()]);
 
   return (
     <html
       lang="en-GH"
       className={`${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-dvh bg-[#050508] text-white antialiased">
-        <SiteChrome content={content}>{children}</SiteChrome>
+      <body className="min-h-dvh bg-[#050508] text-white antialiased" data-motion={adminState.theme.motionEnabled ? "on" : "off"}>
+        <SiteChrome content={content} adminState={adminState}>{children}</SiteChrome>
       </body>
     </html>
   );

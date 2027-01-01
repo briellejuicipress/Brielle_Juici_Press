@@ -210,6 +210,15 @@
   }
 }
 
+.motion-off .text-shiny,
+.motion-off .aurora-blob,
+.motion-off .marquee-track,
+.motion-off .shine::after,
+.motion-off [class*="animate-"] {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

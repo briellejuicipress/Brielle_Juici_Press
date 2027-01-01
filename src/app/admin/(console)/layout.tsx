@@ -3,37 +3,32 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SITE_URL } from "@/data/site";
 import { ADMIN_COOKIE_NAME, readAdminSession } from "@/lib/admin-auth";
+import { getSiteContent } from "@/lib/content-store";
 import { isContentStoreConfigured, isImageStoreConfigured } from "@/lib/content-schema";
-import { getContentHistory, getSiteContent } from "@/lib/content-store";
-import { AdminDashboard } from "./admin-dashboard";
-import { SignOutButton } from "./sign-out-button";
+import { AdminShell } from "@/components/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Website Dashboard",
+  title: { default: "Admin Console", template: "%s | Admin Console" },
   robots: { index: false, follow: false },
 };
 
-export default async function AdminPage() {
+export default async function AdminConsoleLayout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();
   if (!readAdminSession(jar.get(ADMIN_COOKIE_NAME)?.value)) {
     redirect("/admin/login?reason=session_required");
   }
 
-  const [content, history] = await Promise.all([
-    getSiteContent(),
-    getContentHistory(),
-  ]);
+  const content = await getSiteContent();
 
   return (
-    <AdminDashboard
-      initialContent={content}
-      initialHistory={history}
-      storeConfigured={isContentStoreConfigured()}
-      imagesConfigured={isImageStoreConfigured()}
+    <AdminShell
       brandName={content.brand.brandName}
       siteUrl={SITE_URL}
-      signOutControl={<SignOutButton />}
-    />
+      storeConfigured={isContentStoreConfigured()}
+      imagesConfigured={isImageStoreConfigured()}
+    >
+      {children}
+    </AdminShell>
   );
 }

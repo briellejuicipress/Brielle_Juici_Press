@@ -1,13 +1,14 @@
 import { MessageCircle } from "lucide-react";
 import { buildWhatsAppUrl, type SiteContent } from "@/lib/content-schema";
+import type { AdminState } from "@/lib/admin-state";
 
-export function WhatsAppFab({ content }: { content: SiteContent }) {
+export function WhatsAppFab({ content, adminState }: { content: SiteContent; adminState?: AdminState }) {
+  const message =
+    adminState?.social.whatsappDefaultMessage?.trim() ||
+    `Hello ${content.brand.brandName}, I would like to order cold-pressed juice or inquire about a festive box.`;
   return (
     <a
-      href={buildWhatsAppUrl(
-        content.contact.whatsappNumber,
-        `Hello ${content.brand.brandName}, I would like to order cold-pressed juice or inquire about a festive box.`
-      )}
+      href={buildWhatsAppUrl(content.contact.whatsappNumber, message)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Order or chat with ${content.brand.brandName} on WhatsApp`}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { Clock, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
 import { SITE_URL } from "@/data/site";
 import { buildWhatsAppUrl, interpolateContent } from "@/lib/content-schema";
@@ -24,6 +25,7 @@ export default async function ContactPage() {
   const content = await getSiteContent();
   const contact = content.contactPage;
   const t = (value: string) => interpolateContent(value, content);
+  const order = (contact.sectionOrder?.length ? contact.sectionOrder : ["intro","details","faqs"]).filter((id)=> (contact.sections as any)?.[id]?.enabled !== false);
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -38,14 +40,8 @@ export default async function ContactPage() {
     })),
   };
 
-  return (
-    <main className="mx-auto max-w-7xl space-y-14 px-4 py-12 sm:px-6 lg:px-8">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
-
-      {/* Header */}
+  const blocks: Record<string, React.ReactNode> = {
+    intro: (
       <section className="mx-auto max-w-2xl space-y-3 text-center">
         <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
           {contact.eyebrow}
@@ -57,8 +53,8 @@ export default async function ContactPage() {
           {contact.intro}
         </p>
       </section>
-
-      {/* Contact Cards */}
+    ),
+    details: (
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-6">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -131,8 +127,8 @@ export default async function ContactPage() {
           </p>
         </div>
       </section>
-
-      {/* FAQs */}
+    ),
+    faqs: (
       <section
         id="faq"
         aria-labelledby="faq-heading"
@@ -164,6 +160,19 @@ export default async function ContactPage() {
           ))}
         </div>
       </section>
+    ),
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-14 px-4 py-12 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
+      {order.map((id) => {
+        const block = blocks[id];
+        return block ? <Fragment key={id}>{block}</Fragment> : null;
+      })}
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import {
   ArrowRight,
   Ban,
@@ -36,11 +37,23 @@ export default async function HomePage() {
   const content = await getSiteContent();
   const home = content.home;
   const marquee = home.marqueeItems;
+  const featuredSlugs = home.featuredProductSlugs ?? [];
+  const featuredBoxes = featuredSlugs.length
+    ? content.products.curatedBoxes.filter((box) => featuredSlugs.includes(box.slug))
+    : content.products.curatedBoxes;
+  const featuredBlends = featuredSlugs.length
+    ? content.products.signatureBlends.filter((blend) => featuredSlugs.includes(blend.slug))
+    : content.products.signatureBlends;
+  const order = (home.sectionOrder?.length ? home.sectionOrder : ["hero","marquee","boxes","blends","highlights","cta"]).filter((id) => (home.sections as any)?.[id]?.enabled !== false);
 
-  return (
-    <main>
+  const blocks: Record<string, React.ReactNode> = {
+    hero: (
+      <>
       {/* Hero Section */}
       <section className="bg-noise relative overflow-hidden pb-16 pt-8 lg:pb-24 lg:pt-12">
+        {home.heroBackgroundStyle === "video" && home.heroVideoUrl ? (
+          <video className="absolute inset-0 h-full w-full object-cover opacity-25" src={home.heroVideoUrl} autoPlay muted loop playsInline />
+        ) : null}
         <div
           aria-hidden="true"
           className="aurora-blob -right-24 top-[-180px] h-[520px] w-[520px] bg-[radial-gradient(circle,rgba(101,163,13,0.48),transparent_65%)]"
@@ -88,7 +101,7 @@ export default async function HomePage() {
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
                 <Link
-                  href="/products"
+                  href={home.primaryCtaHref || "/products"}
                   className="shine group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-black shadow-[0_0_24px_rgba(255,255,255,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-200 hover:shadow-[0_10px_32px_-8px_rgba(255,255,255,0.55)]"
                 >
                   <span>{home.primaryCtaLabel}</span>
@@ -99,7 +112,7 @@ export default async function HomePage() {
                 </Link>
 
                 <Link
-                  href="/contact"
+                  href={home.secondaryCtaHref || "/contact"}
                   className="group inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/20 bg-transparent px-7 py-3.5 text-sm font-medium text-white transition-all duration-300 hover:border-white/45 hover:bg-white/5"
                 >
                   <span>{home.secondaryCtaLabel}</span>
@@ -177,8 +190,12 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
+      </>
+    ),
+    marquee: (
+      <>
       {/* Promise Marquee */}
+      
       <div className="border-y border-white/5 bg-[#0a0a0a] py-4">
         <div className="marquee text-[11px] font-semibold uppercase tracking-[0.28em] text-neutral-400">
           <div className="marquee-track">
@@ -199,8 +216,12 @@ export default async function HomePage() {
           </div>
         </div>
       </div>
-
+      </>
+    ),
+    boxes: (
+      <>
       {/* Curated Boxes Showcase */}
+      
       <section className="relative overflow-hidden border-b border-white/5 bg-[#0a0a0a] py-16 lg:py-20">
         <div
           aria-hidden="true"
@@ -229,7 +250,7 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {content.products.curatedBoxes.map((box) => (
+            {featuredBoxes.map((box) => (
               <article
                 key={box.id}
                 className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#121212] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)]"
@@ -283,8 +304,13 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
+      
+      </>
+    ),
+    blends: (
+      <>
       {/* Six Signature Blends Snapshot */}
+      
       <section className="bg-[#050508] py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-8 flex flex-col justify-between gap-3 md:flex-row md:items-end">
@@ -309,7 +335,7 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {content.products.signatureBlends.map((blend) => (
+            {featuredBlends.map((blend) => (
               <div
                 key={blend.code}
                 className="flex items-center justify-between gap-4 rounded-2xl border border-white/8 bg-[#0b0b0b] p-4 transition-colors hover:border-white/25"
@@ -331,10 +357,29 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
+      
+      </>
+    ),
+    highlights: (
+      <>
+      {home.brandIntroHeading && (
+        <section className="border-b border-white/5 bg-[#090909] py-12">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">{home.brandIntroEyebrow}</p>
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{home.brandIntroHeading}</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-neutral-300">{home.brandIntroBody}</p>
+          </div>
+        </section>
+      )}
       {/* Highlights */}
       <section className="border-y border-white/5 bg-black py-12">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 text-center sm:px-6 md:grid-cols-4 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {home.featuredSectionsHeading ? (
+            <h2 className="mb-6 text-center text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              {home.featuredSectionsHeading}
+            </h2>
+          ) : null}
+          <div className="grid grid-cols-2 gap-4 text-center sm:px-0 md:grid-cols-4">
           {home.highlights.map((item) => (
             <div
               key={item.title}
@@ -349,10 +394,15 @@ export default async function HomePage() {
               </p>
             </div>
           ))}
+          </div>
         </div>
       </section>
-
+      </>
+    ),
+    cta: (
+      <>
       {/* Bottom CTA */}
+      
       <section className="relative overflow-hidden py-20">
         <div
           aria-hidden="true"
@@ -384,14 +434,14 @@ export default async function HomePage() {
               <span>{home.ctaPrimaryLabel}</span>
             </a>
             <Link
-              href="/products"
+              href={home.primaryCtaHref || "/products"}
               className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/25 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/5"
             >
               <span>{home.ctaSecondaryLabel}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
-              href="/contact"
+              href={home.secondaryCtaHref || "/contact"}
               className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-medium text-neutral-200 transition-colors hover:border-white/40 hover:bg-white/5"
             >
               <span>{home.ctaTertiaryLabel}</span>
@@ -399,6 +449,26 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      </>
+    ),
+  };
+
+  return (
+    <main>
+      {home.promoBannerEnabled && home.promoBannerText ? (
+        <div className="border-b border-lime-400/20 bg-lime-400/10">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <p className="text-sm text-neutral-100"><span className="mr-2 text-[10px] font-bold uppercase tracking-[0.2em] text-lime-300">{home.promoBannerEyebrow}</span>{home.promoBannerText}</p>
+            {home.promoBannerCtaLabel ? <Link href={home.promoBannerCtaHref || "/products"} className="text-xs font-bold uppercase tracking-[0.14em] text-lime-300 underline underline-offset-4">{home.promoBannerCtaLabel}</Link> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {order.map((id) => {
+        const block = blocks[id];
+        return block ? <Fragment key={id}>{block}</Fragment> : null;
+      })}
+
     </main>
   );
 }

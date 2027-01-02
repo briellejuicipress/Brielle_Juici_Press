@@ -73,6 +73,37 @@ const TABS: { id: ContentTabId; label: string; description: string; icon: typeof
 
 const TOKEN_HINT = `Shortcuts you can use: ${CONTENT_TOKENS_HELP}`;
 
+
+function SectionControls<T extends string>({ title, ids, labels, orderPath, sectionsPath, value, set }: { title:string; ids: readonly T[]; labels: Record<T,string>; orderPath:string; sectionsPath:string; value: any; set:(p:string,v:unknown)=>void }) {
+  const order = ((value?.sectionOrder?.length ? value.sectionOrder : ids) as T[]).filter((id, i, arr) => ids.includes(id) && arr.indexOf(id)===i);
+  for (const id of ids) if (!order.includes(id)) order.push(id);
+  const sections = value?.sections ?? {};
+  const move = (idx:number, dir:-1|1) => {
+    const next=[...order]; const j=idx+dir; if(j<0||j>=next.length) return; const t=next[idx]; next[idx]=next[j]; next[j]=t; set(orderPath,next);
+  };
+  return (
+    <Card title={title} description="Reorder or hide sections. Hidden sections stay saved and can be restored.">
+      <div className="space-y-2">
+        {order.map((id, idx) => {
+          const enabled = sections?.[id]?.enabled !== false;
+          return (
+            <div key={String(id)} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={()=>set(sectionsPath + "." + String(id) + ".enabled", !enabled)} className={"h-5 w-9 rounded-full transition " + (enabled?"bg-lime-400/80":"bg-white/15")} aria-label={"Toggle " + String(id)}><span className={"block h-4 w-4 rounded-full bg-white transition " + (enabled?"translate-x-4":"translate-x-0.5")} /></button>
+                <span className={"text-sm " + (enabled?"text-neutral-100":"text-neutral-500")}>{labels[id]}</span>
+                {!enabled && <span className="text-[10px] uppercase tracking-[0.14em] text-neutral-500">Hidden</span>}
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={()=>move(idx,-1)} className="rounded-md border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/5">Up</button>
+                <button type="button" onClick={()=>move(idx,1)} className="rounded-md border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/5">Down</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
 interface EditorContextValue { c: SiteContent; set: (path: string, value: unknown) => void; disabled: boolean; }
 const EditorContext = createContext<EditorContextValue | null>(null);
 function useEditor(): EditorContextValue { const value = useContext(EditorContext); if (!value) throw new Error("Editor context missing"); return value; }
@@ -104,6 +135,8 @@ export function ContentManager({
   const [saving, setSaving] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<ImageSlot | null>(null);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<"desktop"|"tablet"|"mobile">("desktop");
+  const [previewMode, setPreviewMode] = useState<"draft"|"live">("live");
   const importRef = useRef<HTMLInputElement | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(published);
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
@@ -111,7 +144,20 @@ export function ContentManager({
   const set = (path: string, value: unknown) => { setDraft((prev) => setByPath(prev, path, value)); setNotice(null); };
   const syncFromServer = (content: SiteContent, nextHistory?: ContentHistoryEntry[]) => { setPublished(content); setDraft(clone(content)); if (nextHistory) setHistory(nextHistory); };
 
+  const saveDraft = async () => {
+    setSaving(true); setNotice(null);
+    try {
+      const res = await fetch("/api/admin/content/draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; content?: SiteContent; error?: string };
+      if (!res.ok || !body.ok || !body.content) throw new Error(body.error ?? "Unable to save draft.");
+      setDraft(clone(body.content));
+      setNotice({ type: "success", text: "Draft saved. Use Preview draft to review it on the real site before publishing." });
+    } catch (error) { setNotice({ type: "error", text: error instanceof Error ? error.message : "Unable to save draft." }); }
+    finally { setSaving(false); }
+  };
+
   const publish = async () => {
+    if (!window.confirm("Publish these changes to the live website now? A snapshot will be saved so you can restore it later.")) return;
     setSaving(true); setNotice(null);
     try {
       const res = await fetch("/api/admin/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
@@ -121,6 +167,12 @@ export function ContentManager({
       setNotice({ type: "success", text: "Published. Your changes are live on the website now." });
     } catch (error) { setNotice({ type: "error", text: error instanceof Error ? error.message : "Unable to publish changes." }); }
     finally { setSaving(false); }
+  };
+
+  const setPreview = async (mode: "draft"|"live") => {
+    await fetch("/api/admin/content/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }) }).catch(() => null);
+    setPreviewMode(mode);
+    window.open(siteUrl, "_blank", "noopener,noreferrer");
   };
 
   const discard = () => { setDraft(clone(published)); setNotice({ type: "success", text: "Unsaved edits discarded." }); };
@@ -191,11 +243,13 @@ export function ContentManager({
             </span>
             <span className="text-xs text-neutral-500">Last published: {formatTimestamp(published.updatedAt)}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void setPreview("draft")} disabled={!storeConfigured || saving} className="min-h-[40px] rounded-full border border-white/15 px-4 text-xs font-semibold text-neutral-200 hover:bg-white/5 disabled:opacity-40">Preview draft</button>
+            <button type="button" onClick={() => void saveDraft()} disabled={!storeConfigured || saving} className="min-h-[40px] rounded-full border border-lime-400/30 bg-lime-400/10 px-4 text-xs font-semibold text-lime-200 hover:bg-lime-400/15 disabled:opacity-40">{saving ? "Saving..." : "Save draft"}</button>
             {dirty && <button type="button" onClick={discard} disabled={saving} className="min-h-[40px] rounded-full border border-white/15 px-4 text-xs font-semibold text-neutral-200 hover:bg-white/5 disabled:opacity-40">Discard</button>}
-            <button type="button" onClick={() => void publish()} disabled={!dirty || !storeConfigured || saving} className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-black hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" onClick={() => void publish()} disabled={!storeConfigured || saving} className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-black hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {saving ? "Publishing..." : "Publish changes"}
+              {saving ? "Working..." : "Publish"}
             </button>
           </div>
         </div>
@@ -207,6 +261,27 @@ export function ContentManager({
             <button type="button" onClick={() => setNotice(null)} className="text-[11px] opacity-70 hover:opacity-100">Dismiss</button>
           </div>
         )}
+
+      <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime-300/80">Visual preview</p>
+            <p className="mt-1 text-xs text-neutral-400">Save a draft, then use Preview draft to open the real site in draft mode for this admin browser. Embedded frame below gives quick desktop/tablet/mobile sizing.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {(["desktop","tablet","mobile"] as const).map((d) => (
+              <button key={d} type="button" onClick={() => setPreviewDevice(d)} className={`min-h-[36px] rounded-full px-3 text-[11px] font-semibold uppercase tracking-[0.12em] ${previewDevice===d?"bg-white text-black":"border border-white/15 text-neutral-300 hover:bg-white/5"}`}>{d}</button>
+            ))}
+            <button type="button" onClick={() => void setPreview("live")} className="min-h-[36px] rounded-full border border-white/15 px-3 text-[11px] font-semibold text-neutral-300 hover:bg-white/5">Open live site</button>
+          </div>
+        </div>
+        <div className="mt-4 overflow-auto rounded-xl border border-white/10 bg-black/40 p-3">
+          <div className="mx-auto transition-all" style={{ maxWidth: previewDevice==="mobile" ? 390 : previewDevice==="tablet" ? 834 : 1280 }}>
+            <div className="mb-2 flex items-center justify-between text-[11px] text-neutral-500"><span>Embedded frame ({previewDevice})</span><span>{siteUrl}</span></div>
+            <iframe title="Site preview" src={siteUrl} className="h-[680px] w-full rounded-lg border border-white/10 bg-white" />
+          </div>
+        </div>
+      </div>
 
         {(!storeConfigured || !imagesConfigured) && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-100">
@@ -506,6 +581,7 @@ function HomeSection() {
   const home = c.home;
   return (
     <div className="space-y-6">
+      <SectionControls title="Homepage section order & visibility" ids={["hero","marquee","boxes","blends","highlights","cta"] as const} labels={{hero:"Hero",marquee:"Marquee",boxes:"Curated boxes",blends:"Signature blends",highlights:"Highlights / brand intro",cta:"Closing CTA"}} orderPath="home.sectionOrder" sectionsPath="home.sections" value={home} set={set} />
       <Card title="Hero section" description="The first thing visitors see when they open the website.">
         <Grid>
           <TextField label="Tagline badge" value={c.brand.tagline} onChange={(v) => set("brand.tagline", v)} />
@@ -513,7 +589,11 @@ function HomeSection() {
           <TextField label="Second headline line (shiny)" value={home.heroTitleLine2} onChange={(v) => set("home.heroTitleLine2", v)} />
           <TextAreaField label="Hero description" value={home.heroDescription} onChange={(v) => set("home.heroDescription", v)} wide />
           <TextField label="Primary button text" value={home.primaryCtaLabel} onChange={(v) => set("home.primaryCtaLabel", v)} />
+          <TextField label="Primary button link" value={home.primaryCtaHref} onChange={(v) => set("home.primaryCtaHref", v)} hint="Use /products, /contact, /delivery or a full https:// link." />
           <TextField label="Secondary button text" value={home.secondaryCtaLabel} onChange={(v) => set("home.secondaryCtaLabel", v)} />
+          <TextField label="Secondary button link" value={home.secondaryCtaHref} onChange={(v) => set("home.secondaryCtaHref", v)} />
+          <SelectField label="Hero background style" value={home.heroBackgroundStyle} options={[{value:"aurora",label:"Aurora (default)"},{value:"image",label:"Image focus"},{value:"video",label:"Video background"}]} onChange={(v) => set("home.heroBackgroundStyle", v)} />
+          <TextField label="Hero video URL (optional)" value={home.heroVideoUrl} onChange={(v) => set("home.heroVideoUrl", v)} hint="Public MP4 URL. Leave empty when not using video." />
           <TextField label="Freshness badge title" value={home.freshnessLabel} onChange={(v) => set("home.freshnessLabel", v)} />
           <TextField label="Freshness badge text" value={home.freshnessValue} onChange={(v) => set("home.freshnessValue", v)} />
           <TextField label="Dispatch badge title" value={home.dispatchLabel} onChange={(v) => set("home.dispatchLabel", v)} />
@@ -551,6 +631,16 @@ function HomeSection() {
         />
       </Card>
 
+      <Card title="Promotional banner (top of Home page)" description="Optional banner above the hero. Use for a promotion or announcement.">
+        <Grid>
+          <ToggleField label="Show promotional banner" checked={home.promoBannerEnabled} onChange={(v)=>set("home.promoBannerEnabled", v)} />
+          <TextField label="Banner eyebrow" value={home.promoBannerEyebrow} onChange={(v)=>set("home.promoBannerEyebrow", v)} />
+          <TextField label="Banner text" value={home.promoBannerText} onChange={(v)=>set("home.promoBannerText", v)} wide />
+          <TextField label="Banner button label" value={home.promoBannerCtaLabel} onChange={(v)=>set("home.promoBannerCtaLabel", v)} />
+          <TextField label="Banner button link" value={home.promoBannerCtaHref} onChange={(v)=>set("home.promoBannerCtaHref", v)} />
+        </Grid>
+      </Card>
+
       <Card title="Boxes & blends section headings">
         <Grid>
           <TextField label="Boxes small heading" value={home.boxesEyebrow} onChange={(v) => set("home.boxesEyebrow", v)} />
@@ -561,6 +651,68 @@ function HomeSection() {
           <TextField label="Blends link text" value={home.blendsLinkLabel} onChange={(v) => set("home.blendsLinkLabel", v)} />
           <TextField label="Blend price prefix" value={home.blendPricePrefix} onChange={(v) => set("home.blendPricePrefix", v)} />
           <TextField label="Blend price suffix" value={home.blendPriceSuffix} onChange={(v) => set("home.blendPriceSuffix", v)} />
+        </Grid>
+      </Card>
+
+      <Card title="Featured products on Home" description="Choose which boxes and blends appear on the Home page. Leave all unchecked to show everything.">
+        <div className="space-y-3">
+          <p className="text-xs font-semibold text-neutral-200">Curated boxes</p>
+          <div className="flex flex-wrap gap-2">
+            {c.products.curatedBoxes.map((box) => {
+              const selected = home.featuredProductSlugs.includes(box.slug);
+              return (
+                <label key={box.slug} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-[#050508] px-3 py-1.5 text-xs text-neutral-200 hover:border-white/35">
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() =>
+                      set(
+                        "home.featuredProductSlugs",
+                        selected
+                          ? home.featuredProductSlugs.filter((slug) => slug !== box.slug)
+                          : [...home.featuredProductSlugs, box.slug]
+                      )
+                    }
+                    className="h-3.5 w-3.5 accent-lime-400"
+                  />
+                  {box.name}
+                </label>
+              );
+            })}
+          </div>
+          <p className="pt-2 text-xs font-semibold text-neutral-200">Signature blends</p>
+          <div className="flex flex-wrap gap-2">
+            {c.products.signatureBlends.map((blend) => {
+              const selected = home.featuredProductSlugs.includes(blend.slug);
+              return (
+                <label key={blend.slug} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-[#050508] px-3 py-1.5 text-xs text-neutral-200 hover:border-white/35">
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() =>
+                      set(
+                        "home.featuredProductSlugs",
+                        selected
+                          ? home.featuredProductSlugs.filter((slug) => slug !== blend.slug)
+                          : [...home.featuredProductSlugs, blend.slug]
+                      )
+                    }
+                    className="h-3.5 w-3.5 accent-lime-400"
+                  />
+                  {blend.code} · {blend.name}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Brand introduction section" description="A short brand/value block shown on the home page. Leave heading empty to hide it.">
+        <Grid>
+          <TextField label="Eyebrow" value={home.brandIntroEyebrow} onChange={(v)=>set("home.brandIntroEyebrow", v)} />
+          <TextField label="Heading" value={home.brandIntroHeading} onChange={(v)=>set("home.brandIntroHeading", v)} />
+          <TextAreaField label="Body" value={home.brandIntroBody} onChange={(v)=>set("home.brandIntroBody", v)} wide rows={3} />
+          <TextField label="Featured sections heading" value={home.featuredSectionsHeading} onChange={(v)=>set("home.featuredSectionsHeading", v)} />
         </Grid>
       </Card>
 
@@ -622,6 +774,7 @@ function AboutSection() {
   const about = c.about;
   return (
     <div className="space-y-6">
+      <SectionControls title="About page section order & visibility" ids={["story","metrics","process","commitments","cta"] as const} labels={{story:"Story & intro",metrics:"Metrics",process:"Process steps",commitments:"Core commitments",cta:"Bottom CTA"}} orderPath="about.sectionOrder" sectionsPath="about.sections" value={about} set={set} />
       <Card title="Story & philosophy" description={TOKEN_HINT}>
         <Grid>
           <TextField label="Small heading" value={about.eyebrow} onChange={(v) => set("about.eyebrow", v)} />
@@ -759,6 +912,7 @@ function ProductsSection() {
   const products = c.products;
   return (
     <div className="space-y-6">
+      <SectionControls title="Products page section order & visibility" ids={["intro","boxes","blends","trust"] as const} labels={{intro:"Intro",boxes:"Curated boxes",blends:"Signature blends",trust:"Trust strip"}} orderPath="products.sectionOrder" sectionsPath="products.sections" value={products} set={set} />
       <Card title="Products page intro & headings" description={TOKEN_HINT}>
         <Grid>
           <TextField label="Small heading" value={products.eyebrow} onChange={(v) => set("products.eyebrow", v)} />
@@ -988,6 +1142,7 @@ function DeliverySection() {
   const delivery = c.deliveryPage;
   return (
     <div className="space-y-6">
+      <SectionControls title="Delivery page section order & visibility" ids={["intro","steps","channels","rates","comparison","storage","faq","cta"] as const} labels={{intro:"Intro",steps:"How to order",channels:"Order channels",rates:"Hours & rates",comparison:"Menu comparison",storage:"Storage & freshness",faq:"FAQ",cta:"Bottom CTA"}} orderPath="deliveryPage.sectionOrder" sectionsPath="deliveryPage.sections" value={delivery} set={set} />
       <Card title="Page header" description={TOKEN_HINT}>
         <Grid>
           <TextField label="Small heading" value={delivery.eyebrow} onChange={(v) => set("deliveryPage.eyebrow", v)} />
@@ -1136,6 +1291,7 @@ function ContactSection() {
   const contact = c.contactPage;
   return (
     <div className="space-y-6">
+      <SectionControls title="Contact page section order & visibility" ids={["intro","details","faqs"] as const} labels={{intro:"Intro",details:"Contact details & map",faqs:"FAQs"}} orderPath="contactPage.sectionOrder" sectionsPath="contactPage.sections" value={contact} set={set} />
       <Card title="Contact page header & card titles" description={TOKEN_HINT}>
         <Grid>
           <TextField label="Small heading" value={contact.eyebrow} onChange={(v) => set("contactPage.eyebrow", v)} />

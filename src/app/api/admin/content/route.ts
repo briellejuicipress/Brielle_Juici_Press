@@ -2,8 +2,9 @@ import { adminJson, isSameOrigin, requireAdminSession } from "@/lib/admin-api";
 import {
   ContentStoreUnavailableError,
   getContentHistory,
-  getSiteContent,
-  saveSiteContent,
+  getDraftSiteContent,
+  getPublishedSiteContent,
+  publishSiteContent,
 } from "@/lib/content-store";
 import { isContentStoreConfigured, MAX_JSON_BYTES } from "@/lib/content-schema";
 
@@ -13,10 +14,12 @@ export async function GET() {
   const denied = await requireAdminSession();
   if (denied) return denied;
 
-  const [content, history] = await Promise.all([getSiteContent(), getContentHistory()]);
+  const [draft, published, history] = await Promise.all([getDraftSiteContent(), getPublishedSiteContent(), getContentHistory()]);
   return adminJson({
     ok: true,
-    content,
+    content: draft ?? published,
+    published,
+    draftExists: Boolean(draft),
     history,
     storeConfigured: isContentStoreConfigured(),
   });
@@ -53,7 +56,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const result = await saveSiteContent(input);
+    const result = await publishSiteContent(input);
     return adminJson({ ok: true, ...result });
   } catch (error) {
     if (error instanceof ContentStoreUnavailableError) {

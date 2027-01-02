@@ -8,6 +8,7 @@
 import { z } from "zod";
 
 export const CONTENT_BLOB_PATH = "site-content.json";
+export const DRAFT_CONTENT_BLOB_PATH = "site-content-draft.json";
 export const CONTENT_HISTORY_PREFIX = "content-history/";
 export const MAX_HISTORY_SNAPSHOTS = 15;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -61,11 +62,45 @@ const imageSource = z
   .max(500)
   .refine(
     (value) =>
-      value.startsWith("/") ||
+      (value.startsWith("/") && !value.startsWith("//")) ||
       /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(value) ||
       /^https:\/\/briellejuicipress\.com\//i.test(value),
     "Image must be a site path or a hosted image URL."
   );
+
+/** Internal paths or safe external links only; blocks javascript:, data:, and protocol-relative URLs. */
+const linkHref = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine(
+    (value) =>
+      (value.startsWith("/") && !value.startsWith("//")) ||
+      /^https:\/\/[^\s]+$/i.test(value) ||
+      /^mailto:[^\s@]+@[^\s@]+$/i.test(value) ||
+      /^tel:\+?\d[\d\s-]*$/i.test(value),
+    "Link must be a site path, https:// URL, mailto:, or tel: address."
+  );
+
+/** Optional public video background; empty string means no video. */
+const videoSource = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return (
+        url.protocol === "https:" &&
+        (/\.(mp4|webm|mov)(\?.*)?$/i.test(url.pathname) ||
+          /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(value))
+      );
+    } catch {
+      return false;
+    }
+  }, "Video must be a public HTTPS MP4/WEBM URL, or left empty.");
 
 export const accentTones = ["amber", "lime", "rose", "orange", "emerald", "red"] as const;
 export type AccentTone = (typeof accentTones)[number];
@@ -158,9 +193,27 @@ const juiceBlendSchema = z.object({
   accent: z.enum(accentTones),
 });
 
+const sectionToggleSchema = z.object({
+  enabled: z.boolean().default(true),
+});
+
+export const HOME_SECTION_IDS = ["hero", "marquee", "boxes", "blends", "highlights", "cta"] as const;
+export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
+export const ABOUT_SECTION_IDS = ["story", "metrics", "process", "commitments", "cta"] as const;
+export const PRODUCTS_SECTION_IDS = ["intro", "boxes", "blends", "trust"] as const;
+export const DELIVERY_SECTION_IDS = ["intro", "steps", "channels", "rates", "comparison", "storage", "faq", "cta"] as const;
+export const CONTACT_SECTION_IDS = ["intro", "details", "faqs"] as const;
+
+const homeSectionOrderSchema = z.array(z.enum(HOME_SECTION_IDS)).default([...HOME_SECTION_IDS]);
+const aboutSectionOrderSchema = z.array(z.enum(ABOUT_SECTION_IDS)).default([...ABOUT_SECTION_IDS]);
+const productsSectionOrderSchema = z.array(z.enum(PRODUCTS_SECTION_IDS)).default([...PRODUCTS_SECTION_IDS]);
+const deliverySectionOrderSchema = z.array(z.enum(DELIVERY_SECTION_IDS)).default([...DELIVERY_SECTION_IDS]);
+const contactSectionOrderSchema = z.array(z.enum(CONTACT_SECTION_IDS)).default([...CONTACT_SECTION_IDS]);
+
 export const siteContentSchema = z.object({
   version: z.literal(1),
   updatedAt: z.string().max(40),
+  status: z.enum(["draft", "published"]).default("published"),
   brand: z.object({
     brandName: shortText(80),
     shortName: shortText(30),
@@ -223,6 +276,10 @@ export const siteContentSchema = z.object({
     heroDescription: bodyText(600),
     primaryCtaLabel: shortText(60),
     secondaryCtaLabel: shortText(60),
+    primaryCtaHref: linkHref.default("/products"),
+    secondaryCtaHref: linkHref.default("/contact"),
+    heroVideoUrl: videoSource.default(""),
+    heroBackgroundStyle: z.enum(["aurora", "image", "video"]).default("aurora"),
     heroBadges: z.array(textPairSchema).length(3),
     freshnessLabel: shortText(40),
     freshnessValue: shortText(60),
@@ -238,6 +295,16 @@ export const siteContentSchema = z.object({
     blendPricePrefix: shortText(40),
     blendPriceSuffix: shortText(40),
     highlights: z.array(highlightSchema).min(1).max(8),
+    featuredProductSlugs: z.array(shortText(60)).max(12).default([]),
+    promoBannerEnabled: z.boolean().default(false),
+    promoBannerEyebrow: shortText(80).default("Promotion"),
+    promoBannerText: bodyText(300).default(""),
+    promoBannerCtaLabel: shortText(60).default("Learn more"),
+    promoBannerCtaHref: linkHref.default("/products"),
+    brandIntroEyebrow: shortText(80).default("Why Brielle"),
+    brandIntroHeading: shortText(140).default("Pure fruit. Real craft."),
+    brandIntroBody: bodyText(800).default(""),
+    featuredSectionsHeading: shortText(120).default("Featured this week"),
     ctaEyebrow: shortText(80),
     ctaHeadingLine1: shortText(120),
     ctaHeadingLine2: shortText(120),
@@ -245,6 +312,15 @@ export const siteContentSchema = z.object({
     ctaPrimaryLabel: shortText(60),
     ctaSecondaryLabel: shortText(60),
     ctaTertiaryLabel: shortText(60),
+    sectionOrder: homeSectionOrderSchema,
+    sections: z.object({
+      hero: sectionToggleSchema.default({ enabled: true }),
+      marquee: sectionToggleSchema.default({ enabled: true }),
+      boxes: sectionToggleSchema.default({ enabled: true }),
+      blends: sectionToggleSchema.default({ enabled: true }),
+      highlights: sectionToggleSchema.default({ enabled: true }),
+      cta: sectionToggleSchema.default({ enabled: true }),
+    }).default({ hero:{enabled:true}, marquee:{enabled:true}, boxes:{enabled:true}, blends:{enabled:true}, highlights:{enabled:true}, cta:{enabled:true} }),
   }),
   about: z.object({
     eyebrow: shortText(80),
@@ -266,6 +342,14 @@ export const siteContentSchema = z.object({
     ctaDescription: bodyText(600),
     ctaPrimaryLabel: shortText(60),
     ctaSecondaryLabel: shortText(60),
+    sectionOrder: aboutSectionOrderSchema,
+    sections: z.object({
+      story: sectionToggleSchema.default({enabled:true}),
+      metrics: sectionToggleSchema.default({enabled:true}),
+      process: sectionToggleSchema.default({enabled:true}),
+      commitments: sectionToggleSchema.default({enabled:true}),
+      cta: sectionToggleSchema.default({enabled:true}),
+    }).default({story:{enabled:true},metrics:{enabled:true},process:{enabled:true},commitments:{enabled:true},cta:{enabled:true}}),
   }),
   products: z.object({
     eyebrow: shortText(80),
@@ -287,6 +371,13 @@ export const siteContentSchema = z.object({
     trustStrip: z.array(textPairSchema).min(1).max(8),
     curatedBoxes: z.array(curatedBoxSchema).min(1).max(12),
     signatureBlends: z.array(juiceBlendSchema).min(1).max(16),
+    sectionOrder: productsSectionOrderSchema,
+    sections: z.object({
+      intro: sectionToggleSchema.default({enabled:true}),
+      boxes: sectionToggleSchema.default({enabled:true}),
+      blends: sectionToggleSchema.default({enabled:true}),
+      trust: sectionToggleSchema.default({enabled:true}),
+    }).default({intro:{enabled:true},boxes:{enabled:true},blends:{enabled:true},trust:{enabled:true}}),
   }),
   deliveryPage: z.object({
     eyebrow: shortText(80),
@@ -325,6 +416,17 @@ export const siteContentSchema = z.object({
     ctaDescription: bodyText(600),
     ctaPrimaryLabel: shortText(60),
     ctaSecondaryLabel: shortText(60),
+    sectionOrder: deliverySectionOrderSchema,
+    sections: z.object({
+      intro: sectionToggleSchema.default({enabled:true}),
+      steps: sectionToggleSchema.default({enabled:true}),
+      channels: sectionToggleSchema.default({enabled:true}),
+      rates: sectionToggleSchema.default({enabled:true}),
+      comparison: sectionToggleSchema.default({enabled:true}),
+      storage: sectionToggleSchema.default({enabled:true}),
+      faq: sectionToggleSchema.default({enabled:true}),
+      cta: sectionToggleSchema.default({enabled:true}),
+    }).default({intro:{enabled:true},steps:{enabled:true},channels:{enabled:true},rates:{enabled:true},comparison:{enabled:true},storage:{enabled:true},faq:{enabled:true},cta:{enabled:true}}),
   }),
   contactPage: z.object({
     eyebrow: shortText(80),
@@ -338,6 +440,12 @@ export const siteContentSchema = z.object({
     hoursNote: shortText(400),
     faqEyebrow: shortText(80),
     faqHeading: shortText(140),
+    sectionOrder: contactSectionOrderSchema,
+    sections: z.object({
+      intro: sectionToggleSchema.default({enabled:true}),
+      details: sectionToggleSchema.default({enabled:true}),
+      faqs: sectionToggleSchema.default({enabled:true}),
+    }).default({intro:{enabled:true},details:{enabled:true},faqs:{enabled:true}}),
   }),
   faqs: z.array(faqSchema).min(1).max(30),
 });

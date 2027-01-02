@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { ProductsCatalog } from "@/components/ProductsCatalog";
 import { SITE_URL } from "@/data/site";
@@ -25,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ProductsPage() {
   const content = await getSiteContent();
   const products = content.products;
+  const order = (products.sectionOrder?.length ? products.sectionOrder : ["intro","boxes","blends","trust"]).filter((id)=> (products.sections as any)?.[id]?.enabled !== false);
 
   const catalogJsonLd = {
     "@context": "https://schema.org",
@@ -39,18 +41,8 @@ export default async function ProductsPage() {
     })),
   };
 
-  return (
-    <main className="relative mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogJsonLd) }}
-      />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-10 right-0 h-72 w-72 rounded-full bg-lime-500/10 blur-[110px]"
-      />
-
+  const blocks: Record<string, React.ReactNode> = {
+    intro: (
       <div className="relative flex flex-col justify-between gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end">
         <div className="max-w-2xl space-y-3">
           <span className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
@@ -87,8 +79,28 @@ export default async function ProductsPage() {
           </Link>
         </div>
       </div>
+    ),
+    boxes: <ProductsCatalog content={content} showBoxes showBlends={false} showIntro={false} showTrust={false} />,
+    blends: <ProductsCatalog content={content} showBoxes={false} showBlends showIntro={false} showTrust={false} />,
+    trust: <ProductsCatalog content={content} showBoxes={false} showBlends={false} showIntro={false} showTrust />,
+  };
 
-      <ProductsCatalog content={content} />
+  return (
+    <main className="relative mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogJsonLd) }}
+      />
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-10 right-0 h-72 w-72 rounded-full bg-lime-500/10 blur-[110px]"
+      />
+
+      {order.map((id) => {
+        const block = blocks[id];
+        return block ? <Fragment key={id}>{block}</Fragment> : null;
+      })}
     </main>
   );
 }

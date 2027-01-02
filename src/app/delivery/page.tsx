@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import {
   ArrowRight,
   Clock,
@@ -35,10 +36,10 @@ export default async function DeliveryPage() {
   const delivery = content.deliveryPage;
   const deliveryFaqs = content.faqs.filter((faq) => faq.showOnDeliveryPage);
   const t = (value: string) => interpolateContent(value, content);
+  const order = (delivery.sectionOrder?.length ? delivery.sectionOrder : ["intro","steps","channels","rates","comparison","storage","faq","cta"]).filter((id)=> (delivery.sections as any)?.[id]?.enabled !== false);
 
-  return (
-    <main className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6 lg:px-8">
-      {/* Header */}
+  const blocks: Record<string, React.ReactNode> = {
+    intro: (
       <section className="mx-auto max-w-3xl space-y-4 text-center">
         <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
           {delivery.eyebrow}
@@ -72,8 +73,8 @@ export default async function DeliveryPage() {
           </a>
         </div>
       </section>
-
-      {/* How to Order Steps */}
+    ),
+    steps: (
       <section aria-labelledby="how-to-order-heading" className="space-y-6">
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
@@ -104,7 +105,10 @@ export default async function DeliveryPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-[#0b0b0b] p-5 sm:grid-cols-2 lg:grid-cols-4">
+      </section>
+    ),
+    channels: (
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-[#0b0b0b] p-5 sm:grid-cols-2 lg:grid-cols-4">
           <a
             href={buildWhatsAppUrl(
               content.contact.whatsappNumber,
@@ -152,10 +156,11 @@ export default async function DeliveryPage() {
               <p className="text-[11px] text-neutral-400">{t(delivery.pickupChannelNote)}</p>
             </div>
           </Link>
-        </div>
-      </section>
-
-      {/* Policy Cards */}
+      </div>
+    ),
+    rates: (
+      <>
+      {/* Policy Cards / Rates */}
       <section aria-label="Delivery overview" className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -177,7 +182,10 @@ export default async function DeliveryPage() {
           </p>
         </div>
       </section>
-
+      </>
+    ),
+    comparison: (
+      <>
       {/* Package & Wholesale Comparison */}
       <section aria-labelledby="comparison-heading" className="space-y-6">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
@@ -263,7 +271,10 @@ export default async function DeliveryPage() {
           </table>
         </div>
       </section>
-
+      </>
+    ),
+    storage: (
+      <>
       {/* Storage & Serving Guide */}
       <section aria-labelledby="storage-heading" className="space-y-6">
         <div className="flex items-center gap-3">
@@ -294,7 +305,10 @@ export default async function DeliveryPage() {
           ))}
         </div>
       </section>
-
+      </>
+    ),
+    faq: (
+      <>
       {/* Relevant Ordering FAQs */}
       <section aria-labelledby="delivery-faq-heading" className="space-y-6">
         <div>
@@ -320,7 +334,10 @@ export default async function DeliveryPage() {
           ))}
         </div>
       </section>
-
+      </>
+    ),
+    cta: (
+      <>
       {/* CTA */}
       <section className="rounded-3xl border border-white/15 bg-[#0b0b0b] p-8 text-center sm:p-10">
         <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
@@ -345,6 +362,16 @@ export default async function DeliveryPage() {
           </Link>
         </div>
       </section>
+      </>
+    ),
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6 lg:px-8">
+      {order.map((id) => {
+        const block = blocks[id];
+        return block ? <Fragment key={id}>{block}</Fragment> : null;
+      })}
     </main>
   );
 }

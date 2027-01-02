@@ -21,12 +21,28 @@ import {
 
 type FilterTab = "all" | "boxes" | "blends";
 
-export function ProductsCatalog({ content }: { content: SiteContent }) {
+export function ProductsCatalog({
+  content,
+  showBoxes: showBoxesProp,
+  showBlends: showBlendsProp,
+  showIntro = true,
+  showTrust = true,
+}: {
+  content: SiteContent;
+  showBoxes?: boolean;
+  showBlends?: boolean;
+  showIntro?: boolean;
+  showTrust?: boolean;
+}) {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const products = content.products;
 
-  const showBoxes = activeTab === "all" || activeTab === "boxes";
-  const showBlends = activeTab === "all" || activeTab === "blends";
+  const externalControl = showBoxesProp !== undefined || showBlendsProp !== undefined;
+  const allowBoxes = showBoxesProp ?? true;
+  const allowBlends = showBlendsProp ?? true;
+  const showBoxes = allowBoxes && (externalControl ? true : (activeTab === "all" || activeTab === "boxes"));
+  const showBlends = allowBlends && (externalControl ? true : (activeTab === "all" || activeTab === "blends"));
+  const showTabs = !externalControl && showIntro;
 
   const tabs: { id: FilterTab; label: string }[] = [
     { id: "all", label: products.allTabLabel },
@@ -37,7 +53,7 @@ export function ProductsCatalog({ content }: { content: SiteContent }) {
   return (
     <div className="space-y-12">
       {/* Filter Pills */}
-      <div
+      {showTabs && (<div
         role="tablist"
         aria-label="Filter product categories"
         className="flex flex-wrap items-center gap-2.5"
@@ -61,7 +77,7 @@ export function ProductsCatalog({ content }: { content: SiteContent }) {
             </button>
           );
         })}
-      </div>
+      </div>)}
 
       {/* Curated Boxes */}
       {showBoxes && (
@@ -299,7 +315,7 @@ export function ProductsCatalog({ content }: { content: SiteContent }) {
       )}
 
       {/* Trust Strip */}
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-5 sm:p-6">
+      {showTrust && (<div className="rounded-2xl border border-white/10 bg-[#0b0b0b] p-5 sm:p-6">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {products.trustStrip.map((item, idx) => {
             const Icon = [Leaf, Sparkles, Droplet, Package, ShieldCheck][idx % 5];
@@ -316,7 +332,7 @@ export function ProductsCatalog({ content }: { content: SiteContent }) {
             );
           })}
         </div>
-      </div>
+      </div>)}
     </div>
   );
 }

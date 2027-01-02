@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowRight, Droplet, Leaf, Recycle, Users } from "lucide-react";
 import { SITE_URL } from "@/data/site";
 import type { PillarIcon } from "@/lib/content-schema";
@@ -32,10 +33,10 @@ const PILLAR_ICONS: Record<PillarIcon, typeof Leaf> = {
 export default async function AboutPage() {
   const content = await getSiteContent();
   const about = content.about;
+  const order = (about.sectionOrder?.length ? about.sectionOrder : ["story","metrics","process","commitments","cta"]).filter((id)=> (about.sections as any)?.[id]?.enabled !== false);
 
-  return (
-    <main className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6 lg:px-8">
-      {/* Hero Intro + Brand Visual */}
+  const blocks: Record<string, React.ReactNode> = {
+    story: (
       <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-6">
           <span className="text-xs font-bold uppercase tracking-[0.25em] text-lime-400">
@@ -80,8 +81,8 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
-
-      {/* Metrics */}
+    ),
+    metrics: (
       <section
         aria-label="Brand milestones"
         className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4"
@@ -100,8 +101,8 @@ export default async function AboutPage() {
           </div>
         ))}
       </section>
-
-      {/* How We Craft It */}
+    ),
+    process: (
       <section aria-labelledby="craft-process" className="space-y-8">
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-400">
@@ -132,8 +133,8 @@ export default async function AboutPage() {
           ))}
         </div>
       </section>
-
-      {/* Core Commitments */}
+    ),
+    commitments: (
       <section aria-labelledby="commitments-heading" className="space-y-8">
         <div className="text-center">
           <h2
@@ -167,8 +168,8 @@ export default async function AboutPage() {
           })}
         </div>
       </section>
-
-      {/* Bottom CTA */}
+    ),
+    cta: (
       <section className="relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-r from-[#0b0b0b] to-[#111116] p-8 text-center sm:p-12">
         <div
           aria-hidden="true"
@@ -198,6 +199,15 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
+    ),
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6 lg:px-8">
+      {order.map((id) => {
+        const block = blocks[id];
+        return block ? <Fragment key={id}>{block}</Fragment> : null;
+      })}
     </main>
   );
 }

@@ -8,10 +8,12 @@
  * - Every save writes a private snapshot first, giving the admin simple rollback.
  */
 import { del, get, list, put, BlobNotFoundError } from "@vercel/blob";
+import { cookies } from "next/headers";
 import { DEFAULT_CONTENT } from "@/data/default-content";
 import {
   ALLOWED_IMAGE_TYPES,
   CONTENT_BLOB_PATH,
+  DRAFT_CONTENT_BLOB_PATH,
   CONTENT_HISTORY_PREFIX,
   IMAGE_SLOTS,
   MAX_HISTORY_SNAPSHOTS,
@@ -22,6 +24,7 @@ import {
   type ImageSlot,
   type SiteContent,
 } from "./content-schema";
+import { ADMIN_COOKIE_NAME, readAdminSession } from "./admin-auth";
 
 export class ContentStoreUnavailableError extends Error {
   constructor() {
@@ -99,10 +102,27 @@ async function readJsonBlob(pathname: string): Promise<SiteContent | null> {
   }
 }
 
-/** Reads live content; safely falls back to factory defaults. */
-export async function getSiteContent(): Promise<SiteContent> {
+export async function getPublishedSiteContent(): Promise<SiteContent> {
   if (!isContentStoreConfigured()) return DEFAULT_CONTENT;
   return (await readJsonBlob(CONTENT_BLOB_PATH)) ?? DEFAULT_CONTENT;
+}
+export async function getDraftSiteContent(): Promise<SiteContent | null> {
+  if (!isContentStoreConfigured()) return null;
+  return await readJsonBlob(DRAFT_CONTENT_BLOB_PATH);
+}
+/** Reads live content; supports authenticated draft preview via bjp_preview cookie. */
+export async function getSiteContent(): Promise<SiteContent> {
+  if (!isContentStoreConfigured()) return DEFAULT_CONTENT;
+  try {
+    const jar = await cookies();
+    const preview = jar.get("bjp_preview")?.value === "draft";
+    const authed = !!readAdminSession(jar.get(ADMIN_COOKIE_NAME)?.value);
+    if (preview && authed) {
+      const draft = await getDraftSiteContent();
+      if (draft) return draft;
+    }
+  } catch {}
+  return getPublishedSiteContent();
 }
 
 async function listHistoryEntries(): Promise<ContentHistoryEntry[]> {
@@ -134,7 +154,9 @@ export async function getContentHistory(): Promise<ContentHistoryEntry[]> {
 async function writeContent(nextContent: SiteContent): Promise<ContentSnapshotResult> {
   assertStore();
   const token = contentToken();
-  const currentContent = await getSiteContent();
+  // Snapshot the actual published version so rollback always restores the live site,
+  // even when the owner currently has draft preview enabled.
+  const currentContent = await getPublishedSiteContent();
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const snapshotPath = `${CONTENT_HISTORY_PREFIX}${timestamp}.json`;
 
@@ -177,18 +199,28 @@ async function writeContent(nextContent: SiteContent): Promise<ContentSnapshotRe
   };
 }
 
-export async function saveSiteContent(input: unknown): Promise<ContentSnapshotResult> {
-  assertStore();
-  const parsed = siteContentSchema.safeParse(input);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new Error(`Invalid content at ${issue.path.join(".") || "root"}: ${issue.message}`);
-  }
-  return writeContent(parsed.data);
+async function putContentBlob(path: string, content: SiteContent): Promise<void> {
+  await put(path, JSON.stringify(content, null, 2), {
+    access: "private", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0, contentType: "application/json", token: contentToken(),
+  });
 }
+export async function saveDraftSiteContent(input: unknown): Promise<ContentSnapshotResult> {
+  const next = siteContentSchema.parse({ ...(input as object), version: 1, status: "draft", updatedAt: new Date().toISOString() });
+  await putContentBlob(DRAFT_CONTENT_BLOB_PATH, next);
+  return { content: next, history: await getContentHistory() };
+}
+export async function publishSiteContent(input: unknown): Promise<ContentSnapshotResult> {
+  const next = siteContentSchema.parse({ ...(input as object), version: 1, status: "published", updatedAt: new Date().toISOString() });
+  const result = await writeContent(next);
+  await putContentBlob(DRAFT_CONTENT_BLOB_PATH, result.content);
+  return result;
+}
+export async function saveSiteContent(input: unknown): Promise<ContentSnapshotResult> { return publishSiteContent(input); }
 
 export async function resetSiteContent(): Promise<ContentSnapshotResult> {
-  return writeContent(DEFAULT_CONTENT);
+  const result = await writeContent(DEFAULT_CONTENT);
+  await putContentBlob(DRAFT_CONTENT_BLOB_PATH, result.content);
+  return result;
 }
 
 export async function restoreContentSnapshot(
@@ -204,7 +236,9 @@ export async function restoreContentSnapshot(
   }
   const snapshot = await readJsonBlob(pathname);
   if (!snapshot) throw new Error("That saved version could not be found.");
-  return writeContent(snapshot);
+  const result = await writeContent(snapshot);
+  await putContentBlob(DRAFT_CONTENT_BLOB_PATH, result.content);
+  return result;
 }
 
 function detectImageType(bytes: Buffer): (typeof ALLOWED_IMAGE_TYPES)[number] | null {

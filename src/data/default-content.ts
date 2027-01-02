@@ -9,6 +9,7 @@ import type { SiteContent } from "@/lib/content-schema";
 export const DEFAULT_CONTENT: SiteContent = {
   version: 1,
   updatedAt: "2026-01-01T00:00:00.000Z",
+  status: "published",
   brand: {
     brandName: "BRIELLE JUICI PRESS",
     shortName: "BRIELLE",
@@ -83,6 +84,10 @@ export const DEFAULT_CONTENT: SiteContent = {
       "Real fruits pressed daily in Adjei-Kojo, Accra. Natural cold-pressed fruit beverages and curated gift boxes with zero added sugar, zero added water, and chilled delivery across Greater Accra.",
     primaryCtaLabel: "Explore Products",
     secondaryCtaLabel: "Contact & Bulk Inquiries",
+    primaryCtaHref: "/products",
+    secondaryCtaHref: "/contact",
+    heroVideoUrl: "",
+    heroBackgroundStyle: "aurora",
     heroBadges: [
       { value: "100%", label: "Cold-Pressed" },
       { value: "No Added", label: "Sugar" },
@@ -130,6 +135,16 @@ export const DEFAULT_CONTENT: SiteContent = {
         subtitle: "Complimentary cold-chain delivery on qualifying orders",
       },
     ],
+    featuredProductSlugs: [],
+    promoBannerEnabled: false,
+    promoBannerEyebrow: "Promotion",
+    promoBannerText: "Fresh cold-pressed juices, made in Accra. Order on WhatsApp for chilled delivery.",
+    promoBannerCtaLabel: "Shop now",
+    promoBannerCtaHref: "/products",
+    brandIntroEyebrow: "Why Brielle",
+    brandIntroHeading: "Pure fruit. Real craft.",
+    brandIntroBody: "Every bottle is cold-pressed in small batches in Adjei-Kojo with zero added sugar and zero added water.",
+    featuredSectionsHeading: "Featured this week",
     ctaEyebrow: "Pressed for you, today",
     ctaHeadingLine1: "Your daily dose of",
     ctaHeadingLine2: "pure goodness",
@@ -138,6 +153,8 @@ export const DEFAULT_CONTENT: SiteContent = {
     ctaPrimaryLabel: "Order on WhatsApp",
     ctaSecondaryLabel: "Browse Products",
     ctaTertiaryLabel: "Contact Us",
+    sectionOrder: ["hero", "marquee", "boxes", "blends", "highlights", "cta"],
+    sections: { hero:{enabled:true}, marquee:{enabled:true}, boxes:{enabled:true}, blends:{enabled:true}, highlights:{enabled:true}, cta:{enabled:true} },
   },
   about: {
     eyebrow: "Our Story & Philosophy",
@@ -212,6 +229,8 @@ export const DEFAULT_CONTENT: SiteContent = {
       "Experience cold-pressed Ghanaian fruit crafted without shortcuts. Browse our blends and gift boxes or connect with our Adjei-Kojo pressery directly.",
     ctaPrimaryLabel: "Explore Our Products",
     ctaSecondaryLabel: "Contact Our Team",
+    sectionOrder: ["story", "metrics", "process", "commitments", "cta"],
+    sections: { story:{enabled:true}, metrics:{enabled:true}, process:{enabled:true}, commitments:{enabled:true}, cta:{enabled:true} },
   },
   products: {
     eyebrow: "Our Menu & Packages",
@@ -238,6 +257,8 @@ export const DEFAULT_CONTENT: SiteContent = {
       { value: "Chilled", label: "250 / 350 / 500ml" },
       { value: "Freshness", label: "Guaranteed Daily" },
     ],
+    sectionOrder: ["intro", "boxes", "blends", "trust"],
+    sections: { intro:{enabled:true}, boxes:{enabled:true}, blends:{enabled:true}, trust:{enabled:true} },
     curatedBoxes: [
       {
         id: "royal-box",
@@ -487,6 +508,8 @@ export const DEFAULT_CONTENT: SiteContent = {
       "Message our Adjei-Kojo dispatch desk with your bottle mix or package choice and preferred delivery window.",
     ctaPrimaryLabel: "Send Delivery Inquiry",
     ctaSecondaryLabel: "View Products",
+    sectionOrder: ["intro", "steps", "channels", "rates", "comparison", "storage", "faq", "cta"],
+    sections: { intro:{enabled:true}, steps:{enabled:true}, channels:{enabled:true}, rates:{enabled:true}, comparison:{enabled:true}, storage:{enabled:true}, faq:{enabled:true}, cta:{enabled:true} },
   },
   contactPage: {
     eyebrow: "Reach Out To Us",
@@ -502,6 +525,8 @@ export const DEFAULT_CONTENT: SiteContent = {
       "Direct Messaging: Official WhatsApp Business ({primaryPhone}) is our active social and instant-order channel.",
     faqEyebrow: "Frequently Asked Questions",
     faqHeading: "Ordering, Delivery & Ingredient Answers",
+    sectionOrder: ["intro", "details", "faqs"],
+    sections: { intro:{enabled:true}, details:{enabled:true}, faqs:{enabled:true} },
   },
   faqs: [
     {
